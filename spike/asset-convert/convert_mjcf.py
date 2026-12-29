@@ -12,7 +12,13 @@
      漏掉这一层会让整个零件在 body 内平移+旋转错位（UR5e 实测肩盖顶偏差 62px≈0.21m）。
      编译后的顶点已处于 **geom 局部帧**，因此 three 侧只需施加 geom.pos/geom.quat。
   2. mesh scale 已烘进编译顶点，three 侧不要再乘 scale。
-  3. 只转 visual 组（Menagerie: group=2），collision 组（group=3）不进视口。
+  3. **可见性口径 = geom_group ∉ {3,4}**（ASSET-SPEC-001 v1.4.1，高见远 a0329c2 定稿）：
+     group 0 默认类 / 1 / 2 计入渲染；group 3 纯碰撞、group 4 碰撞功能件不计。
+     - 不能按 group==2 过滤：xArm7 连杆主体走默认类（无 visual class，contype=1）兼作显示；
+       SO-101 的 wrist_camera_lens 是 group1 cylinder。只认 group2 会漏件漏面。
+     - A10 计**全部渲染 geom（含基本体 cylinder/box/sphere）**，不只 mesh。
+     - group4 可用 --include-group4 白名单开关导出（面数/call 另列 functional_* 统计，
+       不占 A9/A10 预算），用于夹持面细节件的视觉取舍。
   4. 输出 scene/state 遵循 ARCH-SNAP-001 v1.0-frozen：xfrc 序＝bodies 声明序，含 world
      id 0 恒等位姿；四元数序 [qw,qx,qy,qz]；SI + z-up。
   5. 离屏渲染需注入 <global offwidth offheight>（Menagerie 默认 640×480 不够 1080p），
@@ -73,12 +79,17 @@ def inject_offbuffer(src_xml, out_dir, w=1920, h=1080):
     return dst
 
 
-def export_meshes(model, out_dir, stats_rows):
-    """用编译后顶点/法线/面导出 GLB（geom 局部帧）。"""
+def export_meshes(model, out_dir, stats_rows, used_mesh_ids=None):
+    """用编译后顶点/法线/面导出 GLB（geom 局部帧）。
+
+    used_mesh_ids: 仅导出被可见 geom 引用的 mesh（避免把纯碰撞 mesh 也打进资产包）。
+    """
     glb_dir = os.path.join(out_dir, "glb")
     os.makedirs(glb_dir, exist_ok=True)
     total = 0
     for i in range(model.nmesh):
+        if used_mesh_ids is not None and i not in used_mesh_ids:
+            continue
         name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_MESH, i) or f"mesh{i}"
         va, vn = int(model.mesh_vertadr[i]), int(model.mesh_vertnum[i])
         na = int(model.mesh_normaladr[i])
@@ -104,7 +115,7 @@ def export_meshes(model, out_dir, stats_rows):
 PRIM = {0: "plane", 2: "sphere", 3: "capsule", 5: "cylinder", 6: "box"}
 
 
-def build_scene(model, data, visual_group, asset_id, license_id, license_url):
+def build_scene(model, data, exclude_groups, asset_id, license_id, license_url):
     bodies, a10 = [], []
     for b in range(model.nbody):
         bname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, b) or f"body{b}"
@@ -113,8 +124,9 @@ def build_scene(model, data, visual_group, asset_id, license_id, license_url):
         for g in range(model.ngeom):
             if model.geom_bodyid[g] != b:
                 continue
-            if int(model.geom_group[g]) != visual_group:
-                continue
+            grp = int(model.geom_group[g])
+            if grp in exclude_groups:
+                continue  # v1.4.1：group3 纯碰撞 / group4 碰撞功能件默认不进视口
             visual_count += 1
             mesh_id = int(model.geom_dataid[g])
             mesh_name = (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_MESH, mesh_id)
@@ -128,6 +140,8 @@ def build_scene(model, data, visual_group, asset_id, license_id, license_url):
                 "name": mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or f"geom{g}",
                 "kind": "mesh" if mesh_name else PRIM.get(gtype, "unknown"),
                 "mesh": mesh_name,
+                "group": grp,
+                "functional": grp == 4,  # group4 白名单导出时标记，前端可单独开关/另计预算
                 "pos": [float(x) for x in model.geom_pos[g]],
                 "quat": quat_list(model.geom_quat[g]),
                 "size": [float(x) for x in model.geom_size[g]],
@@ -223,7 +237,8 @@ def main():
     ap.add_argument("model_dir")
     ap.add_argument("out_dir")
     ap.add_argument("--keyframe", type=int, default=0)
-    ap.add_argument("--visual-group", type=int, default=2)
+    ap.add_argument("--include-group4", action="store_true",
+                    help="白名单导出 group4 碰撞功能件（夹持面细节等），另列 functional_* 统计不占 A9/A10")
     ap.add_argument("--asset-id", default=None)
     ap.add_argument("--license", default="BSD-3-Clause")
     ap.add_argument("--license-url", default="")
@@ -258,12 +273,19 @@ def main():
     mujoco.mj_forward(model, data)
     print(f"    nbody={model.nbody} ngeom={model.ngeom} nmesh={model.nmesh} nkey={model.nkey}")
 
-    print("[2] mesh → GLB（编译后顶点，geom 局部帧）")
-    rows = []
-    total_tris = export_meshes(model, out_dir, rows)
+    print("[2] scene / state（ARCH-SNAP-001 v1.0）")
+    exclude_groups = {3} if args.include_group4 else {3, 4}
+    scene, a10 = build_scene(model, data, exclude_groups, asset_id, args.license, args.license_url)
+    used_mesh_ids = {int(model.geom_dataid[g["geom_id"]])
+                     for b in scene["bodies"] for g in b["geoms"]
+                     if g["kind"] == "mesh" and int(model.geom_dataid[g["geom_id"]]) >= 0}
 
-    print("[3] scene / state（ARCH-SNAP-001 v1.0）")
-    scene, a10 = build_scene(model, data, args.visual_group, asset_id, args.license, args.license_url)
+    print("[3] mesh → GLB（编译后顶点，geom 局部帧；仅可见 mesh）")
+    rows = []
+    total_tris = export_meshes(model, out_dir, rows, used_mesh_ids)
+    # assets.meshes 与实际导出集对齐（去掉纯碰撞 mesh）
+    exported = {r["mesh"] for r in rows}
+    scene["assets"][0]["meshes"] = [m for m in scene["assets"][0]["meshes"] if m["name"] in exported]
     state = build_state(model, data)
     json.dump(scene, open(os.path.join(out_dir, "scene.json"), "w"), indent=1)
     json.dump(state, open(os.path.join(out_dir, "state_home.json"), "w"))
@@ -271,29 +293,57 @@ def main():
                "geoms": geom_world_truth(model, data, scene)},
               open(os.path.join(out_dir, "verify_geom.json"), "w"), indent=1)
 
-    vis_total = sum(r["visual_geoms"] for r in a10)
-    vis_max = max(r["visual_geoms"] for r in a10)
-    vis_tris = sum(int(model.mesh_facenum[int(model.geom_dataid[g["geom_id"]])])
-                   for b in scene["bodies"] for g in b["geoms"]
-                   if g["kind"] == "mesh" and int(model.geom_dataid[g["geom_id"]]) >= 0)
+    # v1.4.1：A9/A10 只计非 group4 的渲染 geom；group4 白名单件另列 functional_*
+    def is_budget(g):
+        return not g.get("functional", False)
+
+    def tris_of(g):
+        mid = int(model.geom_dataid[g["geom_id"]])
+        return int(model.mesh_facenum[mid]) if (g["kind"] == "mesh" and mid >= 0) else 0
+
+    budget_geoms = [g for b in scene["bodies"] for g in b["geoms"] if is_budget(g)]
+    func_geoms = [g for b in scene["bodies"] for g in b["geoms"] if not is_budget(g)]
+    # A10 计全部渲染 geom（含基本体），按 body 聚合
+    a10_budget = [{"body": b["name"],
+                   "render_geoms": sum(1 for g in b["geoms"] if is_budget(g))}
+                  for b in scene["bodies"]]
+    vis_total = sum(r["render_geoms"] for r in a10_budget)
+    vis_max = max(r["render_geoms"] for r in a10_budget)
+    vis_tris = sum(tris_of(g) for g in budget_geoms)
+    func_tris = sum(tris_of(g) for g in func_geoms)
     stats = {
         "asset": asset_id, "license": args.license, "license_url": args.license_url,
         "mjcf": os.path.basename(src),
+        "spec_version": "ASSET-SPEC-001 v1.4.1",
         "nbody": int(model.nbody), "ngeom_total": int(model.ngeom),
-        "visual_group": args.visual_group,
-        "visual_geoms_total": vis_total, "visual_geoms_max_per_body": vis_max,
-        "mesh_count": len(rows), "total_triangles": total_tris,
-        "visual_triangles": vis_tris,
-        "a9_mesh_table": rows, "a10_body_table": a10,
-        "budget_check": {"A9_limit_50000": vis_tris <= 50000,
+        "visibility_rule": "geom_group not in {3,4}" + ("（本次含 group4 白名单）" if args.include_group4 else ""),
+        # A9：实例面数（GPU 口径，同 mesh 多 geom 复用重复计）与去重面数（资产包口径）
+        "A9_triangles_instanced": vis_tris,
+        "A9_triangles_unique": sum(int(model.mesh_facenum[int(model.geom_dataid[g["geom_id"]])])
+                                   for g in {gg["mesh"]: gg for gg in budget_geoms
+                                             if gg["kind"] == "mesh"}.values()),
+        # A10：渲染子件数（含基本体）
+        "A10_render_geoms_total": vis_total,
+        "A10_render_geoms_max_per_body": vis_max,
+        "A10_mesh_instances": sum(1 for g in budget_geoms if g["kind"] == "mesh"),
+        "A10_primitive_instances": sum(1 for g in budget_geoms if g["kind"] != "mesh"),
+        # group4 功能件：另列，不占 A9/A10 预算
+        "functional_group4_geoms": len(func_geoms),
+        "functional_group4_triangles_instanced": func_tris,
+        "functional_group4_names": [g["name"] for g in func_geoms],
+        "mesh_count_exported": len(rows), "total_triangles_exported": total_tris,
+        "a9_mesh_table": rows, "a10_body_table": a10_budget,
+        "budget_check": {"A9_limit_50000_instanced": vis_tris <= 50000,
                          "A10_limit_64_per_body": vis_max <= 64,
                          "A10_limit_64_total": vis_total <= 64},
     }
     json.dump(stats, open(os.path.join(out_dir, "stats.json"), "w"), indent=1)
-    print(f"    A9 visual 面数 {vis_tris} / mesh 总面数 {total_tris} "
+    print(f"    A9 实例面数 {vis_tris} / 去重 {stats['A9_triangles_unique']} "
           f"(≤5万: {'PASS' if vis_tris <= 50000 else 'FAIL'})")
-    print(f"    A10 visual 子件 总{vis_total} 单body最大{vis_max} "
-          f"(≤64: {'PASS' if vis_max <= 64 else 'FAIL'})")
+    print(f"    A10 渲染子件 总{vis_total}（mesh {stats['A10_mesh_instances']} + 基本体 {stats['A10_primitive_instances']}）"
+          f" 单body最大{vis_max} (≤64: {'PASS' if vis_max <= 64 else 'FAIL'})")
+    if func_geoms:
+        print(f"    group4 功能件 {len(func_geoms)} 件 / {func_tris} 面（另计，不占预算）: {stats['functional_group4_names']}")
 
     if not args.no_render:
         print("[4] 原生渲染基准图")

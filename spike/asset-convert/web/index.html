@@ -151,28 +151,37 @@ async function main() {
       node.getWorldQuaternion(wq);
       // three 世界在 y-up；把 MuJoCo z-up 真值转到 y-up 再比
       const tp = zToY(t.xpos);
-      // 旋转：R_y = C · R_z · Cᵀ，C 为 z-up→y-up 基变换
+      // 旋转比对：把 MuJoCo z-up 的 geom_xmat 经**同一个 zupRoot 旋转**转到 three 世界系，
+      // 再与 three 实测世界旋转比。用 Matrix4 全程（避免 Matrix3 列/行主序踩坑）：
+      //   R_expect = RzupRoot · diag(R_xmat) · RzupRoot⁻¹
+      // 注意 MuJoCo xmat 行主序 → Matrix4.set() 按行填参（set 本身收行主序参数）。
       const m = t.xmat;
-      const Rz = new THREE.Matrix4().set(
+      const Mz = new THREE.Matrix4().set(
         m[0], m[1], m[2], 0,
         m[3], m[4], m[5], 0,
         m[6], m[7], m[8], 0,
         0, 0, 0, 1);
-      const C = new THREE.Matrix4().set(
-        1, 0, 0, 0,
-        0, 0, 1, 0,
-        0, -1, 0, 0,
-        0, 0, 0, 1);
-      const Ry = new THREE.Matrix4().multiplyMatrices(C, Rz).multiply(C.clone().transpose());
+      zupRoot.updateMatrixWorld(true);
+      const Rzup = new THREE.Matrix4().extractRotation(zupRoot.matrixWorld);
+      // Mz 是 z-up 世界系下的**绝对**朝向（body→world），three 世界 = Rzup ∘ z-up 世界，
+      // 故 R_expect = Rzup · Mz（左乘一次即可，**不是共轭** Rzup·Mz·Rzup⁻¹）。
+      // 共轭只适用于「同一坐标系内换基」，这里 z-up 与 y-up 是两个不同世界系。
+      const Rexpect = new THREE.Matrix4().multiplyMatrices(Rzup, Mz);
+      node.getWorldQuaternion(wq);
       R.makeRotationFromQuaternion(wq);
       let rotErr = 0;
-      for (let i = 0; i < 16; i++) rotErr = Math.max(rotErr, Math.abs(R.elements[i] - Ry.elements[i]));
+      for (let i = 0; i < 16; i++) rotErr = Math.max(rotErr, Math.abs(R.elements[i] - Rexpect.elements[i]));
+      const R3 = new THREE.Matrix3().setFromMatrix4(R);
+      const Ry = new THREE.Matrix3().setFromMatrix4(Rexpect);
       rows.push({
         geom: t.geom_name, body: t.body,
         pos_err_m: +wp.distanceTo(tp).toFixed(6),
         rot_max_err: +rotErr.toFixed(6),
         three_pos: wp.toArray().map(v => +v.toFixed(5)),
         mujoco_pos_yup: tp.toArray().map(v => +v.toFixed(5)),
+        three_R3: R3.elements.map(v => +v.toFixed(4)),
+        mujoco_R3_yup: Ry.elements.map(v => +v.toFixed(4)),
+        three_quat: wq.toArray().map(v => +v.toFixed(4)),
       });
     }
     const posMax = Math.max(...rows.filter(r => !r.missing).map(r => r.pos_err_m));
@@ -186,6 +195,35 @@ async function main() {
     };
     window.__verifyResult = out;
     return out;
+  };
+
+  // ===== 投影级一致性：导出各 geom 采样顶点的屏幕 NDC（与 MuJoCo 针孔投影比对） =====
+  window.__proj = () => {
+    scene.updateMatrixWorld(true);
+    const out = [];
+    const v = new THREE.Vector3();
+    for (const b of sceneMsg.bodies) {
+      for (const g of b.geoms) {
+        if (g.kind !== 'mesh' || !g.mesh) continue;
+        const node = geomNodes.get(g.geom_id);
+        let geo = null;
+        node.traverse(o => { if (o.isMesh && !geo) geo = o.geometry; });
+        if (!geo) continue;
+        const pos = geo.attributes.position;
+        const n = pos.count;
+        const k = Math.min(64, n);
+        const ndc = [];
+        for (let i = 0; i < k; i++) {
+          const idx = Math.round(i * (n - 1) / Math.max(k - 1, 1));
+          v.fromBufferAttribute(pos, idx);
+          // 顶点在 GLB 局部（= geom 局部）→ 经该 mesh 节点世界矩阵 → 相机 NDC
+          v.applyMatrix4(node.matrixWorld).project(camera);
+          ndc.push([v.x, v.y]);
+        }
+        out.push({ geom_id: g.geom_id, name: g.name, vert_count: n, ndc });
+      }
+    }
+    return { width: RES[0], height: RES[1], geoms: out };
   };
 
   window.__debug = () => {

@@ -1,0 +1,26 @@
+# 预验证产物入库策略（遵循仓库总 .gitignore「生成物/大文件不入库」原则）
+# 入库：转换器与验证脚本、stats.json / 结果 JSON、对比 PNG（约 2MB）
+# 不入库：GLB（三资产约 23MB，可由 MJCF + convert_mjcf.py 随时重建）、
+#         three.js 库与 loader（第三方 vendor）、装配用的 web_* 运行目录副本
+
+# 生成的 GLB
+glb/
+*.glb
+
+# 第三方库（three.js 0.170.0 MIT + GLTFLoader / BufferGeometryUtils）
+three.module.min.js
+loaders/
+utils/
+
+# 装配用运行目录（内容 = web/index.html + 产物副本，可一条命令重建）
+web_so101/
+web_rebot/
+web_multi4/
+web_multi8/
+
+# web/ 只入 index.html（其余为产物副本）
+web/*
+!web/index.html
+
+# Python 缓存
+__pycache__/
