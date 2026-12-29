@@ -1,14 +1,32 @@
-# 状态快照协议草案（ARCH-SNAP-001 v0.1-draft）
+# 状态快照协议草案（ARCH-SNAP-001 v0.2-draft）
 
 - 编制：研发与架构部 · 高见远（总架构师）
 - 日期：2026-12-29
-- 状态：**草案，供钱端方评审前端消费面**；随 M1 路线拍板后升 v1.0 冻结
+- 状态：**v0.2 已吸收钱端方前端消费面评审全部意见**（FE-VIEWPORT-001 v1.1 同期）；
+  随 M1 路线拍板后升 v1.0 冻结
+- v0.2 变更：①统一 xfrc 直摆唯一渲染路径（删"二选一"）；②qvel 进 state schema；
+  ③scene 加 `revision` 单调号 + **body id 稳定性硬约束**；⑤四元数序/禁欧拉角成规范文字（新增 §0）；
+  补充 A/B/C 全部纳入（engine_tick_ms 可选字段、events 最小 schema、.simrec meta）；
+  §4 决策点改为已裁决记录
 - 依据：FE-VIEWPORT-001 §6.1（快照协议先行）、ARCH-M1-001 §5（视口/曲线/回放共流）、
   B5（record() 数据 API）、AC-F1（双引擎共用视口）、AC-F4（曲线面板）、AC-C6（GUI=API 等价）
 - 纪律：本协议属 L2 平台内核契约，**引擎无关**——SimpleCore 与 MuJoCoCore 各自实现
   `snapshot()`，输出同一 schema；视口/曲线/评分/回放不 import 任何引擎。
 
 ---
+
+## 0. 数值与坐标规范（硬性，v0.2 新增）
+
+1. **单位全 SI**：米/千克/秒/弧度。
+2. **坐标系右手系 z-up**（MuJoCo 原生）；three.js y-up 由前端根节点
+   `rotation.x = -PI/2` 一次转换（urdf-loaders 生态惯例），协议层不做坐标系妥协。
+3. **四元数序一律 `[qw, qx, qy, qz]`**（标量在前，MuJoCo 原生序），协议内所有
+   quat 字段（xfrc、geoms.quat、sites）无例外。
+4. **欧拉角一律不出现在协议里**——角度序歧义是跨引擎经典坑；前端需要欧拉显示时自行转换。
+5. **body id 稳定性（硬约束）**：`bodies[].id` 一经 scene 声明即终身稳定；场景编辑
+   （add_object/add_robot/remove）**只增补新 id，不得重排/复用已有 id**（删除后 id 退役）。
+   前端选中态、曲线系列绑定、mesh 缓存均以 id/name 为键，重排即错位。
+   引擎实现责任：L2 场景模型维护 id 分配表，MuJoCoCore 内部 body 索引变化由适配层映射。
 
 ## 1. 设计原则
 
@@ -30,8 +48,11 @@
 {
   "type": "scene",
   "version": 1,
+  "revision": 3,
   "scene_id": "uuid",
   "engine": "simplecore | mujoco",
+  "qpos_layout": ["car_x", "car_y", "car_yaw", "shoulder", "elbow", "..."],
+  "qvel_layout": ["car_vx", "car_vy", "car_wz", "shoulder_v", "elbow_v", "..."],
   "bodies": [
     {"id": 0, "name": "world", "parent": null},
     {"id": 3, "name": "arm_upper", "parent": 2,
@@ -48,7 +69,13 @@
 
 - `geoms.kind`：box/sphere/cylinder/capsule/mesh/plane（MJCF→three 转换器同枚举）。
 - mesh 经转换器输出 **glTF/GLB**（three.js 原生加载，含材质），`triangles` 供面数预算审计（A9）。
-- 场景变更（FR-23 add_object/add_robot）→ 重发 `scene`（M1 简单可靠；增量 patch 留 v2）。
+- **`revision` 单调递增**：每次场景变更 +1；前端据 revision 判断是否重建场景图，
+  同 revision 的重复 scene（重连重放）直接跳过。相机为前端本地对象不随 scene 重建；
+  选中态按 body name 恢复；mesh 按 asset_id+name 缓存复用（GLB 不重新加载）——前端实现约定（钱端方评审确认）。
+- `qpos_layout`/`qvel_layout`：扁平数组的逐元素命名（与数组同序），曲线面板/调试面板
+  按名取列，不猜顺序；qvel 与 qpos 各自独立声明（MuJoCo 中 nv≠nq，free joint 7/6 维差异）。
+- 场景变更（FR-23 add_object/add_robot）→ 重发 `scene`（revision+1，id 稳定性见 §0.5；
+  M1 全量重发简单可靠；增量 patch 留 v2）。
 
 ### 2.2 `state`（每渲染节拍，30/60Hz）
 
@@ -57,21 +84,42 @@
   "type": "state",
   "seq": 1234,
   "sim_time": 12.340,
-  "qpos": [/* 全关节+自由体位姿，扁平数组，顺序=scene 声明 */],
+  "qpos": [/* 全关节+自由体位姿，扁平数组，顺序=scene.qpos_layout */],
+  "qvel": [/* 广义速度，顺序=scene.qvel_layout（后端直发，与评分同源） */],
   "xfrc": [/* 每 body 世界位姿 [x,y,z,qw,qx,qy,qz]×nbody，扁平 */],
   "sensors": {"gray": [0.12, 0.87, 0.91, 0.85, 0.10], "contact_n": 4},
   "ctrl": [/* 执行器输入，回放调参用 */],
+  "engine_tick_ms": 0.42,
   "events": []
 }
 ```
 
-- **视口只用 `xfrc`+`qpos`**（刚体直摆 or 关节树驱动，二选一由前端按资产类型定）；
-- **曲线用 `sensors`+`ctrl`+派生量**（速度由前端差分或后端补 `qvel`，评审定）；
-- `events`：任务事件（圈数/抓取成功/碰撞超限），评分面板与 B3 判定 API 同源。
+- **视口唯一渲染路径 = `xfrc` 刚体直摆**（position+quaternion 直接更新，前端零 FK、
+  不按资产类型分叉——少一条代码路径就少一类双引擎不一致 bug，钱端方评审裁决）；
+  `qpos` 仅供曲线/调试面板显示关节角；
+- **曲线用 `sensors`+`ctrl`+`qvel`**：速度由后端直发（前端差分在丢帧/变节拍/回放变速时
+  会算出假速度，且与评分不同源违反 B5 精神）；
+- `engine_tick_ms`（可选）：本帧物理步进耗时，GUI 性能面板与「仿真慢于实时」提示用；
+- `events` 最小 schema（v0.2 冻结形状）：
+
+```json
+{"seq": 1234, "sim_time": 12.34, "kind": "lap | grasp | collision | task_done | custom",
+ "payload": {"lap": 2, "lap_time": 17.8}}
+```
+
+  评分面板按 `sim_time` 对齐曲线打标记；任务事件与 B3 判定 API 同源。
 
 ### 2.3 `record` 元消息与录制文件
 
-- `record()`（L5 用户 API，B5）落盘 **JSONL**：首行 `scene`，后续每行 `state`。
+- `record()`（L5 用户 API，B5）落盘 **JSONL**：首行 `scene` + **`meta` 字段**，后续每行 `state`。
+- `meta`（v0.2 新增，对齐架构 v2 确定性清单）：
+
+```json
+{"meta": {"platform_version": "0.1.0", "engine": "mujoco", "engine_version": "4.2.0",
+          "seed": 42, "task_id": "line_follow_v1", "created_utc": "2026-12-29T15:00:00Z"}}
+```
+
+  回放界面显示「录制于何版本」；同机复现争议时有据可查。
 - 回放 = 读文件按 `sim_time` 重播同一消息流；视口/曲线/事件天然同步（预研 §6.1 结论）。
 - 文件扩展名 `.simrec`；M1 不做压缩（4s 循迹 ≈ 数千行 × 3KB，量级 MB，可接受）。
 
@@ -81,23 +129,39 @@
 |---|---|---|
 | scene.bodies/geoms | World 树直接映射 | mjModel 遍历（body/geom/joint），mesh 走转换器 |
 | xfrc | 刚体位姿直取 | `d.xpos`/`d.xquat` |
-| qpos | 关节状态+自由体位姿拼序 | `d.qpos` 原样（顺序即 MJCF 声明序） |
+| qpos/qvel | 关节状态+自由体位姿拼序（layout 同步声明） | `d.qpos`/`d.qvel` 原样（顺序即 MJCF 声明序） |
+| body id 稳定性 | World 树 id 分配表（只增不重排） | 适配层维护「稳定 id↔mjModel body 索引」映射（编辑后索引会变，id 不变） |
+| engine_tick_ms | 步进计时 | 步进计时（perf_counter 环绕 mj_step） |
 | sensors | GraySensorArray 等 | 平台传感器封装（M1 契约面，见 ARCH-M1-001 §1 缺口） |
 | events | 任务层判定 | 同左（任务层引擎无关） |
 
 **验收锚点**：同一任务脚本在双引擎跑出的 `.simrec` 都能被同一视口回放（AC-F1 的机器可验形式）。
 
-## 4. 待评审决策点（钱端方重点看）
+## 4. 决策点裁决记录（钱端方评审 2026-12-29，全部达成一致）
 
-1. `xfrc` 全量刚体位姿 vs 仅关节角+根位姿（带宽 vs 前端 FK 成本）——草案取全量，
-   几十刚体带宽无压力，前端零 FK；1000 刚体压力场景约 100KB/帧×60Hz=6MB/s，
-   届时切 bin 变体。是否同意？
-2. 曲线派生量（速度/偏差）前端差分 or 后端 `qvel` 直发？草案倾向后端直发 `qvel`（评分同源）。
-3. `scene` 全量重发（场景编辑时）会不会打断 three.js 侧交互状态（选中/相机）？前端确认。
-4. pywebview 桥与 WebSocket 二选一还是并存（打包壳内桥、开发期 WS）？草案倾向**传输抽象层
-   统一消息 schema，两种载体都实现**，成本一个 adapter。
-5. 单位与坐标系：全 SI + 右手系 z-up（MuJoCo 原生）；three.js y-up 由前端根节点旋转一次转换，
-   协议不做坐标系妥协。确认前端无异议。
+1. **xfrc 全量：同意**。前端零 FK，统一「刚体直摆」唯一渲染路径（qpos 仅供曲线/调试显示）；
+   1000+ 刚体切 bin 变体预留成立（约 100KB/帧×60Hz=6MB/s）。
+2. **qvel 后端直发：同意**（前端差分在丢帧/变节拍/回放变速会算假速度且违反 B5 同源精神）；
+   qvel_layout 与 qpos_layout 各自进 scene 声明（MuJoCo nv≠nq，free joint 7/6 维差异）。
+3. **scene 全量重发不打断交互：成立，条件已入规范**——scene 加 `revision` 单调号 +
+   body id 稳定性硬约束（§0.5）；相机本地对象/选中按 name 恢复/mesh 按 asset_id+name 缓存
+   为前端实现约定。
+4. **传输抽象层双载体：同意**。前端 MessageSource 接口（onScene/onState/onEvent+connect/close），
+   WS adapter 开发期、pywebview 桥 adapter 打包期。**已知坑（钱端方实测经验）**：pywebview
+   JS→Python 返回值走 JSON 序列化，高频 state 流勿用轮询 api 调用（每帧 promise 往返吃帧预算），
+   Python→JS 用 evaluate_js 推 JSON 字符串或内置 HTTP/WS 回环——M1 壳 spike 实测定，协议层不受影响。
+5. **SI+z-up：无异议**。四元数序 [qw,qx,qy,qz] 与禁欧拉角已成规范文字（§0）。
+
+补充建议 A/B/C（engine_tick_ms/events schema/.simrec meta）**全部纳入 v0.2**，不留 v1.1。
+
+## 4b. 渲染预算联动（FE-VIEWPORT-001 v1.1 新实测，2b384e3）
+
+钱端方 2 万刚体全景压测：20001 刚体全入镜（13,801 draw call/380 万三角面）8.7FPS、
+关阴影 12.5FPS——**瓶颈在 draw call 提交而非阴影**；几千 call 内满帧无忧，上万 call 触顶。
+（1001 刚体组仅 128 call 系视锥剔除，未用 instancing。）
+架构含义：A9 面数预算需配 **draw call 预算**（资产规格 v1.2 新增 A10）：
+单机器人 geom/mesh 子件数建议 ≤64，整场景 draw call 目标 ≤2000；
+超限走静态合并（同材质几何 merge）/InstancedMesh（重复物件如物块/障碍）。
 
 ## 5. 里程碑挂钩
 
