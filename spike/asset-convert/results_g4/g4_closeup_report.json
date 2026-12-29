@@ -1,0 +1,32 @@
+{
+ "model_dir": "C:/Users/XUN/WorkBuddy/lulu-wt-ai/assets/vendor/robotstudio_so101",
+ "group4_geom_count": 3,
+ "group4_geom_ids": [
+  31,
+  43,
+  44
+ ],
+ "closeup_camera": {
+  "lookat": [
+   0.3647659379321795,
+   -0.0004670053464969536,
+   0.23840718848242895
+  ],
+  "distance": 0.18,
+  "azimuth": 135,
+  "elevation": -15,
+  "width": 960,
+  "height": 720
+ },
+ "image_px": 691200,
+ "diff_px": 35792,
+ "diff_pct": 5.178,
+ "diff_bbox": [
+  26,
+  229,
+  616,
+  703
+ ],
+ "diff_bbox_area_pct": 40.614,
+ "max_channel_diff": 428
+}

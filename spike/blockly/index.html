@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blockly 循迹小车 Demo — 噜噜仿真平台 M0 Spike</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%232563eb'/></svg>">
+<!-- Blockly 13.5.1 (Apache-2.0) 本地离线引入，文件见 vendor/，来源 https://unpkg.com/blockly@13.5.1/ -->
+<script src="vendor/blockly_compressed.js"></script>
+<script src="vendor/blocks_compressed.js"></script>
+<script src="vendor/python_compressed.js"></script>
+<script src="vendor/msg/zh-hans.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f9; --panel: #ffffff; --border: #dde3ea;
+    --text: #1f2937; --muted: #6b7280; --accent: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text); height: 100vh;
+    display: flex; flex-direction: column;
+  }
+  header {
+    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 16px; margin: 0; }
+  header .hint { font-size: 12px; color: var(--muted); }
+  button {
+    padding: 6px 16px; border: none; border-radius: 6px; cursor: pointer;
+    font-size: 14px; background: var(--accent); color: #fff;
+  }
+  button.secondary { background: #e5e7eb; color: var(--text); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #blocklyArea { flex: 1.2; min-width: 420px; position: relative; }
+  #blocklyDiv { position: absolute; inset: 0; }
+  #sidebar {
+    width: 600px; display: flex; flex-direction: column;
+    border-left: 1px solid var(--border); background: var(--panel);
+  }
+  .sim-panel { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .sim-panel h2, .code-panel h2 {
+    font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600;
+  }
+  #simCanvas { width: 100%; border: 1px solid var(--border); border-radius: 6px; background: #fff; display: block; }
+  #statusBar {
+    display: flex; gap: 14px; align-items: center; margin-top: 8px;
+    font-size: 13px; flex-wrap: wrap;
+  }
+  #stateBadge {
+    padding: 2px 10px; border-radius: 10px; font-size: 12px; background: #e5e7eb;
+  }
+  #stateBadge.running { background: #dbeafe; color: #1d4ed8; }
+  #stateBadge.done { background: #dcfce7; color: #15803d; }
+  #stateBadge.error { background: #fee2e2; color: #b91c1c; }
+  .code-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 10px 12px; }
+  #codeView {
+    flex: 1; margin: 0; overflow: auto; background: #0f172a; color: #e2e8f0;
+    padding: 12px; border-radius: 6px; font-family: Consolas, monospace;
+    font-size: 13px; line-height: 1.55; white-space: pre;
+  }
+  #codeView .current-line { background: #334155; display: inline-block; width: 100%; }
+  #execLog { font-size: 12px; color: var(--muted); max-height: 64px; overflow: auto; margin-top: 6px; }
+  .gray-chip { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid #999; vertical-align: -2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Blockly 循迹小车 Demo</h1>
+  <button id="btnRun">▶ 运行</button>
+  <button id="btnStop" class="secondary" disabled>■ 停止</button>
+  <button id="btnReset" class="secondary">⟲ 复位小车</button>
+  <span class="hint">拖左侧积木 → 右侧实时生成 Python → 点运行驱动小车循迹。灰度 &lt; 128 视为黑线。</span>
+</header>
+<main>
+  <div id="blocklyArea"><div id="blocklyDiv"></div></div>
+  <div id="sidebar">
+    <div class="sim-panel">
+      <h2>2D 仿真画布（差速小车 · 黑线赛道 · 前置灰度传感器）</h2>
+      <canvas id="simCanvas" width="560" height="300"></canvas>
+      <div id="statusBar">
+        <span id="stateBadge">空闲</span>
+        <span>左轮 <b id="vL">0</b> mm/s</span>
+        <span>右轮 <b id="vR">0</b> mm/s</span>
+        <span>灰度 <b id="grayVal">--</b> <span id="grayChip" class="gray-chip"></span></span>
+        <span>仿真时间 <b id="simTime">0.0</b> s</span>
+      </div>
+    </div>
+    <div class="code-panel">
+      <h2>生成的 Python 代码（积木 ⇄ 代码双轨，运行时高亮当前行）</h2>
+      <pre id="codeView"></pre>
+      <div id="execLog"></div>
+    </div>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

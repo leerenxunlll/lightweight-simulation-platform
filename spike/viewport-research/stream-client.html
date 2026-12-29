@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>帧流客户端</title></head>
+<body>
+<canvas id="c" width="1280" height="720" style="width:640px"></canvas>
+<pre id="out">connecting...</pre>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const ws = new WebSocket('ws://127.0.0.1:8767');
+ws.binaryType = 'arraybuffer';
+const latencies = [];   // 发送→解码完成→绘制完成 单向延迟(ms)
+const arrivals = [];    // 到达间隔
+let lastSeq = -1, dropped = 0, lastArrival = 0;
+ws.onmessage = async (ev) => {
+  const arrival = Date.now();
+  const dv = new DataView(ev.data);
+  const sendWall = dv.getFloat64(0, true) * 1000; // 秒→ms
+  const seq = Number(dv.getBigUint64(8, true));
+  if (lastSeq >= 0 && seq > lastSeq + 1) dropped += seq - lastSeq - 1;
+  lastSeq = seq;
+  if (lastArrival) arrivals.push(arrival - lastArrival);
+  lastArrival = arrival;
+  const blob = new Blob([ev.data.slice(16)], { type: 'image/jpeg' });
+  const bmp = await createImageBitmap(blob);
+  ctx.drawImage(bmp, 0, 0);
+  bmp.close();
+  const done = Date.now();
+  latencies.push(done - sendWall);
+  if (latencies.length >= 150) {
+    const s = [...latencies].sort((a,b)=>a-b);
+    const avg = latencies.reduce((a,b)=>a+b,0)/latencies.length;
+    const avgInt = arrivals.reduce((a,b)=>a+b,0)/arrivals.length;
+    window.__result = {
+      frames: latencies.length, dropped,
+      latencyAvgMs: +avg.toFixed(1),
+      latencyP50Ms: +s[Math.floor(s.length*0.5)].toFixed(1),
+      latencyP95Ms: +s[Math.floor(s.length*0.95)].toFixed(1),
+      latencyMaxMs: +s[s.length-1].toFixed(1),
+      arrivalIntervalAvgMs: +avgInt.toFixed(1),
+      effectiveFps: +(1000/avgInt).toFixed(1)
+    };
+    document.getElementById('out').textContent = JSON.stringify(window.__result, null, 2);
+    ws.close();
+  }
+};
+</script>
+</body>
+</html>
