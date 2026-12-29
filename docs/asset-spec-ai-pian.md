@@ -146,8 +146,11 @@
 四资产均超 5 万面参考值——**v1.5 起不阻断收录**（ARCH-LOD-001 v1.1：LOD1 M1 不做，
 触发条件 draw call>800 / 场景>150 万面 / 低端 GPU）；A10 全部在 64 件预算内。
 SO-101 group4 夹持面 3 件 9,338 面 **v1.5 批准白名单导出**（另列 functional 统计，
-计入整场景 call 预算）。注：group4 geom 索引在 vendor 版（30/42/43）与平台增强版
-（31/43/44）不同，跨文档引用时须注明模型版本。
+计入整场景 call 预算）。注（3f9db46 确证）：group4 geom 索引差异源于 **MJCF 入口**——
+本体 `so101.xml`（ngeom=50）为 30/42/43，外壳 `scene.xml`（ngeom=51，geom0=floor）
+为 31/43/44，floor 前置推后 1 位（架构师双入口独立编译核实）。Menagerie 类资产
+普遍「本体+scene 外壳」双层结构，**跨文档引用 geom/body/site 索引须注明 MJCF 入口
+与索引基准**（与 ARCH-SNAP-001 body id 稳定性纪律同族，M1 适配层 id 映射注意）。
 历史口径留痕：v1.1 visual-class 严格口径 SO-101=325,020（与新去重数一致纯属巧合——
 旧口径把 group4 mesh 按 contype=1 归入 collision，新口径按 group 排除，路径不同结果同）；
 v1.4 初稿 `!=3` 口径 410,678/334,358 含 group4，已废弃，仅作对账记录。
