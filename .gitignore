@@ -1,0 +1,112 @@
+# =============================================================
+# lightweight-simulation-platform · .gitignore
+# 维护：研发与架构部 · 高见远（首席架构师）
+# 原则：源代码 / 方案文档 / 预置资产源文件入库；
+#       生成物 / 内部数据 / 大文件 / 凭据一律不入库。
+# =============================================================
+
+# ---- WorkBuddy 内部数据（严禁上传）----
+.workbuddy/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+ENV/
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+pip-wheel-metadata/
+.installed.cfg
+
+# ---- Python 测试 / 类型检查 / 覆盖率缓存 ----
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.hypothesis/
+
+# ---- Jupyter ----
+.ipynb_checkpoints/
+
+# ---- 前端 / GUI（Blockly、WebView2 前端工程）----
+node_modules/
+.next/
+.nuxt/
+out/
+.cache/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---- IDE / 编辑器 ----
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ---- Windows 系统 ----
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# ---- macOS / Linux 杂项（协作者跨平台防御）----
+.DS_Store
+
+# ---- 仿真产物（生成物不入库；预置资产源文件在 assets/ 入库）----
+# 录制 / 回放 / 快照 / 性能基线大文件
+recordings/
+snapshots/
+baselines/
+*.mjb
+*.rec
+*.replay
+# 运行时生成的模型 / 场景（URDF 转换产物、换装装配产物）
+generated/
+*.generated.xml
+*.generated.mjcf
+# 渲染输出 / 截图 / 视频帧
+renders/
+frames/
+*.mp4
+*.avi
+# 例外：docs/ 与 assets/ 下作为文档插图或预置素材的媒体允许入库
+!docs/**/*.mp4
+!assets/**/*.mp4
+
+# ---- 日志 / 临时文件 ----
+logs/
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+
+# ---- 凭据 / 本地环境（严禁上传）----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ---- 大文件数据（如确需入库走 Git LFS，另行拍板）----
+*.zip
+*.7z
+*.tar.gz
+# 例外：预置资产打包源文件如确需入库，用 git add -f 并说明理由
