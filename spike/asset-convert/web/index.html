@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>MJCF → three.js LOD0 直渲预验证</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23263849'/></svg>">
+<script type="importmap">
+{ "imports": { "three": "./three.module.min.js" } }
+</script>
+<style>body{margin:0;font-family:sans-serif;background:#263849}
+#info{position:fixed;top:8px;left:8px;background:#fff;padding:8px;font-size:12px;white-space:pre;z-index:9}</style>
+</head>
+<body>
+<div id="info">loading...</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './loaders/GLTFLoader.js';
+
+// ===== URL 参数 =====
+// ?res=720|1080  &anim=0|1  &shadow=0|1  &cam=home|front  &verify=1  &clean=1
+const q = new URLSearchParams(location.search);
+const RES = q.get('res') === '1080' ? [1920, 1080] : [1280, 720];
+const ANIM = q.get('anim') !== '0';
+const SHADOW = q.get('shadow') !== '0';
+const VERIFY = q.get('verify') === '1';
+const CLEAN = q.get('clean') === '1';
+const CAM = q.get('cam') === 'front' ? 'front' : 'home';
+const BENCH_SECONDS = Number(q.get('secs') || 6);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(RES[0], RES[1], false);
+renderer.domElement.style.width = RES[0] + 'px';
+renderer.domElement.style.height = RES[1] + 'px';
+renderer.shadowMap.enabled = SHADOW;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x263849);
+const camera = new THREE.PerspectiveCamera(45, RES[0] / RES[1], 0.01, 100);
+
+// 协议 §0：世界 SI + z-up，three y-up 由根节点旋转承接
+const zupRoot = new THREE.Group();
+zupRoot.rotation.x = -Math.PI / 2;
+scene.add(zupRoot);
+
+const sun = new THREE.DirectionalLight(0xffffff, 3.0);
+sun.position.set(1, 1, 3); sun.castShadow = SHADOW;
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun, new THREE.AmbientLight(0xffffff, 1.2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10),
+  new THREE.MeshStandardMaterial({ color: 0x2e4a5f, roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001;
+floor.receiveShadow = SHADOW; scene.add(floor);
+
+const info = document.getElementById('info');
+if (CLEAN) info.style.display = 'none';
+const loader = new GLTFLoader();
+const zToY = (v) => new THREE.Vector3(v[0], v[2], -v[1]); // z-up → y-up
+
+async function main() {
+  const sceneMsg = await (await fetch('scene.json')).json();
+  const stateMsg = await (await fetch('state_home.json')).json();
+  const camMsg = await (await fetch(`camera_${CAM}.json`)).json();
+
+  // ===== 相机：复现 MuJoCo GL 相机（pos / forward / fovy） =====
+  const eye = zToY(camMsg.pos);
+  const fwd = zToY(camMsg.forward);
+  camera.position.copy(eye);
+  camera.lookAt(eye.clone().add(fwd));
+  camera.fov = camMsg.fovy_deg;
+  camera.aspect = camMsg.width / camMsg.height;
+  camera.updateProjectionMatrix();
+
+  // ===== mesh 缓存 =====
+  const meshCache = new Map();
+  let totalTris = 0;
+  await Promise.all(sceneMsg.assets[0].meshes.map(async (m) => {
+    const gltf = await loader.loadAsync(m.url);
+    let tris = 0;
+    gltf.scene.traverse(o => {
+      if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    });
+    meshCache.set(m.name, gltf.scene);
+    totalTris += tris;
+  }));
+
+  // ===== 场景图：body 平铺 + geom 局部 pos/quat =====
+  // GLB 顶点已由转换器烘成 MuJoCo 编译帧（= geom 局部帧），故此处**不再施加 mesh_pos/mesh_quat**。
+  const flatRoot = new THREE.Group();
+  zupRoot.add(flatRoot);
+  const flatNodes = new Map();
+  const geomNodes = new Map(); // geom_id → three 节点（数值比对用）
+  for (const b of sceneMsg.bodies) {
+    const node = new THREE.Group();
+    node.name = b.name;
+    for (const g of b.geoms) {
+      let inst = null;
+      if (g.kind === 'mesh' && g.mesh) {
+        inst = meshCache.get(g.mesh).clone(true);
+      } else if (g.kind === 'box') {
+        inst = new THREE.Mesh(new THREE.BoxGeometry(g.size[0] * 2, g.size[1] * 2, g.size[2] * 2));
+      } else if (g.kind === 'sphere') {
+        inst = new THREE.Mesh(new THREE.SphereGeometry(g.size[0], 24, 16));
+      } else if (g.kind === 'cylinder' || g.kind === 'capsule') {
+        inst = new THREE.Mesh(new THREE.CylinderGeometry(g.size[0], g.size[0], g.size[1] * 2, 24));
+        inst.rotation.x = Math.PI / 2; // MuJoCo 胶囊/圆柱主轴为局部 z
+      } else { continue; }
+      inst.name = g.name;
+      inst.position.set(...g.pos);
+      inst.quaternion.set(g.quat[1], g.quat[2], g.quat[3], g.quat[0]); // [w,x,y,z] → three (x,y,z,w)
+      inst.traverse(o => {
+        if (o.isMesh) {
+          o.material = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(g.rgba[0], g.rgba[1], g.rgba[2]),
+            roughness: 0.55, metalness: 0.25 });
+          o.castShadow = SHADOW;
+        }
+      });
+      node.add(inst);
+      geomNodes.set(g.geom_id, inst);
+    }
+    flatRoot.add(node);
+    flatNodes.set(b.id, node);
+  }
+
+  // ===== xfrc 直摆：协议唯一渲染路径，前端零 FK =====
+  function applyXfrc(xfrc) {
+    for (let i = 0; i < sceneMsg.bodies.length; i++) {
+      const o = i * 7;
+      const node = flatNodes.get(sceneMsg.bodies[i].id);
+      node.position.set(xfrc[o], xfrc[o + 1], xfrc[o + 2]);
+      node.quaternion.set(xfrc[o + 4], xfrc[o + 5], xfrc[o + 6], xfrc[o + 3]);
+    }
+  }
+  applyXfrc(stateMsg.xfrc);
+  scene.updateMatrixWorld(true);
+
+  // ===== 数值一致性校验：three 世界位姿 vs MuJoCo d.geom_xpos / d.geom_xmat =====
+  window.__verify = async () => {
+    const truth = await (await fetch('verify_geom.json')).json();
+    const rows = [];
+    const wp = new THREE.Vector3(), wq = new THREE.Quaternion();
+    const R = new THREE.Matrix4();
+    for (const t of truth.geoms) {
+      const node = geomNodes.get(t.geom_id);
+      if (!node) { rows.push({ geom: t.geom_name, missing: true }); continue; }
+      node.getWorldPosition(wp);
+      node.getWorldQuaternion(wq);
+      // three 世界在 y-up；把 MuJoCo z-up 真值转到 y-up 再比
+      const tp = zToY(t.xpos);
+      // 旋转：R_y = C · R_z · Cᵀ，C 为 z-up→y-up 基变换
+      const m = t.xmat;
+      const Rz = new THREE.Matrix4().set(
+        m[0], m[1], m[2], 0,
+        m[3], m[4], m[5], 0,
+        m[6], m[7], m[8], 0,
+        0, 0, 0, 1);
+      const C = new THREE.Matrix4().set(
+        1, 0, 0, 0,
+        0, 0, 1, 0,
+        0, -1, 0, 0,
+        0, 0, 0, 1);
+      const Ry = new THREE.Matrix4().multiplyMatrices(C, Rz).multiply(C.clone().transpose());
+      R.makeRotationFromQuaternion(wq);
+      let rotErr = 0;
+      for (let i = 0; i < 16; i++) rotErr = Math.max(rotErr, Math.abs(R.elements[i] - Ry.elements[i]));
+      rows.push({
+        geom: t.geom_name, body: t.body,
+        pos_err_m: +wp.distanceTo(tp).toFixed(6),
+        rot_max_err: +rotErr.toFixed(6),
+        three_pos: wp.toArray().map(v => +v.toFixed(5)),
+        mujoco_pos_yup: tp.toArray().map(v => +v.toFixed(5)),
+      });
+    }
+    const posMax = Math.max(...rows.filter(r => !r.missing).map(r => r.pos_err_m));
+    const rotMax = Math.max(...rows.filter(r => !r.missing).map(r => r.rot_max_err));
+    const out = {
+      geom_count: rows.length,
+      max_pos_err_m: posMax, max_rot_err: rotMax,
+      // 判据：位置 ≤1e-4 m（0.1mm），旋转矩阵元素 ≤1e-4
+      PASS: posMax <= 1e-4 && rotMax <= 1e-4,
+      rows,
+    };
+    window.__verifyResult = out;
+    return out;
+  };
+
+  window.__debug = () => {
+    const box = new THREE.Box3().setFromObject(zupRoot);
+    return {
+      robotBox: { min: box.min.toArray(), max: box.max.toArray() },
+      camPos: camera.position.toArray(), camFov: camera.fov,
+      camDir: camera.getWorldDirection(new THREE.Vector3()).toArray(),
+      centerNDC: box.getCenter(new THREE.Vector3()).project(camera).toArray(),
+      triangles: renderer.info.render.triangles, calls: renderer.info.render.calls,
+    };
+  };
+
+  if (VERIFY) {
+    renderer.render(scene, camera);
+    const v = await window.__verify();
+    info.textContent = JSON.stringify({ max_pos_err_m: v.max_pos_err_m, max_rot_err: v.max_rot_err, PASS: v.PASS, geom_count: v.geom_count }, null, 1);
+    window.__result = { mode: 'verify', ...v, gpu: gpuName() };
+    if (!ANIM) return; // 纯校验模式不跑基准
+  }
+
+  // ===== 帧率基准 =====
+  function gpuName() {
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    return dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'unknown';
+  }
+  let frames = 0; const frameTimes = []; let last = performance.now();
+  const t0 = last; let simT = 0;
+  // 找一个可摆的 hinge body（第一个有 joint 的非 world body）
+  const swingBody = sceneMsg.bodies.find(b => b.joint && b.joint.type === 'hinge');
+  function loop(now) {
+    const dt = now - last; last = now;
+    if (frames > 10) frameTimes.push(dt);
+    if (ANIM) {
+      simT += dt / 1000;
+      const base = stateMsg.xfrc.slice();
+      if (swingBody) {
+        const ang = Math.sin(simT * 1.5) * 0.3;
+        const o = swingBody.id * 7;
+        const qw = base[o + 3], qx = base[o + 4], qy = base[o + 5], qz = base[o + 6];
+        const c = Math.cos(ang / 2), s = Math.sin(ang / 2);
+        base[o + 3] = qw * c - qz * s; base[o + 6] = qw * s + qz * c;
+        base[o + 4] = qx * c + qy * s; base[o + 5] = qy * c - qx * s;
+      }
+      applyXfrc(base);
+      const r = camMsg.distance, az = (camMsg.azimuth + simT * 8) * Math.PI / 180, el = camMsg.elevation * Math.PI / 180;
+      const look = zToY(camMsg.lookat);
+      camera.position.set(
+        look.x + r * Math.cos(el) * Math.cos(az),
+        look.y - r * Math.sin(el),
+        look.z - r * Math.cos(el) * Math.sin(az));
+      camera.lookAt(look);
+    }
+    renderer.render(scene, camera);
+    frames++;
+    if (now - t0 < BENCH_SECONDS * 1000) requestAnimationFrame(loop);
+    else {
+      const avg = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
+      const s = [...frameTimes].sort((a, b) => a - b);
+      window.__result = {
+        gpu: gpuName(), resolution: RES.join('x'), anim: ANIM, shadow: SHADOW, cam: CAM,
+        frames: frameTimes.length,
+        avgFps: +(1000 / avg).toFixed(1), avgMs: +avg.toFixed(2),
+        p95Ms: +s[Math.floor(s.length * 0.95)].toFixed(2),
+        triangles: renderer.info.render.triangles, calls: renderer.info.render.calls,
+        meshTotalTris: totalTris, bodies: sceneMsg.bodies.length,
+      };
+      if (!CLEAN) info.textContent = JSON.stringify(window.__result, null, 1);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+main().catch(e => { info.textContent = 'ERROR: ' + e.message; window.__error = e.message; });
+</script>
+</body>
+</html>
