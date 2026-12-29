@@ -1,0 +1,13 @@
+# M0 基准环境锁定（spike① 实测验证组合，见 spike/reports/env-report.md）
+# 已验证平台：Windows 11 x64 / Python 3.13.14 / AMD Ryzen 7 8745HS（AVX/AVX2）
+# 安装：python -m pip install -r spike/requirements.txt
+#
+# 依赖口径（BUG-003 修正）：
+#   纯物理路径最小依赖 = mujoco-core + numpy（headless，无渲染）；
+#   本清单装完整 mujoco 元包，含渲染路径；Windows 渲染实际走 GLFW 后端
+#   （MUJOCO_GL=wgl 在 4.2.0 分发到 mujoco.glfw），额外依赖 glfw + PyOpenGL。
+mujoco==4.2.0
+numpy==2.6.0
+# 渲染路径额外依赖（GLFW 后端，版本为本机实测）
+glfw==2.11.1
+PyOpenGL==4.0.0

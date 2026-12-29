@@ -1,0 +1,95 @@
+# 研发工作流规范（M0 生效）
+
+- 撰写人：高见远（研发与架构部）
+- 日期：2026-12-29
+- 任务：#9 M0 研发统筹
+- 适用范围：lightweight-simulation-platform 仓库全体成员
+- 依据：架构 v2（docs/architecture-v2-lightweight.md，双内核路线 Q1 已批准）、M0 spike 四件套（Q6 已批准）
+
+---
+
+## 1. 分支规范
+
+| 规则 | 内容 |
+|---|---|
+| 独立分支 | 每人一条长期开发分支 `dev/<name>`，所有个人代码只提交到自己的分支 |
+| main 保护 | main **只由架构师（高见远）审查后合并**，任何人不得直接向 main 提交/推送 |
+| 合并时机 | M0 各 spike 验收通过后，由架构师逐个审查分支 diff → 合并 main → 打里程碑标记（如 `m0-spike`） |
+| 同步节奏 | 每日开工先 `git fetch` + 在自己分支上 `git merge origin/main`（main 有新合并时）；禁止 rebase 已推送的公共历史 |
+| 冲突处理 | 跨分支文件冲突由架构师协调；spike 阶段各人目录隔离（见 §4），原则上无冲突 |
+
+### 分支清单（M0）
+
+| 分支 | 负责人 | 内容 |
+|---|---|---|
+| `dev/gao-jianyuan` | 高见远 | spike/env_check.py、spike/simplecore/、spike/mujoco_grasp/、spike/reports/、docs/dev-workflow.md |
+| `dev/qian-duanfang` | 钱端方 | Blockly 嵌入 demo（spike/blockly_demo/） |
+| `dev/yan-guoguan` | 严过关 | 验收判据 + 独立验证脚本（test/ 或 spike/acceptance/） |
+| `dev/ai-pian` | 艾皮安 | M1 启用（API/集成方向，M0 不动） |
+| `dev/su-suanzi` | 苏算子 | M1 启用（算法方向，M0 不动） |
+
+## 2. 提交规范（Conventional Commits）
+
+格式：`<type>(<scope>): <subject>`，中文 subject 可。
+
+- type：`feat` 新功能 / `fix` 修正 / `docs` 文档 / `test` 测试 / `chore` 杂务 / `perf` 性能 / `refactor` 重构
+- scope：模块名，如 `simplecore`、`mujoco-grasp`、`env-check`、`blockly`、`workflow`
+- 例：`feat(simplecore): 差速小车运动学 + P 控制循迹 demo`、`docs(workflow): M0 研发任务分配表`
+- **每个 spike 完成即 commit + push 到本人分支**，不攒大包；报告（实测数据）与代码同一提交或紧随其后提交。
+- 禁止提交：虚拟环境目录、`__pycache__`、大体积二进制资产（>10MB 须先报备）、任何密钥。
+
+## 3. 测试问题 → 研发修正流程
+
+```
+严过关（独立验证发现问题）
+   │  产出问题单：现象 / 复现步骤 / 期望 vs 实际 / 环境与版本 / 严重级
+   ▼
+主理人（team-lead 中转，唯一跨部门通道）
+   │  派给研发负责人（高见远）
+   ▼
+高见远分配修正（自己或指定研发成员）
+   │  修正在对应 dev/<name> 分支，commit 引用问题单编号（fix(scope): ... [#问题号]）
+   ▼
+主理人通知严过关复验（同一判据、同一环境）
+   │  复验通过 → 问题关闭；不通过 → 回到修正环节
+   ▼
+架构师审查后合并 main
+```
+
+- 问题严重级：**S1 阻塞**（spike 跑不通/结果造假风险）立即上报主理人，当日响应；**S2 功能缺陷** 24h 内分配；**S3 改进建议** 进 backlog。
+- 纪律：**修正必须附真实复验证据**（运行输出/数据），禁止「应该好了」式关闭。
+- 研发成员遇到停滞/无法决策的问题，**立即 SendMessage 报主理人**，不许闷头卡住。
+
+## 4. 代码审查节奏
+
+| 节奏 | 内容 |
+|---|---|
+| 每 spike 完成 | 负责人 push 后通知主理人 → 架构师审查该 spike diff（正确性/边界声明/数据真实性三查） |
+| 每日 | 架构师扫各分支当日提交，发现方向性问题当天经主理人反馈 |
+| M0 收口 | 四件套全部验收通过后，架构师逐分支审查 → 合并 main → 出 M0 技术总结，供 M1 排期 |
+
+审查三查（M0 特化）：
+1. **正确性**：代码可运行，运行命令写进 README，结论与代码一致；
+2. **边界声明**：SimpleCore 无接触动力学等能力边界必须显式写出，不许静默给假结果；
+3. **数据真实性**：报告中的每个数字必须能由仓库内脚本复现（同机同种子），禁止手填/估算冒充实测。
+
+## 5. M0 研发任务分配表
+
+| 任务 | 负责人 | 交付物 | 验收方 | 状态 |
+|---|---|---|---|---|
+| #9 研发统筹（本文档） | 高见远 | docs/dev-workflow.md | 主理人 | 进行中 |
+| #10-① 环境验证 | 高见远 | spike/env_check.py + spike/reports/env-report.md | 严过关 | 进行中 |
+| #10-② SimpleCore 循迹 demo | 高见远 | spike/simplecore/（内核+demo+README）+ 轨迹数据 | 严过关 | 进行中 |
+| #10-③ MuJoCo 抓方块 demo | 高见远 | spike/mujoco_grasp/ + spike/reports/grasp-report.md（10 次成功率） | 严过关 | 进行中 |
+| #11 Blockly 嵌入 demo | 钱端方 | 积木控制小车 demo（可对接 SimpleCore 循迹 API） | 严过关 | 进行中 |
+| #12 验收判据 + 独立验证 | 严过关 | 判据文档 + 独立验证脚本/记录 + 问题单 | 主理人 | 进行中 |
+| 艾皮安 / 苏算子 | — | M1 启用（API 集成 / 算法优化），M0 期间待命 | — | 未启动 |
+
+接口协调：钱端方 Blockly demo 若需驱动小车，优先对接高见远 `spike/simplecore/` 的 Python API（接口以 simplecore README 为准）；对接需求经主理人中转。
+
+## 6. 环境与版本纪律（M0）
+
+- Python：以环境验证实测版本为准（env-report.md 回填后锁定小版本）。
+- mujoco：锁 4.2.x（pip 安装，镜像可用清华源）；版本写入 env-report.md。
+- 确定性口径：同机同种子可复现；跨机/跨引擎不承诺一致（架构 v2 §2.6）。
+- 所有实测报告注明：机器/CPU/OS/Python/依赖版本/日期。

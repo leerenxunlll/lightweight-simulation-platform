@@ -1,20 +1,25 @@
 # 噜噜轻量化机器人竞赛仿真平台（Lightweight Simulation Platform）
 
-> 面向电赛 / 机械臂赛 / 智能小车赛师生的**轻量化、低代码、操作简便**的室内竞赛仿真教学平台。
+> 面向电赛 / 机械臂赛 / 智能小车赛师生的**专业轻量化仿真平台**：
+> **代码 API + 3D 可视化 + 机械臂/小车/无人机三类机器人 + 车臂组合**。
 > 出品：噜噜创新创业有限公司 · 研发与架构部执笔（首席架构师 高见远）。
 >
-> **⚠️ 当前状态：方案评审中。** 本仓库目前处于「方案文档先行」阶段，尚无生产代码。
-> 技术路线与范围为建议方案，**待老板拍板 Q1–Q6**（见 [架构论证 v2 §5](docs/architecture-v2-lightweight.md)），
+> **⚠️ 当前状态：M0 spike 验证完成，M1 待启动。** 已有可运行验证代码（`spike/`），
+> 尚无生产代码。技术路线与范围为建议方案，**待老板拍板 Q1–Q6**（见 [架构论证 v2 §5](docs/architecture-v2-lightweight.md)），
 > 未拍板前本文一切技术描述不构成对外承诺。
+>
+> **定位纠偏（李老板 2026-12-29）**：产品主体是专业仿真平台，不是儿童低代码平台；
+> **Blockly 积木编辑器已拍板彻底移除（Out of Scope）**，用户编程接口为 Python 代码 API。
+> PRD v2.1（专业仿真平台定位）/ v2.2（删 Blockly）由产品部许清楚修订中，本 README 先行同步定位口径。
 
 ---
 
 ## 1. 项目定位
 
-- **目标用户**：备战全国大学生电子设计竞赛（控制类）、机械臂类赛事、全国大学生智能汽车竞赛、工创赛「智能+」赛道等的师生。
-- **典型场景**：循迹小车、货运搬运小车、机械臂（或车+臂组合）抓取搬运、避障无人机——全部为室内场景。
+- **目标用户**：备战全国大学生电子设计竞赛（控制类）、机械臂类赛事、全国大学生智能汽车竞赛、工创赛「智能+」赛道等的师生（以 Python 代码开发为主）。
+- **典型场景**：循迹小车、货运搬运小车、机械臂（或车+臂组合）抓取搬运、避障无人机——全部为室内场景。三类机器人 3D 可视化 demo 已实测通过（见 `spike/showcase/`）。
 - **运行环境硬约束**：**纯 Windows、无独立显卡**（核显即可）。不需要 Linux，不需要虚拟机 / WSL2（v1 商用方案中的 ROS 2 / WSL2 路线已随定位转向整体移出）。
-- **产品关键词**：轻量化、低代码（积木编程）、预置常见机械臂开箱即用、URDF 导入、夹爪 / 相机换装、可扩展（雷达传感器与更强物理引擎已预留接口）。
+- **产品关键词**：专业轻量化、**代码 API（Python）+ 3D 可视化**、预置常见机械臂开箱即用（SO-101/SO-100、UR5e/xArm7 等真实模型资产）、URDF 导入、夹爪 / 相机换装、场景搭建 API（FR-23：建场地/放机器人/挂传感器，纯 API 与 GUI 等价）、可扩展（雷达传感器与更强物理引擎已预留接口）。
 
 ## 2. 核心方案摘要（评审稿）
 
@@ -34,11 +39,14 @@
 ### 2.2 六层架构
 
 ```
-L6  GUI          Python + WebView2 低代码界面 + 3D 查看器（OpenGL 1.5 门槛，核显可跑）
-L5  低代码层     Blockly 积木 → Python 单向生成，积木/代码双轨互切（Q2 待拍板）
+L6  GUI          Python + WebView2 壳：中央 3D 视口 + 运行控制 + 数据曲线 + Python 代码编辑器
+                （核显可跑；3D 视口技术路线预研中）
+L5  代码 API 层  用户 Python API（场景搭建 FR-23 / 机器人控制 / 传感器读取）——原「低代码层」，
+                Blockly 已拍板移除（Out of Scope），spike/blockly 代码归档于 dev/qian-duanfang 分支不合入 main
 L4  任务模板层   循迹竞速 / 抓取搬运 / 避障飞行等模板 + 赛道/场地生成器 + 评分器
-L3  资产层       预置机械臂库（Menagerie/myCobot 等，许可已逐一核实）+ URDF 导入体检管线
-                + 挂载点系统（夹爪/相机换装、车+臂组合装配）+ 传感器插件（2D 雷达接口已预留）
+L3  资产层       预置真实机械臂库（SO-101/SO-100、Menagerie UR5e/xArm7、myCobot 等，许可逐一核实）
+                + URDF/MJCF 导入体检管线 + 挂载点系统（夹爪/相机换装、车+臂组合装配）
+                + 传感器插件（2D 雷达接口已预留）
 L2  平台内核     引擎无关的统一场景模型 / 任务调度 / 快照回放 / 传感器抽象
 L1  引擎适配层   SimpleCore Backend + MuJoCoCore Backend（capabilities 声明 + 路由）
 ```
@@ -46,7 +54,7 @@ L1  引擎适配层   SimpleCore Backend + MuJoCoCore Backend（capabilities 声
 ### 2.3 可扩展性预留（老板明确要求）
 
 - **雷达**：传感器抽象层预留 `RangeScan` 接口（2D LiDAR = 批量射线求交），两内核均已具备射线能力，接入即为插件。
-- **换更强引擎**：新增一个 `EngineBackend` 实现 + 能力声明即可，上层（低代码 / 任务 / 资产 / GUI）零改动。
+- **换更强引擎**：新增一个 `EngineBackend` 实现 + 能力声明即可，上层（代码 API / 任务 / 资产 / GUI）零改动。
 
 ## 3. 诚实边界（三条，写在最前面）
 
@@ -60,28 +68,35 @@ L1  引擎适配层   SimpleCore Backend + MuJoCoCore Backend（capabilities 声
 lightweight-simulation-platform/
 ├── README.md            # 本文件：仓库总说明（首席架构师维护）
 ├── .gitignore
-├── docs/                # 方案文档（当前阶段的全部产出）
-│   ├── PRD-simulation-platform.md          # PRD v2.0 评审稿（产品部）
+├── docs/                # 方案文档
+│   ├── PRD-simulation-platform.md          # PRD（产品部；v2.1/v2.2 专业仿真平台定位修订中）
 │   ├── architecture-v2-lightweight.md      # 轻量化架构论证 v2（研发部，主依据）
 │   ├── architecture-opinion.md             # v1 商用引擎选型论证（技术事实仍有效）
 │   ├── windows-nogpu-addendum.md           # Windows 无独显环境核实（事实复用）
 │   ├── test-strategy.md                    # 测试策略 v0.1（待测试部细化竞赛版）
 │   └── archive/
 │       └── PRD-v1.0-commercial.md          # 已归档的商用版 PRD（备查）
-├── src/                 # 【规划】平台源码（待 Q1–Q6 拍板与 spike 后启动）
+├── spike/               # M0 验证代码（已实测通过）
+│   ├── env_check.py / reports/             #   环境验证与实测报告（帧率/确定性/许可）
+│   ├── simplecore/                         #   SimpleCore 差速循迹 demo
+│   ├── mujoco_grasp/                       #   MuJoCo 平行夹爪抓取 demo（10/10 成功）
+│   └── showcase/                           #   三类机器人 3D demo：机械臂/车臂组合/四旋翼
+│                                           #   （MP4+viewer 双模式，AC-C6 纯 API 活证据）
+├── src/                 # 【规划】平台源码（待 Q1–Q6 拍板后启动 M1）
 │   ├── core/            #   L2 平台内核：场景模型/调度/快照
 │   ├── engines/         #   L1 SimpleCore 与 MuJoCoCore Backend
 │   ├── assets/          #   L3 资产管线/挂载点/传感器插件
 │   ├── tasks/           #   L4 任务模板与评分器
-│   ├── lowcode/         #   L5 Blockly 集成与代码生成
-│   └── gui/             #   L6 桌面壳与 3D 查看器
+│   ├── api/             #   L5 用户 Python API（场景搭建 FR-23/控制/传感器）
+│   └── gui/             #   L6 桌面壳与 3D 视口
 ├── assets/              # 【规划】预置机器人模型源文件（含各模型独立 LICENSE）
 ├── tests/               # 【规划】测试（策略见 docs/test-strategy.md）
 └── output/              # 工作区原始产出目录（与 docs/ 内容同源，保留引用路径）
 ```
 
-> `src/`、`assets/`、`tests/` 为目录规划，尚未创建；启动开发前须完成 Q6 约定的四件套 spike
-> （环境验证 + SimpleCore 差速循迹 demo + MuJoCoCore 抓取 demo + Blockly 嵌入 demo）。
+> `src/`、`assets/`、`tests/` 为目录规划，尚未创建。Q6 四件套 spike 中环境验证、
+> SimpleCore 循迹、MuJoCo 抓取三件已完成并实测通过（Blockly 件已随拍板移除作废）；
+> 另按老板纠偏追加完成三类机器人 3D showcase（`spike/showcase/`）。
 
 ## 5. 开发规范
 
@@ -96,8 +111,9 @@ lightweight-simulation-platform/
 
 | 文档 | 说明 | 状态 |
 |---|---|---|
-| [PRD v2.0 评审稿](docs/PRD-simulation-platform.md) | 产品需求与具体方案（许清楚） | 评审中，待老板拍板 |
-| [轻量化架构论证 v2](docs/architecture-v2-lightweight.md) | **当前主依据**：双内核/六层/低代码/工作量/拍板项 Q1–Q6（高见远） | 评审中 |
+| [PRD（v2.0 落盘副本）](docs/PRD-simulation-platform.md) | 产品需求与具体方案（许清楚）；**v2.1 专业仿真平台定位 / v2.2 删 Blockly 修订中，落盘后替换本副本** | 评审中 |
+| [轻量化架构论证 v2](docs/architecture-v2-lightweight.md) | **当前主依据**：双内核/六层/工作量/拍板项 Q1–Q6（高见远）；其中低代码层表述已被拍板作废（Blockly 移除） | 评审中 |
+| [showcase README](spike/showcase/README.md) | 三类机器人 3D demo：运行命令/实测数据/11 条调参记录（资产体检清单输入） | 实测通过 |
 | [v1 引擎选型论证](docs/architecture-opinion.md) | 7 引擎对比、MuJoCo 技术事实与许可核实（高见远） | 技术事实有效，需求前提已被 v2 重置 |
 | [Windows 无独显核实](docs/windows-nogpu-addendum.md) | Windows/渲染后端/AVX 等源码级证据（高见远） | 事实复用；WSL2 方案冷藏 |
 | [测试策略 v0.1](docs/test-strategy.md) | 六层测试骨架与纪律（严过关） | 待细化竞赛版 |

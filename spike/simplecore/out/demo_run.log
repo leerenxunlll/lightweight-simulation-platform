@@ -1,0 +1,22 @@
+SimpleCore 能力声明: Capabilities(kinematics=True, gravity=True, planar_friction=True, contact_dynamics=False, raycast=False, render_rgb=False)
+
+=== 第一次运行 ===
+  finished: True
+  finish_time_s: 16.490000000001004
+  lap_length_m: 7.141592653589793
+  avg_speed_mps: 0.4330862737167592
+  max_offline_m: 0.006759226701359422
+  lost_frames: 0
+  out_of_bounds: False
+  sim_steps: 3298
+  wall_seconds: 0.2882917999959318
+  trajectory_sha256: a070f2fd2b6b7ecc9bd99b0172548ceeceeb41b4d69d051895adddd69fc0ff0d
+  seed: 42
+  noise_std: 0.0
+  csv: C:\Users\XUN\WorkBuddy\lulu-wt-gao\spike\simplecore\out\trajectory.csv
+  csv_rows: 1649
+
+=== 确定性复跑 ===
+  两次轨迹 SHA-256 逐位一致: True
+
+结论: PASS - 完整一圈跑通，轨迹可复现
