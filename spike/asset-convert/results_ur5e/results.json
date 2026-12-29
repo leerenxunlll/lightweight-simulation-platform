@@ -24,116 +24,11 @@
    }
   },
   {
-   "name": "LOD0 全工况满帧（≥55FPS）",
-   "pass": true,
-   "detail": {
-    "minFps": 59.8,
-    "cases": 6
-   }
-  },
-  {
    "name": "运行期无 JS 错误",
    "pass": true,
    "detail": []
   }
  ],
- "bench": [
-  {
-   "res": "720",
-   "anim": false,
-   "shadow": true,
-   "gpu": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-   "resolution": "1280x720",
-   "cam": "home",
-   "frames": 349,
-   "avgFps": 59.8,
-   "avgMs": 16.71,
-   "p95Ms": 16.9,
-   "triangles": 121785,
-   "calls": 21,
-   "meshTotalTris": 121783,
-   "bodies": 8
-  },
-  {
-   "res": "720",
-   "anim": true,
-   "shadow": true,
-   "gpu": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-   "resolution": "1280x720",
-   "cam": "home",
-   "frames": 348,
-   "avgFps": 59.8,
-   "avgMs": 16.71,
-   "p95Ms": 16.9,
-   "triangles": 121785,
-   "calls": 21,
-   "meshTotalTris": 121783,
-   "bodies": 8
-  },
-  {
-   "res": "720",
-   "anim": true,
-   "shadow": false,
-   "gpu": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-   "resolution": "1280x720",
-   "cam": "home",
-   "frames": 347,
-   "avgFps": 59.8,
-   "avgMs": 16.71,
-   "p95Ms": 16.8,
-   "triangles": 121785,
-   "calls": 21,
-   "meshTotalTris": 121783,
-   "bodies": 8
-  },
-  {
-   "res": "1080",
-   "anim": false,
-   "shadow": true,
-   "gpu": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-   "resolution": "1920x1080",
-   "cam": "home",
-   "frames": 348,
-   "avgFps": 59.8,
-   "avgMs": 16.71,
-   "p95Ms": 16.9,
-   "triangles": 121785,
-   "calls": 21,
-   "meshTotalTris": 121783,
-   "bodies": 8
-  },
-  {
-   "res": "1080",
-   "anim": true,
-   "shadow": true,
-   "gpu": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-   "resolution": "1920x1080",
-   "cam": "home",
-   "frames": 348,
-   "avgFps": 59.8,
-   "avgMs": 16.71,
-   "p95Ms": 16.9,
-   "triangles": 121785,
-   "calls": 21,
-   "meshTotalTris": 121783,
-   "bodies": 8
-  },
-  {
-   "res": "1080",
-   "anim": true,
-   "shadow": false,
-   "gpu": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-   "resolution": "1920x1080",
-   "cam": "home",
-   "frames": 349,
-   "avgFps": 59.8,
-   "avgMs": 16.71,
-   "p95Ms": 16.8,
-   "triangles": 121785,
-   "calls": 21,
-   "meshTotalTris": 121783,
-   "bodies": 8
-  }
- ],
+ "bench": [],
  "errors": []
 }
