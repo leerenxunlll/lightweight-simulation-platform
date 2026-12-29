@@ -1,0 +1,131 @@
+{
+  "date": "2026-12-29T13:05:47.162Z",
+  "results": [
+    {
+      "id": "SPK-BLK-01",
+      "name": "页面加载+工作区可见+无JS错误",
+      "pass": true,
+      "data": {
+        "http": 200,
+        "workspace": true,
+        "jsErrors": []
+      }
+    },
+    {
+      "id": "SPK-BLK-02",
+      "name": "4自定义块注册+参数钳制",
+      "pass": true,
+      "data": {
+        "registered": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "clampHi": 200,
+        "clampLo": -200,
+        "waitLo": 0,
+        "waitHi": 60000
+      }
+    },
+    {
+      "id": "SPK-BLK-03",
+      "name": "3组程序生成代码语义+实时刷新",
+      "pass": true,
+      "data": {
+        "okA": true,
+        "okB": true,
+        "okC": true,
+        "liveUpdate": true,
+        "codeA": "# 由 Blockly 积木自动生成 —— 噜噜平台机器人 API\nfrom lulu_robot import car\n\ncar.set_left_speed(150)\ncar.set_right_speed(150)\ncar.wait_ms(800)\n",
+        "codeB": "# 由 Blockly 积木自动生成 —— 噜噜平台机器人 API\nfrom lulu_robot import car\n\ncar.set_left_speed(-60)\ncar.set_right_speed(60)\ncar.wait_ms(785)\n",
+        "codeC": "# 由 Blockly 积木自动生成 —— 噜噜平台机器人 API\nfrom lulu_robot import car\n\nfor count in range(3):\n  car.set_left_speed(100)\n  car.set_right_speed(100)\n  car.wait_ms(200)\n"
+      }
+    },
+    {
+      "id": "SPK-BLK-04",
+      "name": "直行程序A位移120mm/转弯程序B转180°",
+      "pass": true,
+      "data": {
+        "runA": {
+          "x": 240.00000000000003,
+          "y": 60,
+          "theta": 0,
+          "badge": "执行完成",
+          "simTime": 0.8
+        },
+        "expectA": {
+          "dx": 120,
+          "dy": 0
+        },
+        "runB": {
+          "x": 120,
+          "y": 60,
+          "theta": 3.14,
+          "badge": "执行完成",
+          "simTime": 0.8
+        },
+        "thetaErrDeg": 0.09125232892149832
+      }
+    },
+    {
+      "id": "SPK-BLK-05",
+      "name": "生成Python独立解析推演 vs 实际执行终态",
+      "pass": true,
+      "data": {
+        "pyParsed": [
+          [
+            "L",
+            150
+          ],
+          [
+            "R",
+            150
+          ],
+          [
+            "W",
+            800
+          ]
+        ],
+        "predicted": {
+          "x": 240,
+          "y": 60,
+          "theta": 0
+        },
+        "actual": {
+          "x": 240.00000000000003,
+          "y": 60,
+          "theta": 0,
+          "badge": "执行完成",
+          "simTime": 0.8
+        },
+        "note": "demo 执行通路为 JS 解释 compileOps（README 已声明边界），本项验证两条通路语义一致"
+      }
+    },
+    {
+      "id": "SPK-BLK-06",
+      "name": "空程序提示/运行防重入/停止/重跑一致/孤立块约定",
+      "pass": true,
+      "data": {
+        "emptyBadge": "工作区为空",
+        "runDisabled": true,
+        "stoppedBadge": "已停止",
+        "rerunOk": true,
+        "orphanNote": {
+          "topChains": 2,
+          "opsLen": 1,
+          "firstOp": "set_left"
+        }
+      }
+    },
+    {
+      "id": "SPK-BLK-01b",
+      "name": "file://直开可用无JS错误",
+      "pass": true,
+      "data": {
+        "fileOk": true,
+        "jsErrors": []
+      }
+    }
+  ]
+}
