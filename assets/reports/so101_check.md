@@ -58,7 +58,8 @@ PASS：nq=6, njnt=6, nu=6, nbody=9, nmesh=18
 
 ## A9 视觉网格面数预算
 
-- 视觉网格合计 **325020** 三角面（预算 50000）　**超限⚠（非硬失败；减面/LOD 建议报架构师定夺）**
+- visual-class 网格合计 325020 三角面（contype=0/group2 严格口径）
+- **渲染可见网格合计 334358 三角面**（预算 50000；含默认类兼渲染 mesh，three.js 转换口径）　**超限⚠（非硬失败；LOD 按 ARCH-LOD-001 双档处置，LOD1 暂缓）**
 - 碰撞网格合计 9338 三角面（另计）
 
 | mesh | 三角面 | 用途 |
@@ -78,15 +79,15 @@ PASS：nq=6, njnt=6, nu=6, nbody=9, nmesh=18
 | base_so101_v2 | 9430 | visual |
 | moving_jaw_so101_gripper_v1 | 13806 | 未引用 |
 | wrist_roll_follower_so101_camera_mount | 2456 | visual |
-| wrist_roll_follower_so101_gripper_part0_v1 | 1474 | collision |
-| moving_jaw_so101_gripper_part0_v1 | 1012 | collision |
-| moving_jaw_so101_gripper_part1_v1 | 6852 | collision |
+| wrist_roll_follower_so101_gripper_part0_v1 | 1474 | 默认类(兼渲染)/collision |
+| moving_jaw_so101_gripper_part0_v1 | 1012 | 默认类(兼渲染)/collision |
+| moving_jaw_so101_gripper_part1_v1 | 6852 | 默认类(兼渲染)/collision |
 
 建议：对大面数 visual mesh 做减面（Blender decimate）或双档 LOD（远档 ≤1 万面）；不擅改源资产，报架构师评审。
 
 ## A10 draw call 预算（visual 子件数）
 
-- visual geom 子件合计 **20**（预算 64，≈渲染 draw call 数）　在预算内
+- visual geom 子件合计 **22**（预算 64，≈渲染 draw call 数）　在预算内
 
 | body | visual 子件数 |
 |---|---|
@@ -95,9 +96,9 @@ PASS：nq=6, njnt=6, nu=6, nbody=9, nmesh=18
 | upper_arm | 2 |
 | lower_arm | 3 |
 | wrist | 2 |
-| gripper | 2 |
-| camera_mount | 3 |
-| moving_jaw_so101_v1 | 1 |
+| gripper | 3 |
+| camera_mount | 2 |
+| moving_jaw_so101_v1 | 3 |
 
 ## 结论
 
@@ -105,3 +106,4 @@ PASS：nq=6, njnt=6, nu=6, nbody=9, nmesh=18
 - A4（HOME 稳定性）/ A6（抓取保持）/ A7（扫掠碰撞）为场景相关项，由对应 demo 实测（见同目录报告），本通用脚本不代跑。
 
 > 诚实声明：以上全部数据由真实运行产生；未执行的项目如实标注。
+> **A9/A10 口径修订（P1 阶段，艾皮安）**：xArm7 收录时发现 Menagerie 存在「默认类 mesh geom 兼作碰撞与渲染」写法（连杆主体无 visual class），原 contype=0/group2 严格口径会漏计渲染面。已改为**渲染可见口径**（group!=3 的 mesh geom 全部计入，group3 纯碰撞不计），与 three.js 转换器导出范围一致。本报告数据已按新口径复跑更新：SO-101 渲染可见 334,358 面（visual-class 325,020 + 默认类夹爪件 9,338）、A10 子件 22；UR5e 121,783 面/20 件不变（其 visual/collision 本就分离）。超限处置仍按 ARCH-LOD-001 双档 LOD，LOD1 暂缓。
