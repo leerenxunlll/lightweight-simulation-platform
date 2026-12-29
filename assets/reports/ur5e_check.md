@@ -55,40 +55,42 @@ PASS：nq=6, njnt=6, nu=6, nbody=8, nmesh=20
 
 **PASS**：qpos sha256: a3691bf57dece69a… vs a3691bf57dece69a…
 
-## A9 视觉网格面数预算
+## A9 视觉网格面数预算（v1.4 双计数）
 
-- visual-class 网格合计 121783 三角面（contype=0/group2 严格口径）
-- **渲染可见网格合计 121783 三角面**（预算 50000；含默认类兼渲染 mesh，three.js 转换口径）　**超限⚠（非硬失败；LOD 按 ARCH-LOD-001 双档处置，LOD1 暂缓）**
+- **渲染可见·geom 实例合计 121783 三角面（主判定，预算 50000）**　**超限⚠（非硬失败；LOD 按 ARCH-LOD-001 双档处置，LOD1 暂缓）**
+- 渲染可见·mesh 去重合计 121783 三角面（资产体积/减面工作量口径）
+- visual-class 严格口径 121783 面（contype=0/group2，历史对照）
 - 碰撞网格合计 0 三角面（另计）
+- 口径：group∉{3,4} 的 mesh geom 计入渲染；同一 mesh 被 N 个 geom 引用记 N 次（GPU 顶点提交）。group4 不渲染但参与碰撞（前端导出口径待 v1.5 定稿）。
 
-| mesh | 三角面 | 用途 |
-|---|---|---|
-| base_0 | 2240 | visual |
-| base_1 | 2598 | visual |
-| shoulder_0 | 11435 | visual |
-| shoulder_1 | 2268 | visual |
-| shoulder_2 | 9587 | visual |
-| upperarm_0 | 620 | visual |
-| upperarm_1 | 4255 | visual |
-| upperarm_2 | 14489 | visual |
-| upperarm_3 | 20756 | visual |
-| forearm_0 | 6540 | visual |
-| forearm_1 | 321 | visual |
-| forearm_2 | 3696 | visual |
-| forearm_3 | 4499 | visual |
-| wrist1_0 | 1149 | visual |
-| wrist1_1 | 9513 | visual |
-| wrist1_2 | 6626 | visual |
-| wrist2_0 | 3451 | visual |
-| wrist2_1 | 8310 | visual |
-| wrist2_2 | 8519 | visual |
-| wrist3 | 911 | visual |
+| mesh | 三角面 | 用途 | 渲染引用次数 |
+|---|---|---|---|
+| base_0 | 2240 | visual | 1 |
+| base_1 | 2598 | visual | 1 |
+| shoulder_0 | 11435 | visual | 1 |
+| shoulder_1 | 2268 | visual | 1 |
+| shoulder_2 | 9587 | visual | 1 |
+| upperarm_0 | 620 | visual | 1 |
+| upperarm_1 | 4255 | visual | 1 |
+| upperarm_2 | 14489 | visual | 1 |
+| upperarm_3 | 20756 | visual | 1 |
+| forearm_0 | 6540 | visual | 1 |
+| forearm_1 | 321 | visual | 1 |
+| forearm_2 | 3696 | visual | 1 |
+| forearm_3 | 4499 | visual | 1 |
+| wrist1_0 | 1149 | visual | 1 |
+| wrist1_1 | 9513 | visual | 1 |
+| wrist1_2 | 6626 | visual | 1 |
+| wrist2_0 | 3451 | visual | 1 |
+| wrist2_1 | 8310 | visual | 1 |
+| wrist2_2 | 8519 | visual | 1 |
+| wrist3 | 911 | visual | 1 |
 
-建议：对大面数 visual mesh 做减面（Blender decimate）或双档 LOD（远档 ≤1 万面）；不擅改源资产，报架构师评审。
+处置（ARCH-LOD-001）：vendor 源不动（A8 哈希锚点），LOD1 派生 ≤5 万面归 three.js 转换器；LOD1 暂缓等帧率数据与工具链对齐。
 
-## A10 draw call 预算（visual 子件数）
+## A10 draw call 预算（渲染可见 geom 实例数，v1.4 不去重）
 
-- visual geom 子件合计 **20**（预算 64，≈渲染 draw call 数）　在预算内
+- 渲染可见 geom 实例合计 **20**（预算 64，≈渲染 draw call 数；group∉{3,4} 全部 geom 含基本体）　在预算内
 
 | body | visual 子件数 |
 |---|---|
@@ -106,4 +108,4 @@ PASS：nq=6, njnt=6, nu=6, nbody=8, nmesh=20
 - A4（HOME 稳定性）/ A6（抓取保持）/ A7（扫掠碰撞）为场景相关项，由对应 demo 实测（见同目录报告），本通用脚本不代跑。
 
 > 诚实声明：以上全部数据由真实运行产生；未执行的项目如实标注。
-> **A9/A10 口径修订（P1 阶段，艾皮安）**：xArm7 收录时发现 Menagerie 存在「默认类 mesh geom 兼作碰撞与渲染」写法（连杆主体无 visual class），原 contype=0/group2 严格口径会漏计渲染面。已改为**渲染可见口径**（group!=3 的 mesh geom 全部计入，group3 纯碰撞不计），与 three.js 转换器导出范围一致。本报告数据已按新口径复跑更新：SO-101 渲染可见 334,358 面（visual-class 325,020 + 默认类夹爪件 9,338）、A10 子件 22；UR5e 121,783 面/20 件不变（其 visual/collision 本就分离）。超限处置仍按 ARCH-LOD-001 双档 LOD，LOD1 暂缓。
+> **A9/A10 口径演进补记（艾皮安，v1.4 定稿）**：主判定改 geom 实例计数（v1.4），UR5e visual/collision 分离规范且无 mesh 复用，实例=去重=121,783 面 / 20 件，各口径数字一致不受影响。超预算 2.4×，按 ARCH-LOD-001 双档 LOD 处置，LOD1 暂缓（钱端方实测 LOD0 全工况 59.8FPS 满帧，支持降保险档，裁决在架构师）。许可口径确认 BSD-3-Clause（非 Apache）。
