@@ -1,4 +1,4 @@
-# M1 API 契约清单与排期复核（ARCH-M1-001 v1.3）
+# M1 API 契约清单与排期复核（ARCH-M1-001 v1.4）
 
 - 编制：研发与架构部 · 高见远（总架构师）
 - 日期：2026-12-29
@@ -18,6 +18,10 @@
   cube (4.786,3.961) 距 5.72m，与报告一致）；18 条问题全量映射（§2b）；**B6 回归用例
   口径更正为动态序列脚本 repro_api017_tcp_bias.py**（静态单点求解器可能收敛住，不稳定）；
   **B8 升 P1**（API-013 穿桌锁死实证）；新增 B11 求解器数值爆炸告警、B12 双引擎接口统一。
+- v1.4 变更：**艾皮安阶段②审查通过**（dev/ai-pian 1176360，架构师独立复跑：真臂抓放
+  2.6mm/FR-23 三传感全核实）；**G1–G6 场景 API 缺口清单并入 §1b**；B7 复测判据补
+  负载工况口径（须按 T2 31mm 工况，SO-101 轻载无差异数据不能替代）；新增 B14 运行时
+  场景编辑（spec 缓存+状态迁移，GUI 拖拽核心依赖，与快照协议 revision 机制联动）。
 
 ---
 
@@ -36,6 +40,23 @@
 但**平台契约层（L2/L5 封装）目前为零**——用户现在必须手写 MJCF/查引擎文档。
 M1 的 L2+L5 工作就是把上表缺口补成显式 API。AC-C6「GUI 与 API 等价」的验收
 路径：GUI 的每个场景操作调用同一 L5 API（单一实现，无两套逻辑）。
+
+## 1b. FR-23 引擎能力实证升级 + G1–G6 缺口清单（v1.4，艾皮安 scene_builder_demo 实测）
+
+**§1 结论更新**：FR-23 引擎能力层证据从「手写 MJCF 可行」升级为 **「MjSpec 纯 API
+零手写 XML 可行」**（AC-C6 路径更硬）：双真实臂（SO-101+UR5e）attach 同世界 nq=12/nu=12、
+相机/framepos/touch 三传感实证（touch 0.589N=0.06kg×9.81 理论精确吻合）。架构师已独立复跑核实。
+
+G1–G6 缺口（assets/reports/scene_api_report.md，M1 L2/L5 契约设计直接输入）：
+
+| # | 缺口（实测踩坑） | M1 契约对策 | 关联 |
+|---|---|---|---|
+| G1 | attach prefix 纯字符串拼接（"so"→"soshoulder_pan"）；**attach 不继承子模型 option**（noslip/impratio/cone 静默丢，抓取行为静默劣化）；执行器名≠关节名（UR5e elbow vs elbow_joint） | `place_robot(asset,name,pose)` 统一命名空间；**「场景求解参数合并策略」显式化**（架构师注：这是静默物理劣化，比命名坑更危险，须定合并/覆盖/冲突报错规则）；`robot.actuators` 语义映射 | B9 同族 |
+| G2 | attach frame 位姿父世界系，相对基座目标须自减偏移；qpos/dof 布局不可假设（freejoint 排序决定分段） | `robot.base_pose`/`world↔robot` 变换/`tcp_pose(robot)`；`robot.qpos_slice/dof_slice` 暴露，禁止裸切 | B6 同族 |
+| G3 | touch site 挂 weld-to-world 恒 0（接触对被过滤）；离屏尺寸受 visual.global 限制（默认 640×480，960 录制抛异常）；sensordata 手切 | `add_contact_sensor(body)` 自动校验可动；`camera.snapshot(name)` 自管帧缓冲；`sensor.read(name)` 带量纲 | B4 同族 |
+| G4 | mjtGeom 枚举/size 语义（plane 半宽/cylinder size[2] 恒 0）用户须懂引擎；物块 +1mm 悬空初始化沉降超阈 | `add_ground()/add_table()/add_obstacle()` 语义化构造器；`add_object(on=surface)` 自动贴面 | §1 建场地缺口 |
+| G5 | PhaseRunner/Recorder 为 spike 私有、OUT_DIR 模块全局 hack；viewer/离屏 if-else 自切 | L5 `sim.run(record=…, viewer=…, out_dir=…)` 统一入口 | B5/B12 同族 |
+| G6 | **运行时增删物体需 recompile+状态迁移**（model/data 重建状态丢失）；URDF 导入无管线；ctrl 全局扁平数组靠用户自律 | **B14 专项（见 §2）**；URDF→体检→补 tcp/home→入库自动化（1.4 项）；`robot.set_ctrl(q)` 封装寻址+clamp | GUI 拖拽核心依赖 |
 
 ## 2. API 测试员实测反馈 → M1 backlog（T1 五条 + T2 五条，含两条 P1）
 
@@ -64,6 +85,7 @@ M1 的 L2+L5 工作就是把上表缺口补成显式 API。AC-C6「GUI 与 API �
 | B11 | P2 | **求解器数值爆炸静默失败**（API-017 建议③）：接触穿透注入能量物块飞出数米，无任何报错/告警，用户完全无从排查 | L2 步进包装内置 sanity 监测：单步自由体位移/速度超阈值（如 >1m/步、>50m/s）时发 `events kind="solver_warning"`（快照协议 events 通道）+ 日志告警「疑似接触穿透/数值爆炸，检查 TCP 偏置与初始位形」；不中断仿真（用户可自行处理），但绝不静默 | L2 + 快照 events |
 | B12 | P3 | 渲染/视频/传感器接口双引擎不统一（API-018）：SimpleCore 走 GraySensorArray+CSV、MuJoCo 走 Renderer+PIL，换后端重写验证代码 | L2 统一 `sim.render()/record()/sensor()` 接口第一批落地（架构 v2 已规划）；record() 与快照协议 §2.3 同源 | L2 |
 | B13 | P2（T3 预审建议，测试员提出，架构师采纳） | **四旋翼混控符号约定与姿态映射不可发现**：混控矩阵符号错一处即翻机（showcase 调参记录#11 实证：tau_y 符号反→原地翻机 roll=3.14），外部学生无数值实证工具过不去 | ① L2 提供 `get_mixer()`（混控矩阵+电机布局+符号约定文档）；② `verify_mixer()` 校验工具：逐电机单位激励读 `qfrc_actuator` 数值实证 T/tau 映射（showcase 已验证方法产品化），用户可一键核对自写飞控与平台约定；③ 资产元数据带电机位置/旋向/反扭系数；④ T3 契约面下发时附混控约定文档先行预审 | L2 + 资产元数据 + L4 |
+| B14 | P2（v1.4，G6 实测驱动，GUI 拖拽核心依赖） | **运行时场景编辑无 API**：MjSpec 修改后 recompile 重建 model/data，状态丢失；「暂停→摆物块→继续」做不到 | L2 **spec 缓存 + 状态迁移**：常驻 MjSpec 为唯一场景真源；编辑→recompile→qpos/qvel/ctrl **按名字重映射**迁移（body id 稳定性 §0.5 的引擎侧实现）；迁移完成发 scene revision+1（快照协议机制天然衔接，协议零改动）；SimpleCore 侧 World 树本就动态，语义对齐 | L2 + 快照 revision |
 
 ### 2b. 完整报告 18 条 → backlog 映射（dev/yan-api a00b3c0，架构师审查通过）
 
@@ -104,7 +126,7 @@ M1 的 L2+L5 工作就是把上表缺口补成显式 API。AC-C6「GUI 与 API �
 | 项 | 复测方法 | PASS 判据 |
 |---|---|---|
 | B6 | `repro_api017_tcp_bias.py` 断言反转 | cube 距抓取点 <1m，或收到 solver_warning 告警 |
-| B7 | 静态保持 grasp 指令，量 palm 稳态偏差（开 gravcomp 后） | **<2mm**（架构师注：此为预期目标非承诺值，M1 gravcomp 落地实测后若求解器残差量级不支持，与测试员协商调阈值并记录依据，不得静默放宽） |
+| B7 | 静态保持 grasp 指令，量 palm 稳态偏差（开 gravcomp 后）。**负载工况口径（v1.4 补充，team-lead 提示+艾皮安 A12 数据驱动）**：必须按 T2 的 31mm 偏差工况复测——showcase 自建臂 kp=300~1200 带载 60g（该工况 gravcomp 收益才可测）；SO-101 kp=998 轻载下开关无差异（-0.27mm，艾皮安实测）不能替代该工况 | **<2mm**（架构师注：此为预期目标非承诺值，M1 gravcomp 落地实测后若求解器残差量级不支持，与测试员协商调阈值并记录依据，不得静默放宽） |
 | B8 | 穿桌位形 qpos=[0.281,0.23,-0.929,2.27] → `reset("home")` → `mj_forward` | 零穿透（枚举 d.contact 无 dist<0 的臂↔桌接触对） |
 | B11 | 测试员追加负向用例：故意注入穿透位形 | **必须收到 solver_warning 事件**（收不到=FAIL） |
 | B13（T3 期） | verify_mixer 双向验证：①正确飞控通过；②**负向用例——故意注入符号错误的飞控** | verify_mixer **必须报出不一致**（只验正向不够，报不出=FAIL；与 B11 同思路，测试员 3b6e301 确认） |
