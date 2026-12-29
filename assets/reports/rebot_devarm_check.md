@@ -60,13 +60,13 @@ PASS：nq=8, njnt=8, nu=8, nbody=11, nmesh=115
 
 **PASS**：qpos sha256: 682e8b5489bc24c2… vs 682e8b5489bc24c2…
 
-## A9 视觉网格面数预算（v1.4 双计数）
+## A9 视觉网格面数（v1.5：双计数，5 万面为 LOD1 触发参考值非硬预算）
 
-- **渲染可见·geom 实例合计 267066 三角面（主判定，预算 50000）**　**超限⚠（非硬失败；LOD 按 ARCH-LOD-001 双档处置，LOD1 暂缓）**
+- **渲染可见·geom 实例合计 267066 三角面（主判定）**　超 LOD1 触发参考值 50000（5.3×）→ **建议派生 LOD1 供低端设备**（不阻断；LOD1 M1 不做，ARCH-LOD-001 v1.1）
 - 渲染可见·mesh 去重合计 267066 三角面（资产体积/减面工作量口径）
 - visual-class 严格口径 267066 面（contype=0/group2，历史对照）
 - 碰撞网格合计 31573 三角面（另计）
-- 口径：group∉{3,4} 的 mesh geom 计入渲染；同一 mesh 被 N 个 geom 引用记 N 次（GPU 顶点提交）。group4 不渲染但参与碰撞（前端导出口径待 v1.5 定稿）。
+- 口径（v1.4.1 定稿）：group∉{3,4} 的 mesh geom 计入渲染；同一 mesh 被 N 个 geom 引用记 N 次（GPU 顶点提交）。group 语义：0=默认兼用（计入）、1/2=视觉（计入）、3=纯碰撞（不计）、4=碰撞功能件（不计但参与碰撞）。
 
 | mesh | 三角面 | 用途 | 渲染引用次数 |
 |---|---|---|---|
@@ -186,7 +186,7 @@ PASS：nq=8, njnt=8, nu=8, nbody=11, nmesh=115
 | gripper_right_col_6 | 313 | collision | 0 |
 | gripper_right_col_7 | 302 | collision | 0 |
 
-处置（ARCH-LOD-001）：vendor 源不动（A8 哈希锚点），LOD1 派生 ≤5 万面归 three.js 转换器；LOD1 暂缓等帧率数据与工具链对齐。
+处置（ARCH-LOD-001 v1.1）：vendor 源不动（A8 哈希锚点）；LOD1 M1 不做（三资产+4 台 SO-101 多机 201 万面实测全满帧，瓶颈在 draw call 非面数），低端 GPU 触发时再启动派生（≤5 万面归 three.js）。
 
 ## A10 draw call 预算（渲染可见 geom 实例数，v1.4 不去重）
 

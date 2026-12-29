@@ -12,7 +12,7 @@
 - A3    HOME/零位 mj_forward 后枚举接触：装配内（父子/同树紧邻）dist<0 接触对列表
 - A5    mass>0、惯量对角占优（三角不等式 Ixx+Iyy>=Izz 等）
 - A8    确定性冒烟：同一初始状态两次 2s 仿真 qpos 哈希一致
-- A9    视觉网格三角面数统计（visual/collision 分开计；预算 5 万面/机器人，超限标红不硬失败）
+- A9    视觉网格面数双计数（geom 实例主判定/去重并列；v1.5：5 万面为 LOD1 触发参考值非硬预算）
 - URDF  网格路径完整性（mesh filename 相对 package:// 或文件路径解析）
 
 资产特定项（A4 HOME 稳定性 / A6 抓取保持 / A7 扫掠碰撞）依赖任务场景，
@@ -34,7 +34,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-VISUAL_FACE_BUDGET = 50_000  # A9：单机器人视觉网格三角面预算（规格 v1.1）
+VISUAL_FACE_BUDGET = 50_000  # A9：LOD1 触发参考值（v1.5 起非硬预算，超标建议派生 LOD1 供低端设备）
 DRAW_CALL_BUDGET = 64        # A10：单机器人 visual 子件数预算（规格 v1.2，≈draw call）
 
 
@@ -406,22 +406,32 @@ def main() -> int:
     if not ok:
         hard_fail.append("A8")
 
-    # A9（v1.4：主判定 geom 实例计数，去重并列）
+    # A9（v1.5：5 万面从硬预算改为 LOD1 触发参考值，超标不阻断）
     mrows, vis_total, col_total, render_total, instance_total = mesh_face_audit(model, path)
     over = instance_total > VISUAL_FACE_BUDGET
-    print(f"[A9] 渲染实例 {instance_total} 面（主判定）/ 去重 {render_total} 面 / visual-class {vis_total} / collision {col_total}（预算 {VISUAL_FACE_BUDGET}）{'超限⚠' if over else ''}")
-    report += ["## A9 视觉网格面数预算（v1.4 双计数）", "",
-               f"- **渲染可见·geom 实例合计 {instance_total} 三角面（主判定，预算 {VISUAL_FACE_BUDGET}）**"
-               + ("　**超限⚠（非硬失败；LOD 按 ARCH-LOD-001 双档处置，LOD1 暂缓）**" if over else "　在预算内"),
+    # group4 白名单功能件（v1.5 已裁决：前端导出，functional_* 另列不占 A9/A10 预算）
+    g4_count, g4_faces = 0, 0
+    for g in range(model.ngeom):
+        if model.geom_group[g] == 4 and model.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
+            mid = int(model.geom_dataid[g])
+            if mid >= 0:
+                g4_count += 1
+                g4_faces += int(model.mesh_facenum[mid])
+    print(f"[A9] 渲染实例 {instance_total} 面（主判定）/ 去重 {render_total} 面 / visual-class {vis_total} / collision {col_total}（LOD1 触发参考 {VISUAL_FACE_BUDGET}）{'超参考值→建议派生LOD1' if over else ''}")
+    report += ["## A9 视觉网格面数（v1.5：双计数，5 万面为 LOD1 触发参考值非硬预算）", "",
+               f"- **渲染可见·geom 实例合计 {instance_total} 三角面（主判定）**"
+               + (f"　超 LOD1 触发参考值 {VISUAL_FACE_BUDGET}（{instance_total/VISUAL_FACE_BUDGET:.1f}×）→ **建议派生 LOD1 供低端设备**（不阻断；LOD1 M1 不做，ARCH-LOD-001 v1.1）" if over else f"　在参考值 {VISUAL_FACE_BUDGET} 内"),
                f"- 渲染可见·mesh 去重合计 {render_total} 三角面（资产体积/减面工作量口径）",
                f"- visual-class 严格口径 {vis_total} 面（contype=0/group2，历史对照）",
                f"- 碰撞网格合计 {col_total} 三角面（另计）",
-               "- 口径：group∉{3,4} 的 mesh geom 计入渲染；同一 mesh 被 N 个 geom 引用记 N 次（GPU 顶点提交）。group4 不渲染但参与碰撞（前端导出口径待 v1.5 定稿）。", "",
+               "- 口径（v1.4.1 定稿）：group∉{3,4} 的 mesh geom 计入渲染；同一 mesh 被 N 个 geom 引用记 N 次（GPU 顶点提交）。group 语义：0=默认兼用（计入）、1/2=视觉（计入）、3=纯碰撞（不计）、4=碰撞功能件（不计但参与碰撞）。", "",
                "| mesh | 三角面 | 用途 | 渲染引用次数 |", "|---|---|---|---|"]
     for r in mrows:
         report.append(f"| {r['mesh']} | {r['faces']} | {r['kind']} | {r['refs']} |")
+    if g4_count:
+        report += ["", f"**functional_group4（v1.5 已裁决白名单导出）**：{g4_count} 件 / {g4_faces} 实例面——不占 A9/A10 预算，另列统计，计入整场景 call 总预算（≤2000）。夹持面是抓取任务关键视觉反馈区（三档视距实测全景仍 1.13% 像素差）。"]
     if over:
-        report += ["", "处置（ARCH-LOD-001）：vendor 源不动（A8 哈希锚点），LOD1 派生 ≤5 万面归 three.js 转换器；LOD1 暂缓等帧率数据与工具链对齐。"]
+        report += ["", "处置（ARCH-LOD-001 v1.1）：vendor 源不动（A8 哈希锚点）；LOD1 M1 不做（三资产+4 台 SO-101 多机 201 万面实测全满帧，瓶颈在 draw call 非面数），低端 GPU 触发时再启动派生（≤5 万面归 three.js）。"]
     report.append("")
 
     # A10
