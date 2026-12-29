@@ -13,6 +13,15 @@
  "A10_render_geoms_max_per_body": 4,
  "A10_mesh_instances": 23,
  "A10_primitive_instances": 1,
+ "scene_primitives": [
+  {
+   "geom_id": 0,
+   "name": "floor",
+   "kind": "plane"
+  }
+ ],
+ "A10_asset_only_total": 23,
+ "A10_asset_only_max_per_body": 4,
  "functional_group4_geoms": 0,
  "functional_group4_triangles_instanced": 0,
  "functional_group4_names": [],

@@ -311,6 +311,13 @@ def main():
     vis_max = max(r["render_geoms"] for r in a10_budget)
     vis_tris = sum(tris_of(g) for g in budget_geoms)
     func_tris = sum(tris_of(g) for g in func_geoms)
+    # 场景件 vs 资产件（艾皮安 xArm7 联测反馈：A10=17 vs 15 的差值即 world 上的地板/标志）：
+    # world body（id 0）直属渲染 geom 视为场景件，单列不计入机器人资产预算口径
+    scene_prims = [g for g in scene["bodies"][0]["geoms"]] if scene["bodies"] else []
+    asset_geoms = [g for b in scene["bodies"][1:] for g in b["geoms"] if is_budget(g)]
+    a10_asset_total = len(asset_geoms)
+    a10_asset_max = max((sum(1 for g in b["geoms"] if is_budget(g))
+                         for b in scene["bodies"][1:]), default=0)
     stats = {
         "asset": asset_id, "license": args.license, "license_url": args.license_url,
         "mjcf": os.path.basename(src),
@@ -327,6 +334,11 @@ def main():
         "A10_render_geoms_max_per_body": vis_max,
         "A10_mesh_instances": sum(1 for g in budget_geoms if g["kind"] == "mesh"),
         "A10_primitive_instances": sum(1 for g in budget_geoms if g["kind"] != "mesh"),
+        # 场景件（world 直属，如 floor/标志）单列；资产口径 A10 不含场景件
+        "scene_primitives": [{"geom_id": g["geom_id"], "name": g["name"], "kind": g["kind"]}
+                             for g in scene_prims],
+        "A10_asset_only_total": a10_asset_total,
+        "A10_asset_only_max_per_body": a10_asset_max,
         # group4 功能件：另列，不占 A9/A10 预算
         "functional_group4_geoms": len(func_geoms),
         "functional_group4_triangles_instanced": func_tris,

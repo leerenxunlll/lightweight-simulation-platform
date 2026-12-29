@@ -10,7 +10,8 @@ const WEB_DIR = process.argv[2] || 'web';
 const LABEL = process.argv[3] || 'asset';
 const DO_BENCH = process.argv.includes('--bench');
 const ROOT = path.resolve(__dirname, '..');
-const WEB = path.join(ROOT, WEB_DIR);
+// 支持外部绝对路径目录（艾皮安联测反馈：Windows 下 join(ROOT, 绝对路径) 拼接错乱致 404）
+const WEB = path.resolve(path.isAbsolute(WEB_DIR) ? WEB_DIR : path.join(ROOT, WEB_DIR));
 const PORT = Number(process.env.PORT || 8791);
 const BASE_URL = `http://127.0.0.1:${PORT}/`;
 const OUT = path.join(ROOT, `results_${LABEL}`);
@@ -22,8 +23,9 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.json': 'application/json; charset=utf-8', '.glb': 'model/gltf-binary', '.png': 'image/png' };
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
-  const fp = path.join(WEB, rel);
-  if (!fp.startsWith(WEB) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
+  const fp = path.resolve(WEB, rel);
+  // 路径穿越防护：按分隔符边界比较（避免 startsWith 把 web_evil 误判为 web 子目录）
+  if (!(fp === WEB || fp.startsWith(WEB + path.sep)) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
     res.writeHead(404); res.end('404'); return;
   }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' });
