@@ -182,6 +182,16 @@ def mesh_face_audit(model, model_path: Path) -> tuple[list[dict], int, int]:
             vis_meshes.add(mid)
         else:
             col_meshes.add(mid)
+    # Menagerie xarm7 式：连杆主体 mesh geom 无 class（默认 contype=1 兼作碰撞与显示）。
+    # three.js 转换器会导出全部可显示 mesh，故 A9 须补「渲染可见面数」口径：
+    # 凡被 group!=3 的 geom 引用的 mesh 都计入渲染面（group3 为纯碰撞约定）。
+    render_meshes = set()
+    for g in range(model.ngeom):
+        if model.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH:
+            continue
+        mid = int(model.geom_dataid[g])
+        if mid >= 0 and model.geom_group[g] != 3:
+            render_meshes.add(mid)
     rows = []
     for mid in range(model.nmesh):
         name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_MESH, mid) or f"mesh{mid}"
@@ -189,12 +199,15 @@ def mesh_face_audit(model, model_path: Path) -> tuple[list[dict], int, int]:
         kind = []
         if mid in vis_meshes:
             kind.append("visual")
+        elif mid in render_meshes:
+            kind.append("默认类(兼渲染)")
         if mid in col_meshes:
             kind.append("collision")
         rows.append({"mesh": name, "faces": nf, "kind": "/".join(kind) or "未引用"})
     vis_total = sum(int(model.mesh_facenum[m]) for m in vis_meshes)
     col_total = sum(int(model.mesh_facenum[m]) for m in col_meshes)
-    return rows, vis_total, col_total
+    render_total = sum(int(model.mesh_facenum[m]) for m in render_meshes)
+    return rows, vis_total, col_total, render_total
 
 
 def home_keyframe_audit(model) -> tuple[bool, str, list[float] | None]:
@@ -241,7 +254,10 @@ def drawcall_audit(model) -> tuple[int, list[dict]]:
     per_body: dict[int, int] = {}
     total = 0
     for g in range(model.ngeom):
-        if (model.geom_contype[g] == 0 and model.geom_conaffinity[g] == 0) or model.geom_group[g] == 2:
+        # 渲染可见口径（与 A9 一致）：group!=3 的 mesh geom + group2 visual 基本体；
+        # group3 纯碰撞与 group4 接触垫调试盒不绘制。默认类 mesh（xarm7 式）计入。
+        is_mesh = model.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH
+        if (is_mesh and model.geom_group[g] != 3) or model.geom_group[g] == 2:
             b = int(model.geom_bodyid[g])
             per_body[b] = per_body.get(b, 0) + 1
             total += 1
@@ -383,12 +399,13 @@ def main() -> int:
         hard_fail.append("A8")
 
     # A9
-    mrows, vis_total, col_total = mesh_face_audit(model, path)
-    over = vis_total > VISUAL_FACE_BUDGET
-    print(f"[A9] visual {vis_total} 面 / collision {col_total} 面（预算 {VISUAL_FACE_BUDGET}）{'超限⚠' if over else ''}")
+    mrows, vis_total, col_total, render_total = mesh_face_audit(model, path)
+    over = render_total > VISUAL_FACE_BUDGET
+    print(f"[A9] visual-class {vis_total} 面 / 渲染可见 {render_total} 面 / collision {col_total} 面（预算 {VISUAL_FACE_BUDGET}）{'超限⚠' if over else ''}")
     report += ["## A9 视觉网格面数预算", "",
-               f"- 视觉网格合计 **{vis_total}** 三角面（预算 {VISUAL_FACE_BUDGET}）"
-               + ("　**超限⚠（非硬失败；减面/LOD 建议报架构师定夺）**" if over else "　在预算内"),
+               f"- visual-class 网格合计 {vis_total} 三角面（contype=0/group2 严格口径）",
+               f"- **渲染可见网格合计 {render_total} 三角面**（预算 {VISUAL_FACE_BUDGET}；含默认类兼渲染 mesh，three.js 转换口径）"
+               + ("　**超限⚠（非硬失败；LOD 按 ARCH-LOD-001 双档处置，LOD1 暂缓）**" if over else "　在预算内"),
                f"- 碰撞网格合计 {col_total} 三角面（另计）", "",
                "| mesh | 三角面 | 用途 |", "|---|---|---|"]
     for r in mrows:
