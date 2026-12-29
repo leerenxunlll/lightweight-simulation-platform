@@ -6,27 +6,91 @@
   43,
   44
  ],
- "closeup_camera": {
-  "lookat": [
-   0.3647659379321795,
-   -0.0004670053464969536,
-   0.23840718848242895
-  ],
-  "distance": 0.18,
-  "azimuth": 135,
-  "elevation": -15,
-  "width": 960,
-  "height": 720
- },
- "image_px": 691200,
- "diff_px": 35792,
- "diff_pct": 5.178,
- "diff_bbox": [
-  26,
-  229,
-  616,
-  703
+ "views": [
+  {
+   "view": "closeup",
+   "camera": {
+    "lookat": [
+     0.3647659379321795,
+     -0.0004670053464969536,
+     0.23840718848242895
+    ],
+    "distance": 0.18,
+    "azimuth": 135,
+    "elevation": -15,
+    "width": 960,
+    "height": 720
+   },
+   "image_px": 691200,
+   "diff_px": 35792,
+   "diff_pct": 5.178,
+   "diff_bbox": [
+    26,
+    229,
+    616,
+    703
+   ],
+   "diff_bbox_area_pct": 40.614,
+   "max_channel_diff": 428
+  },
+  {
+   "view": "mid",
+   "camera": {
+    "lookat": [
+     0.3647659379321795,
+     -0.0004670053464969536,
+     0.23840718848242895
+    ],
+    "distance": 0.45,
+    "azimuth": 135,
+    "elevation": -15,
+    "width": 960,
+    "height": 720
+   },
+   "image_px": 691200,
+   "diff_px": 6040,
+   "diff_pct": 0.874,
+   "diff_bbox": [
+    415,
+    305,
+    530,
+    719
+   ],
+   "diff_bbox_area_pct": 6.965,
+   "max_channel_diff": 401
+  },
+  {
+   "view": "full",
+   "camera": {
+    "lookat": [
+     0.15709342252509018,
+     0.029106956422392104,
+     0.12656639696401162
+    ],
+    "distance": 0.6122098566932302,
+    "azimuth": 135,
+    "elevation": -15,
+    "width": 960,
+    "height": 720
+   },
+   "image_px": 691200,
+   "diff_px": 7828,
+   "diff_pct": 1.133,
+   "diff_bbox": [
+    654,
+    173,
+    809,
+    684
+   ],
+   "diff_bbox_area_pct": 11.556,
+   "max_channel_diff": 363
+  }
  ],
- "diff_bbox_area_pct": 40.614,
- "max_channel_diff": 428
+ "geom_index_basis": {
+  "mjcf_entry": "scene.xml",
+  "ngeom": 51,
+  "geom0_name": "floor",
+  "note": "索引基于 scene.xml（含 floor 外壳，geom0=floor）。单独编译 so101.xml（本体，ngeom=50）时 group4 为 30/42/43，差 1 即 floor 前置。跨文档引用须注明 MJCF 入口与索引基准。"
+ },
+ "all_views_pass_note": "三档视距差异均显著（最大通道差 363~428 / 满量程 765），支持 group4 白名单导出"
 }
