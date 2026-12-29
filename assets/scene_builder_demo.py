@@ -31,7 +31,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / "spike" / "showcase"))
 from common import PhaseRunner, OffscreenRecorder, ViewerSync, parse_args, smooth, lerp  # noqa: E402
 
-VENDOR = HERE / "vendor"
+ASSETS = HERE  # 平台增强版（含 tcp site/home keyframe）；vendor/ 为上游原样
 OUT = HERE / "out"
 
 
@@ -43,6 +43,10 @@ def build_scene() -> mujoco.MjModel:
     s.option.timestep = 0.002
     s.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     s.option.noslip_iterations = 20    # attach 冲突教训：父场景必须显式设置，子模型 option 不继承
+    s.option.impratio = 10             # SO-101 源资产口径
+    s.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
+    s.visual.global_.offwidth = 1920   # 离屏帧缓冲（默认 640×480 不够）
+    s.visual.global_.offheight = 1080
 
     # ---- 1. 场地 ----
     floor = s.worldbody.add_geom(name="floor", type=mujoco.mjtGeom.mjGEOM_PLANE,
@@ -57,12 +61,17 @@ def build_scene() -> mujoco.MjModel:
 
     # ---- 2. attach 机器人（位姿可编程） ----
     # SO-101：放桌面（台面 z=0.20），朝向 +x
-    so101 = mujoco.MjSpec.from_file(str(VENDOR / "robotstudio_so101" / "so101.xml"))
+    so101 = mujoco.MjSpec.from_file(str(ASSETS / "so101_platform.xml"))
     f1 = s.worldbody.add_frame(pos=[-0.15, 0.15, 0.20])
     s.attach(so101, prefix="so/", frame=f1)
 
     # UR5e：地面基座，距桌 0.9m
-    ur5e = mujoco.MjSpec.from_file(str(VENDOR / "universal_robots_ur5e" / "ur5e.xml"))
+    ur5e = mujoco.MjSpec.from_file(str(ASSETS / "ur5e_platform.xml"))
+    # attach 前在子模型加 touch site（attach 自动带 prefix）
+    ur_base = ur5e.worldbody.find_child("base")
+    ur_base.add_site(name="base_touch_site", pos=[0, 0, 0.0],
+                     size=[0.08, 0.08, 0.02], type=mujoco.mjtGeom.mjGEOM_BOX,
+                     rgba=[0.9, 0.5, 0.2, 0.2], group=4)
     f2 = s.worldbody.add_frame(pos=[0.9, -0.4, 0.0])
     s.attach(ur5e, prefix="ur/", frame=f2)
 
@@ -73,9 +82,19 @@ def build_scene() -> mujoco.MjModel:
     # TCP 位置传感器（SO-101 tcp site，资产已按 A11 补）
     tcp = s.add_sensor(name="so_tcp_pos", type=mujoco.mjtSensor.mjSENS_FRAMEPOS,
                        objtype=mujoco.mjtObj.mjOBJ_SITE, objname="so/tcp")
-    # 接触力传感器（UR5e 末端 touch：挂 site）——用腕部 site
-    # UR5e 自带 attachment_site；touch sensor 需要 site 包络 geom，这里如实降级用
-    # data.ncon + efc_force 读数（缺口清单记录：touch sensor 需资产带传感 site 几何）。
+    # 接触传感器：物块 touch site（包络物块几何；物块-桌面接触恒存在，读数≈重力）。
+    # 教训：world 固定 body（UR5e 基座 weld 到世界）与地面的接触被 MuJoCo 过滤，
+    # touch 恒 0——touch site 必须挂在可动物体上。
+    cube = s.worldbody.add_body(name="probe_cube", pos=[0.45, 0.35, 0.021])
+    cube.add_freejoint()
+    cube.add_geom(name="probe_geom", type=mujoco.mjtGeom.mjGEOM_BOX,
+                  size=[0.02, 0.02, 0.02], mass=0.06,
+                  friction=[1.2, 0.05, 0.01], rgba=[0.85, 0.2, 0.2, 1])
+    cube.add_site(name="cube_touch_site", pos=[0, 0, 0],
+                  size=[0.021, 0.021, 0.021], type=mujoco.mjtGeom.mjGEOM_BOX,
+                  rgba=[0.9, 0.5, 0.2, 0.15], group=4)
+    s.add_sensor(name="cube_touch", type=mujoco.mjtSensor.mjSENS_TOUCH,
+                 objtype=mujoco.mjtObj.mjOBJ_SITE, objname="cube_touch_site")
 
     model = s.compile()
     return model
@@ -90,10 +109,13 @@ def main() -> int:
     # 命名关节按 prefix 寻址（attach 契约验证点）
     so_joints = ["so/shoulder_pan", "so/shoulder_lift", "so/elbow_flex",
                  "so/wrist_flex", "so/wrist_roll", "so/gripper"]
+    # 注意：UR5e 执行器名与关节名不同（elbow vs elbow_joint）——按执行器名寻址
+    ur_act_names = ["ur/shoulder_pan", "ur/shoulder_lift", "ur/elbow",
+                    "ur/wrist_1", "ur/wrist_2", "ur/wrist_3"]
     ur_joints = ["ur/shoulder_pan_joint", "ur/shoulder_lift_joint", "ur/elbow_joint",
                  "ur/wrist_1_joint", "ur/wrist_2_joint", "ur/wrist_3_joint"]
     so_acts = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in so_joints]
-    ur_acts = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in ur_joints]
+    ur_acts = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, n) for n in ur_act_names]
     assert all(a >= 0 for a in so_acts + ur_acts), "prefix 寻址失败"
     print("[scene] prefix 寻址全部命中：so/* 6 执行器 + ur/* 6 执行器")
 
@@ -118,6 +140,8 @@ def main() -> int:
         sync = ViewerSync(model, data)
         frame_cb, closer = sync, sync.close
     else:
+        import common as _C
+        _C.OUT_DIR = OUT  # 录制输出（含 GIF 降级）统一落 assets/out/
         rec = OffscreenRecorder(model, data, "scene_builder_demo", args.width, args.height)
         rec.mp4_path = OUT / "scene_builder_demo.mp4"   # 输出改到 assets/out/
         for k, v in camera.items():
@@ -152,6 +176,10 @@ def main() -> int:
     sens_val = data.sensordata[sens_adr:sens_adr + 3].copy()
     print(f"[sensor] so/tcp site 世界位置 {tcp_pos.round(4)}；framepos 传感器读数 {sens_val.round(4)}")
     assert np.allclose(tcp_pos, sens_val, atol=1e-6), "framepos 传感器与 site 不一致"
+    touch_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, "cube_touch")
+    touch_val = float(data.sensordata[model.sensor_adr[touch_id]])
+    print(f"[sensor] 物块 touch 读数 {touch_val:.3f} N（理论 0.06kg×9.81={0.06*9.81:.3f}N）")
+    assert abs(touch_val - 0.06 * 9.81) < 0.05, "touch 读数偏离物块重力"
     print(f"[sensor] 当前接触对 ncon={data.ncon}")
     for i in range(min(data.ncon, 5)):
         c = data.contact[i]
