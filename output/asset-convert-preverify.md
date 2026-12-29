@@ -1,6 +1,6 @@
 # MJCF → three.js 转换器预验证报告（真实机械臂资产）
 
-- 文档编号：**FE-CONVERT-001 v1.1**（v1.0 经架构师评审**通过**并独立复核；v1.1 补 geom 索引基准澄清 + g4 JSON 三档同构 + 裁决落盘索引）
+- 文档编号：**FE-CONVERT-001 v1.2**（v1.0 经架构师评审**通过**并独立复核；v1.1 补 geom 索引基准澄清 + g4 JSON 三档同构 + 裁决落盘索引；v1.2 修复 UR5e bench 凭证覆盖回归 + verify.js 权限分离防呆，见 §6 第 10 项）
 - 撰写：钱端方（研发与架构部 · 前端）
 - 日期：2026-12-30
 - 任务：**#26** UR5e MJCF→three.js 转换器只读预验证（架构师批准先行，不等资产内部管线）
@@ -202,10 +202,10 @@ MuJoCo 侧导出 `d.geom_xpos` / `d.geom_xmat` 作真值（`verify_geom.json`）
 
 | 资产 | 分辨率 | 动画 | 阴影 | avgFps | avgMs | P95 ms | 渲染三角面 | draw call |
 |---|---|---|---|---|---|---|---|---|
-| UR5e | 720p | 静 | 开 | 59.8 | 16.71 | 16.9 | 121,785 | 21 |
-| UR5e | 720p | 动 | 开 | 59.8 | 16.71 | 16.8 | 121,785 | 21 |
+| UR5e | 720p | 静 | 开 | 59.8 | 16.71 | 16.8 | 121,785 | 21 |
+| UR5e | 720p | 动 | 开 | 59.8 | 16.71 | 16.9 | 121,785 | 21 |
 | UR5e | 720p | 动 | 关 | 59.8 | 16.71 | 16.8 | 121,785 | 21 |
-| UR5e | 1080p | 静 | 开 | 59.8 | 16.71 | 16.9 | 121,785 | 21 |
+| UR5e | 1080p | 静 | 开 | 59.8 | 16.71 | 16.8 | 121,785 | 21 |
 | UR5e | 1080p | 动 | 开 | 59.8 | 16.71 | 16.8 | 121,785 | 21 |
 | UR5e | 1080p | 动 | 关 | 59.8 | 16.71 | 16.8 | 121,785 | 21 |
 | SO-101 | 720p | 静 | 开 | 59.8 | 16.71 | 16.9 | 401,450 | 21 |
@@ -218,6 +218,8 @@ MuJoCo 侧导出 `d.geom_xpos` / `d.geom_xmat` 作真值（`verify_geom.json`）
 | rebot | 1080p | 静/动/动无阴影 | — | 59.8 | 16.71 | 16.9 | 267,068 | 24 |
 
 **口径说明**：渲染三角面比 A9 实例面数多 2~110 面、draw call 多 1，是因为我的 three 场景另加了一块地板 `PlaneGeometry`（2 三角面）与背景，MuJoCo 原生场景的 floor 也是独立 geom。SO-101 的 401,450 = 401,340（资产）+ 110（地板等场景件）。**资产本体口径以 A9 表为准**。
+
+**UR5e 凭证溯源（v1.2）**：上表 UR5e 六行数据曾被我的一次无 `--bench` 回归运行整文件覆盖清空（详见 §6 第 10 项）。现行 `results_ur5e/results.json` 为 **2026-12-30 真实重跑 `--bench` 的新数据**（六工况全 59.8 FPS，结论与首跑一致；P95 16.8–16.9ms 的抖动分布与首跑略有差异，表已按新凭证更新），文件带 `mode:"bench"` 与 `generated_at` 溯源字段，sha256 `9634ec54d8d3de599bea8a94ad71f1ba6c527f273144aa580630857ae1e445a7`。首跑凭证仍可在 git `0617de3` 中追溯（sha256 `be23ef1996a78519333bb7f38f534712a17d0a8c99093a0faa21f1bf9758c743`）。
 
 ### 4.2 多机器人场景压测（LOD1 决策的真正边界）
 
@@ -286,6 +288,7 @@ ASSET-SPEC-001 v1.4.1 把 group4 排除在 A9/A10 预算外。SO-101 有 **3 件
 | 7 | `MuJoCo Renderer` 直接渲 960×720 / 1920×1080 | Menagerie 默认离屏缓冲 640×480，报 "Image width > framebuffer width"。需注入 `<global offwidth offheight>`；**只改工作副本，跑完删除，不动 vendor 原件**。 |
 | 8 | 8 台 SO-101 场景 | 已构造未跑，**不计入实测结论**。 |
 | 9 | `g4_closeup.py` 改三档循环时的落盘 | 我把 `json.dump` 那行连带替换掉了，脚本只 print 不写文件 → 归档 JSON 停留旧单档结构，与报告三档表格不同构。**评审时被架构师发现**（他从 PNG 独立重算才确认数据真实）。v1.1 已补回写文件并验证 views 三档。教训：改循环体时确认落盘语句未被吞掉，产出后须回读校验结构而非只看 stdout。 |
+| 10 | verify.js 无 `--bench` 回归**整文件覆盖** `results_ur5e/results.json` | 修绝对路径 bug（c2ac65a）后我跑了一次无 `--bench` 的回归验证修复生效，但结尾 `fs.writeFileSync(results.json)` 是无条件整文件覆盖，`results.bench` 为空数组照样落盘 → **6 工况原始凭证 + 满帧 check 条目被清空**（§4.1 UR5e 六行唯一凭证）。**架构师复核 c2ac65a 时拦下**（so101/rebot/multi4 完好，唯 ur5e 丢）。修复（v1.2）：①真实重跑 `--bench` 出新数据（2026-12-30，六工况全 59.8 FPS 全 PASS，溯源见 §4.1）②verify.js 采**权限分离**（与艾皮安对齐的方案 B）：无 `--bench` 只写 `results_verify.json`，`results.json` 仅由真实 bench 运行产生；另加双保险——bench 运行若 0 工况产出则拒写并落 `results_bench_failed.json`。两条路径均实测回归：无 bench 运行前后凭证 sha256 不变，bench 运行正常写入带 `mode`/`generated_at`。教训：**自动化写入必须保护增量数据——「校验工具重跑」与「凭证产出」是两种权限，不可共用一个写入路径**。此为团队第三次同族坑（gravcomp「读回≠生效」、g4 JSON「产出≠落盘」、本次「重跑覆盖凭证」），架构师已列为 M1 管线通用约束，本修复为样板之一。 |
 
 另有两次命令被本机安全策略拦截（转换器首次重跑、g4_closeup 首跑），按纪律**未重试也未走等价替代**，报主理人在正常环境代跑；代跑产物我已核对并纳入本报告。
 
@@ -391,7 +394,8 @@ cp out_ur5e/{scene.json,state_home.json,verify_geom.json,camera_home.json,camera
 cp -r out_ur5e/glb web/
 
 # 3. 数值校验 + 帧率矩阵 + 截图 + 投影采样
-node test/verify.js web ur5e --bench
+node test/verify.js web ur5e --bench   # 产出 results.json（bench 凭证）
+node test/verify.js web ur5e           # 仅校验：产出 results_verify.json，不改 results.json
 
 # 4. 投影级一致性
 MJCF_DIR=<vendor>/universal_robots_ur5e python test/compare_projection.py out_ur5e results_ur5e ur5e
@@ -404,7 +408,7 @@ python test/g4_closeup.py <vendor>/robotstudio_so101 ./results_g4
 
 - `out_{ur5e,so101,rebot}/`：scene.json、state_home.json、stats.json、verify_geom.json、camera_{home,front}.json、native_{home,front}.png、glb/*.glb
 - `out_so101_g4/`：group4 白名单版
-- `results_{ur5e,so101,rebot}/`：results.json（含 GPU 字符串与逐工况数据）、verify_geom_result.json、projection_compare.json、three_{home,front}.png、three_proj_{home,front}.json
+- `results_{ur5e,so101,rebot}/`：results.json（**bench 原始凭证**，仅 `--bench` 运行产生，含 GPU 字符串与逐工况数据）、results_verify.json（无 `--bench` 校验运行的独立产物，不触碰凭证）、verify_geom_result.json、projection_compare.json、three_{home,front}.png、three_proj_{home,front}.json
 - `results_multi4/`：4 台 SO-101 压测
 - `results_g4/`：三档视距开关对比图 + g4_closeup_report.json
 
@@ -480,3 +484,4 @@ python test/g4_closeup.py <vendor>/robotstudio_so101 ./results_g4
 |---|---|---|
 | v1.0 | 2026-12-30 | 首版。三资产转换预验证 + 编译帧变换根因与修正 + 两级数值一致性判据（含新增投影级）+ LOD0 帧率 30 组工况 + 4 台多机压测 + group4 三档视距取舍 + A9/A10 v1.4.1 审计表 + 弃用方法诚实记录 |
 | v1.1 | 2026-12-30 | 评审通过后收尾。①新增 §7.1.1 geom 索引基准澄清（scene.xml 含 floor 致 +1，非导出偏移，实测两入口对比确证）②`g4_closeup_report.json` 重跑为 views 三档结构 + 固化 `geom_index_basis`（修脚本落盘被吞缺陷，记入 §6 第 9 项）③新增 §9.3 架构师四项裁决与独立复核证据、A13 红线条款、契约工时下调 8.25–12.75 |
+| v1.2 | 2026-12-30 | 证据回归修复（架构师复核 c2ac65a 拦下）。①UR5e bench 凭证真实重跑恢复（六工况全 59.8 FPS，§4.1 表按新凭证更新 P95 并附 sha256 溯源，git 0617de3 底版 sha256 存档）②verify.js 凭证保护：无 `--bench` 写独立 `results_verify.json`（权限分离，方案 B 与艾皮安对齐）+ 空 bench 拒写双保险，`mode`/`generated_at` 溯源字段；双路径实测回归③§6 失误清单第 10 项如实记录（团队第三次同族坑，M1「自动化写入必须保护增量数据」约束样板） |

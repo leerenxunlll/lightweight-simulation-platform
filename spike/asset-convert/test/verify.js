@@ -2,6 +2,10 @@
 // 用本机 Edge（无独显环境，ANGLE→D3D11→Radeon 780M 核显）
 // 用法：node test/verify.js <web_dir_name> <label> [--bench]
 //   node test/verify.js web ur5e --bench
+// 凭证保护（FE-CONVERT-001 §6 第 10 项，M1 管线通用约束样板）：
+//   results.json 是 bench 原始凭证，仅由真实 --bench 运行产生；
+//   无 --bench 的校验运行写独立 results_verify.json，绝不触碰 results.json。
+//   双保险：--bench 运行若 bench 为空（全部失败），拒写 results.json。
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
@@ -101,8 +105,24 @@ function check(name, pass, detail) {
   }
 
   check('运行期无 JS 错误', results.errors.length === 0, results.errors.slice(0, 5));
-  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 1));
-  console.log(`\n结果写入 ${path.join(OUT, 'results.json')}`);
+  // ---------- 凭证保护写入（方案 B：权限分离，见文件头注释） ----------
+  results.generated_at = new Date().toISOString();
+  results.mode = DO_BENCH ? 'bench' : 'verify';
+  let outFile;
+  if (!DO_BENCH) {
+    // 校验运行写独立文件，results.json（bench 凭证）零接触
+    outFile = path.join(OUT, 'results_verify.json');
+    fs.writeFileSync(outFile, JSON.stringify(results, null, 1));
+  } else if (results.bench.length === 0) {
+    // 双保险：bench 运行但 6 工况全失败时拒写，防止空 bench 覆盖历史凭证
+    console.error('WARN: 本次 --bench 未产出任何工况数据，拒写 results.json 以保护既有凭证');
+    outFile = path.join(OUT, 'results_bench_failed.json');
+    fs.writeFileSync(outFile, JSON.stringify(results, null, 1));
+  } else {
+    outFile = path.join(OUT, 'results.json');
+    fs.writeFileSync(outFile, JSON.stringify(results, null, 1));
+  }
+  console.log(`\n结果写入 ${outFile}（mode=${results.mode}）`);
   await browser.close();
   server.close();
   const failed = results.checks.filter(c => !c.pass);
