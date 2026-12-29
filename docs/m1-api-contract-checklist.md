@@ -1,4 +1,4 @@
-# M1 API 契约清单与排期复核（ARCH-M1-001 v1.4）
+# M1 API 契约清单与排期复核（ARCH-M1-001 v1.5）
 
 - 编制：研发与架构部 · 高见远（总架构师）
 - 日期：2026-12-29
@@ -22,6 +22,13 @@
   2.6mm/FR-23 三传感全核实）；**G1–G6 场景 API 缺口清单并入 §1b**；B7 复测判据补
   负载工况口径（须按 T2 31mm 工况，SO-101 轻载无差异数据不能替代）；新增 B14 运行时
   场景编辑（spec 缓存+状态迁移，GUI 拖拽核心依赖，与快照协议 revision 机制联动）。
+- v1.5 变更：**B7 对策实现方式修正（ARCH-GRAV-001，docs/gravcomp-finding.md，1f6c51f）**
+  ——四路径对照实测证实「编译后直改 `m.body_gravcomp` 数组静默无效」（读回 1、力恒 0），
+  gravcomp 必须走 XML/MjSpec 声明路径；xArm7 沉降 10.1mm→0.00mm，B7 <2mm 判据有充分
+  余量；新增 B7 负向回归用例（改数组路径必须被拒绝或自动转 recompile）；G7 候选
+  「model 数组可变性分级表」列入契约面。艾皮安 P1（1e89678）过审：195 文件 sha256
+  零失配、xArm7/rebot 硬性体检复跑全过（A11 FK 0.0000mm）、许可原文核对（BSD-3/MIT）；
+  A9/A10 口径正式裁决见 ASSET-SPEC-001 v1.4（渲染可见 group!=3 + geom 实例主判定）。
 
 ---
 
@@ -73,7 +80,7 @@ G1–G6 缺口（assets/reports/scene_api_report.md，M1 L2/L5 契约设计直�
 | # | 级别 | 问题（T2 实测） | M1 对策 | 归属层 |
 |---|---|---|---|---|
 | B6 | **P1** | **TCP（工具端）偏置无查询/标定 API**：指尖底=palm 原点 -0.11（finger body -0.06 + tip 半长 0.05，架构师已核对 MJCF 属实），无 API/文档告知；测试员按 -0.06 估算致指尖插桌面 30mm，接触求解爆能把 60g 物块弹飞 10m+，用户无从排查 | ① 资产元数据必带 TCP 位姿（相对末端 body）+ 末端 geom 包络；② L2 提供 `robot.get_tcp()`/`get_ee_pose()`/末端包络查询；③ 资产规格新增 A11 体检项（TCP site 必须显式命名）；④ 文档给「palm≠指尖」图示 | L2 + 资产元数据 |
-| B7 | **P1** | **position 执行器重力稳态偏差无文档**：kp=300~1200 带载稳态下沉 ~31mm、xy 偏 15mm；学生按 IK 精确解发 ctrl 必然抓空/撞角 | ① 执行器文档写明稳态误差量级与 kp 关系；② M1 封装默认开 **gravcomp**（已核实 mujoco 4.2.0 `body gravcomp="1"` 可用，架构师实测编译通过）；③ 任务层 `servo_to_pose()` 原语（闭环到位判定+可选重力补偿） | L2 执行器封装 + L4 |
+| B7 | **P1** | **position 执行器重力稳态偏差无文档**：kp=300~1200 带载稳态下沉 ~31mm、xy 偏 15mm；学生按 IK 精确解发 ctrl 必然抓空/撞角 | ① 执行器文档写明稳态误差量级与 kp 关系；② M1 封装默认开 **gravcomp**（v1.5 修正：**仅 XML/MjSpec 声明路径生效**，编译后改数组静默无效——ARCH-GRAV-001 四路径实测，xArm7 沉降 10.1mm→0.00mm）；③ 任务层 `servo_to_pose()` 原语（闭环到位判定+可选重力补偿） | L2 执行器封装 + L4 |
 | B8 | **P1**（v1.3 升级，原 P2） | MJCF 无命名 HOME keyframe，用户手凑初始位形**大臂穿桌 8mm 接触锁死肩关节、IK 积分饱和甩飞**（API-013 实证：qpos=[0.281,0.23,-0.929,2.27] 时 upper↔table dist=-0.008），换 3 组角度扫描才找到无穿透位形 | 资产规格 A4 强化：**必须带 `<key name="home">`**（体检断言 `mj_name2id(m, mjOBJ_KEY, "home")>=0`）+ 建议加 retract keyframe；L2 `robot.reset("home")` + `check_self_collision(qpos)` 工具；文档标注安全工作区 | 资产 + L2 |
 | B9 | P2 | freejoint 无名时 `mj_name2id` 静默返回 -1 指错地址 | L2 封装显式报错（查不到名字抛异常带可用名列表），不裸透引擎静默行为 | L2 |
 | B10 | P2 | 无 IK/FK/到位检测/安全下探原语，学生全自写；高立柱穿桌类问题外部学生无 FK 扫掠工具根本发现不了 | L4 任务层原语集：`ik()/fk()/wait_until_reached()/safe_descend()`（内置扫掠碰撞检查，复用 showcase 61 采样方法）；**直接扩大 1.3/1.5 工时口径（见 §3）** | L4 任务层 |
@@ -126,7 +133,7 @@ G1–G6 缺口（assets/reports/scene_api_report.md，M1 L2/L5 契约设计直�
 | 项 | 复测方法 | PASS 判据 |
 |---|---|---|
 | B6 | `repro_api017_tcp_bias.py` 断言反转 | cube 距抓取点 <1m，或收到 solver_warning 告警 |
-| B7 | 静态保持 grasp 指令，量 palm 稳态偏差（开 gravcomp 后）。**负载工况口径（v1.4 补充，team-lead 提示+艾皮安 A12 数据驱动）**：必须按 T2 的 31mm 偏差工况复测——showcase 自建臂 kp=300~1200 带载 60g（该工况 gravcomp 收益才可测）；SO-101 kp=998 轻载下开关无差异（-0.27mm，艾皮安实测）不能替代该工况 | **<2mm**（架构师注：此为预期目标非承诺值，M1 gravcomp 落地实测后若求解器残差量级不支持，与测试员协商调阈值并记录依据，不得静默放宽） |
+| B7 | 静态保持 grasp 指令，量 palm 稳态偏差（开 gravcomp 后）。**负载工况口径（v1.4 补充，team-lead 提示+艾皮安 A12 数据驱动）**：必须按 T2 的 31mm 偏差工况复测——showcase 自建臂 kp=300~1200 带载 60g（该工况 gravcomp 收益才可测）；SO-101 kp=998 轻载下开关无差异（-0.27mm，艾皮安实测）不能替代该工况。**v1.5：gravcomp 必须走 XML/MjSpec 声明路径**（ARCH-GRAV-001），xArm7 正确路径实测沉降 0.00mm；另跑负向用例：编译后改 `m.body_gravcomp` 数组必须被拒绝或自动转 recompile | **<2mm**（v1.5 注：xArm7 正确路径已实测 0.00mm，余量充分；仍以 M1 封装落地后 T2 工况复测为准，不得静默放宽） |
 | B8 | 穿桌位形 qpos=[0.281,0.23,-0.929,2.27] → `reset("home")` → `mj_forward` | 零穿透（枚举 d.contact 无 dist<0 的臂↔桌接触对） |
 | B11 | 测试员追加负向用例：故意注入穿透位形 | **必须收到 solver_warning 事件**（收不到=FAIL） |
 | B13（T3 期） | verify_mixer 双向验证：①正确飞控通过；②**负向用例——故意注入符号错误的飞控** | verify_mixer **必须报出不一致**（只验正向不够，报不出=FAIL；与 B11 同思路，测试员 3b6e301 确认） |
@@ -219,10 +226,18 @@ SimpleCore 统一视口）；② 资产长尾（URDF 质量）仍是最大不确
 
 ### B7 重力稳态偏差（P1）——gravcomp 默认开 + 文档 + servo 原语
 
-1. **已核实**：mujoco 4.2.0 支持 `<body gravcomp="1">`（架构师本机编译实测通过，
-   `m.body_gravcomp` 默认 0）。M1 MuJoCoCore 生成 MJCF 时**臂链默认 gravcomp=1**，
-   position 执行器稳态偏差从 ~31mm 量级消到求解器残差级（具体数值 M1 实测后写入文档，
-   不预先承诺）。
+1. **已核实（v1.5 修正，依据 ARCH-GRAV-001 `docs/gravcomp-finding.md`）**：mujoco 4.2.0
+   gravcomp **仅两条路径生效**：① 生成 MJCF 时 `<body gravcomp="1">` XML 声明；
+   ② `MjSpec body.gravcomp=1` + `spec.compile()`。**编译后直改 `m.body_gravcomp`
+   数组静默无效**（读回 1 但 `qfrc_gravcomp` 恒 0，四路径对照实测）。M1 MuJoCoCore
+   生成 MJCF 时**臂链默认 gravcomp=1（走生成路径）**；运行时 `set_gravcomp()` 内部
+   走 spec+recompile+按名状态迁移（复用 B14）。实证：xArm7 HOME 带载沉降
+   10.1mm→**0.00mm**（XML 与 MjSpec 双路径一致），B7 <2mm 判据有充分余量。
+   **负向回归用例（新增）**：调用编译后改数组路径必须被平台拒绝或自动转 recompile
+   ——静默无效即 FAIL（与 B9 `mj_name2id` 静默 -1 同族：「读回正常≠生效」）。
+   排查纪律：验参数生效必须看物理量（`qfrc_gravcomp`/沉降），不得以读回值为据。
+   **G7 候选**：契约面补「model 数组可变性分级表」（哪些数组运行时可改、哪些必须
+   recompile），M1 契约设计时定稿。
 2. **文档**：执行器封装 docstring 写明「position 执行器带载稳态误差 ∝ 负载/kp，
    未开 gravcomp 时 30mm 量级（T2 实测）」+ kp 选型指引。
 3. **任务层**：`servo_to_pose(target, tol=2mm, timeout=3s)` 闭环原语（到位判定+
