@@ -192,7 +192,7 @@
 - 收官后增补（v1.5，acfe240，ARCH-GRAV-001 / gravcomp-finding.md 1f6c51f）：gravcomp 根因定案——**编译后直改 `m.body_gravcomp` 数组静默无效**（读回 1 但 `qfrc_gravcomp` 恒 0）；XML 声明或 MjSpec+recompile 路径完全有效（xArm7 带载沉降 10.1mm→0.00mm）。对复测的影响（已纳入我方复测清单）：
   1. B7 <2mm 判据与 T2 负载工况口径不变（正确路径实测 0.00mm，余量充分）；
   2. **B7 附属负向用例**：M1 若暴露 set_gravcomp() 类 API，"编译后改数组"路径必须被平台拒绝或自动转 recompile——静默无效即 FAIL（B11/B13 负向原则同族）；
-  3. **验证纪律**：判定 gravcomp 生效必须看物理量（`d.qfrc_gravcomp` 非零 / 末端沉降），不得以 `m.body_gravcomp` 读回值为据——读回正常≠生效（B9 静默坑同族）；
+  3. **验证纪律**：判定 gravcomp 生效必须看物理量（`d.qfrc_gravcomp` 非零 / 末端沉降），不得以 `m.body_gravcomp` 读回值为据——读回正常≠生效（B9 静默坑同族）。断言实现口径（研发建议，我方采纳）：同时覆盖两面——`m.body_gravcomp` 读回值（记录用）+ `d.qfrc_gravcomp` 对应 dof 非零（判定用），失败消息两者并排打印，便于定位同族静默坑；
   4. G7 候选「model 数组可变性分级表」进 M1 契约面，与 T3/T4 一起发测试方预审。
 
 ## 五、诚实声明
