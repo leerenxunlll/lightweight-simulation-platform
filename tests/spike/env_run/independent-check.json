@@ -1,0 +1,64 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.14",
+  "A_vcpp": {
+    "registry": [
+      {
+        "path": "SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64",
+        "Installed": 1,
+        "Version": "v14.50.35719.00"
+      },
+      {
+        "path": "SOFTWARE\\WOW6432Node\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64",
+        "Installed": 1,
+        "Version": "v14.50.35719.00"
+      }
+    ],
+    "dlls": {
+      "vcruntime140.dll": true,
+      "vcruntime140_1.dll": true,
+      "msvcp140.dll": true
+    },
+    "conclusion_present": true
+  },
+  "B_avx": {
+    "cpu_name": "AMD Ryzen 7 8745HS w/ Radeon 780M Graphics     ",
+    "pf39_avx": true,
+    "pf40_avx2": true,
+    "mujoco_runtime_ok": true
+  },
+  "C_gl": {
+    "actual_backend_impl": "mujoco.glfw",
+    "wgl_module_exists": false,
+    "vendor": "ATI Technologies Inc.",
+    "renderer": "AMD Radeon 780M Graphics",
+    "version": "4.6.0 Compatibility Profile Context 26.10.33.04.260909",
+    "render_shape": [
+      240,
+      320,
+      3
+    ],
+    "render_nonzero": true
+  },
+  "D_smoke": {
+    "mujoco_version": "4.2.0",
+    "numpy_version": "2.6.0",
+    "t": 0.3000000000000002,
+    "z": 0.5570784999999999,
+    "z_analytic": 0.55855,
+    "z_abs_err": 0.00147150000000007,
+    "vz": -2.942999999999997,
+    "vz_analytic": -2.943,
+    "vz_abs_err": 3.1086244689504383e-15,
+    "z_pass_5mm": true,
+    "vz_pass_0.02": true,
+    "no_nan_1000": true
+  },
+  "E_det_crossproc": {
+    "seed": 42,
+    "steps": 5000,
+    "proc1_sha256": "123183a69a2cc71263179d1dbc247c2136d402238c28c83798b74c23ba2cf70a",
+    "proc2_sha256": "123183a69a2cc71263179d1dbc247c2136d402238c28c83798b74c23ba2cf70a",
+    "bitwise_identical": true
+  }
+}

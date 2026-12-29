@@ -1,0 +1,79 @@
+{
+  "TRK03_cross_process": {
+    "csv_sha256_run1": "73d617c924fd30631059b6cabf152f6e6d889fe441728937adcc6fed258524ba",
+    "csv_sha256_run2": "73d617c924fd30631059b6cabf152f6e6d889fe441728937adcc6fed258524ba",
+    "bitwise_identical": true
+  },
+  "cases": [
+    {
+      "label": "seed42-noNoise",
+      "rows": 1649,
+      "TRK01": {
+        "qa_net_progress_m": 7.141592653589793,
+        "lap_m": 7.141592653589793,
+        "progress_ratio": 1.0,
+        "total_heading_deg": 354.598429432768,
+        "return_to_start_m": 0.0033864096101809864,
+        "finish_time_s": 16.490000000001004,
+        "pass": true
+      },
+      "TRK02": {
+        "qa_max_centerline_off_m": 0.006768980027171052,
+        "half_line_width_m": 0.0125,
+        "body_limit_m": 0.0825,
+        "n_frames_center_off_line": 0,
+        "n_frames_body_out": 0,
+        "pass_body": true
+      },
+      "TRK04": {
+        "all_finite": true,
+        "max_speed_mps": 0.44799999999999957,
+        "speed_limit_mps": 0.8,
+        "max_step_speed_mps": 0.4480000000000135,
+        "pass": true
+      },
+      "TRK05": {
+        "frames_checked": 400,
+        "samples_checked": 2000,
+        "mismatches": 0,
+        "timing_note": "g[i] 对应 pose[i-1]（先读传感器后 step 的记录口径，QA 已用 2000 样本验证该口径 0 不一致）",
+        "pass": true
+      }
+    },
+    {
+      "label": "seed7-noise0.05",
+      "rows": 1745,
+      "TRK01": {
+        "qa_net_progress_m": 7.142485352671492,
+        "lap_m": 7.141592653589793,
+        "progress_ratio": 1.000125,
+        "total_heading_deg": 358.00243700886915,
+        "return_to_start_m": 0.007042502968179372,
+        "finish_time_s": 17.450000000000813,
+        "pass": true
+      },
+      "TRK02": {
+        "qa_max_centerline_off_m": 0.009921571857753102,
+        "half_line_width_m": 0.0125,
+        "body_limit_m": 0.0825,
+        "n_frames_center_off_line": 0,
+        "n_frames_body_out": 0,
+        "pass_body": true
+      },
+      "TRK04": {
+        "all_finite": true,
+        "max_speed_mps": 0.447903982269051,
+        "speed_limit_mps": 0.8,
+        "max_step_speed_mps": 0.4479001075886293,
+        "pass": true
+      },
+      "TRK05": {
+        "frames_checked": 400,
+        "samples_checked": 2000,
+        "mismatches": 0,
+        "timing_note": "g[i] 对应 pose[i-1]（先读传感器后 step 的记录口径，QA 已用 2000 样本验证该口径 0 不一致）",
+        "pass": null
+      }
+    }
+  ]
+}

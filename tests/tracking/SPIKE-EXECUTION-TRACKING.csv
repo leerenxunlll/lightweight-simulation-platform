@@ -1,0 +1,28 @@
+﻿用例ID,组,判据摘要,首次执行日期,执行提交,结果,数据/证据位置,关联缺陷,备注
+SPK-ENV-01,ENV,env_check.py 可运行退出码规范,2026-12-29,efa2df4,通过,tests/spike/env_run/rerun-report-2-fixed.md,,修复版重跑退出码0，6项全OK（新增vcpp）
+SPK-ENV-02,ENV,AVX 检测结论正确且可交叉验证,2026-12-29,bc749d2,通过,tests/spike/env_run/independent-check.json#B_avx,,首轮已过；PF39/40对照微软官方文档核实
+SPK-ENV-03,ENV,VC++ 运行库检测结论正确,2026-12-29,efa2df4,通过,tests/spike/env_run/rerun-report-2-fixed.md,BUG-001,复验通过：check_vcpp注册表+DLL双路径，v14.50.35719.00与QA首轮取证一致
+SPK-ENV-04,ENV,WGL/GL 上下文探测输出完整,2026-12-29,efa2df4,通过,tests/spike/env_run/rerun-report-2-fixed.md,BUG-002;BUG-003,复验通过：GL 4.6.0/Radeon 780M/ATI已补录；后端口径更正为GLFW（底层WGL）；requirements补glfw+PyOpenGL
+SPK-ENV-05,ENV,mujoco 导入+最小 MJCF 步进冒烟,2026-12-29,bc749d2,通过,tests/spike/env_run/independent-check.json#D_smoke,,首轮已过：自由落体解析解对标位置误差1.47mm
+SPK-ENV-06,ENV,核显帧率真实基线数据,2026-12-29,efa2df4,通过,tests/spike/env_run/rerun-report-2-fixed.md,BUG-004,复验通过：320x240、10s、QA重跑均值1273.4FPS（研发提交版1291.1，负载波动属正常）；条件齐全
+SPK-ENV-07,ENV,检查结果落盘 spike/reports/ 且与输出一致,2026-12-29,efa2df4,通过,tests/spike/env_run/rerun-report-2-fixed.md,,修复版报告与QA重跑逐项一致
+SPK-ENV-08,ENV,确定性首测真实结论（若交付）,2026-12-29,bc749d2,通过,tests/spike/env_run/independent-check.json#E_det_crossproc,,同进程+QA加测跨进程均逐位一致
+SPK-TRK-01,TRK,完整圈完成,2026-12-29,efa2df4,通过,tests/spike/trk_run/qa_trk_results.json,,QA独立弧长重算净进度=7.1416m整圈、累计航向354.6°、回起点3.4mm；seed42完赛16.49s；seed7噪声工况17.45s亦完赛
+SPK-TRK-02,TRK,全程不出界,2026-12-29,efa2df4,通过,tests/spike/trk_run/qa_trk_results.json,,QA独立几何重算最大中心偏差6.77mm<半线宽12.5mm，车体出界帧=0；噪声工况9.92mm亦在线内
+SPK-TRK-03,TRK,同种子重跑轨迹一致（含跨进程）,2026-12-29,efa2df4,通过,tests/spike/trk_run/qa_trk_results.json,,跨进程2次CSV逐字节一致（cmp+SHA-256双验证）；噪声工况同种子亦一致
+SPK-TRK-04,TRK,数值健康无 NaN/瞬移,2026-12-29,efa2df4,通过,tests/spike/trk_run/qa_trk_results.json,,全列finite、最大速度0.448<0.8上限、无瞬移
+SPK-TRK-05,TRK,循迹传感器读数与几何一致,2026-12-29,efa2df4,通过,tests/spike/trk_run/qa_trk_results.json,,QA独立算探头位姿+解析距离交叉核对2000样本0不一致（时序口径g[i]对应pose[i-1]已实测确认）；传感器真读几何
+SPK-TRK-06,TRK,可复现入口与文档,2026-12-29,efa2df4,通过,tests/spike/trk_run/rerun-seed42-proc2.log,,README命令逐条可执行；轨迹CSV+日志齐全；requirements锁版本
+SPK-GRS-01,GRS,10 次抓取成功 ≥9,2026-12-29,efa2df4,通过,tests/spike/grs_run/qa_grs_results.json,,QA自建判定独立重跑10种子10/10成功；提升净增0.236m>0.1m
+SPK-GRS-02,GRS,保持 5s 不滑落,2026-12-29,efa2df4,通过,tests/spike/grs_run/qa_grs_results.json,,QA逐步监测（比研发0.5s采样严）：保持期高度极差≤0.0001mm、XY漂移≤0.0053mm，远小于5mm阈
+SPK-GRS-03,GRS,无穿透爆炸,2026-12-29,efa2df4,通过,tests/spike/grs_run/qa_grs_results.json,,最大穿透0.715mm≤2mm、无NaN、max|qvel|=3.38<10；无能量异常
+SPK-GRS-04,GRS,同种子可复现,2026-12-29,efa2df4,通过,tests/spike/grs_run/qa_grs_results.json,,seed=3独立重跑全轨迹SHA-256逐位一致
+SPK-GRS-05,GRS,成功判定诚实性抽查,2026-12-29,efa2df4,通过,tests/spike/grs_run/qa_grs_results.json,,判定口径审查无放宽；noslip=20读model.opt证实；反证实验关掉noslip蠕滑2.65mm复现，与研发调参记录2.43mm同量级——记录真实
+SPK-GRS-06,GRS,可复现入口与文档,2026-12-29,efa2df4,通过,tests/spike/grs_run/rerun-grasp-report.md,,README/报告含版本、MJCF内联、dt、求解参数与真实调参记录
+SPK-BLK-01,BLK,页面可打开无阻断 JS 错误,2026-12-29,d3a6b2a,通过,tests/spike/blk_run/qa_blk_results.json,,HTTP 200+工作区可见+0 JS 错误；file:// 直开亦通过（01b）；playwright-core 1.66.1+本机 Edge 无头 --disable-gpu；【v2.2批注2026-12-29】Blockly随PRD v2.2 REMOVED，本条判据废止(OBSOLETE)，历史执行结果保留不改写
+SPK-BLK-02,BLK,≥4 自定义块可用,2026-12-29,d3a6b2a,通过,tests/spike/blk_run/qa_blk_results.json,,4 块注册；参数钳制实测 ±200/0..60000 全部生效；【v2.2批注2026-12-29】Blockly随PRD v2.2 REMOVED，本条判据废止(OBSOLETE)，历史执行结果保留不改写
+SPK-BLK-03,BLK,生成代码与积木语义一致,2026-12-29,d3a6b2a,通过,tests/spike/blk_run/qa_blk_results.json,,QA 独立构造 3 组程序（顺序/负值参数/repeat 循环）生成代码逐一断言通过；改字段代码视图实时刷新通过；【v2.2批注2026-12-29】Blockly随PRD v2.2 REMOVED，本条判据废止(OBSOLETE)，历史执行结果保留不改写
+SPK-BLK-04,BLK,运行后小车按积木指令运动,2026-12-29,d3a6b2a,通过,tests/spike/blk_run/qa_blk_results.json,,程序A 直行 150mm/s×0.8s 实测位移 120.0mm（期望 120）；程序B 原地转实测 179.91°（期望 180°，误差 0.09°≤5°）；【v2.2批注2026-12-29】Blockly随PRD v2.2 REMOVED，本条判据废止(OBSOLETE)，历史执行结果保留不改写
+SPK-BLK-05,BLK,生成代码即执行事实,2026-12-29,d3a6b2a,通过,tests/spike/blk_run/qa_blk_results.json,,QA 独立解析生成 Python 推演终态 (240,60,0) vs 实际执行 (240.0,60,0) 一致；demo 用 JS 解释同源指令流属 README 已声明边界（非隐瞒），判通过并记录边界；【v2.2批注2026-12-29】Blockly随PRD v2.2 REMOVED，本条判据废止(OBSOLETE)，历史执行结果保留不改写
+SPK-BLK-06,BLK,异常与边界处理,2026-12-29,d3a6b2a,通过,tests/spike/blk_run/qa_blk_results.json,,空程序提示/运行防重入（按钮禁用）/停止/停止后重跑终态一致全部通过；孤立块只执行最上链为 demo 声明约定；【v2.2批注2026-12-29】Blockly随PRD v2.2 REMOVED，本条判据废止(OBSOLETE)，历史执行结果保留不改写
+SPK-BLK-07,BLK,文档与依赖许可证声明,2026-12-29,d3a6b2a,通过,tests/spike/blk_run/qa_blk_results.json,,README 两种启动方式均实测可复现；页面实测 Blockly.VERSION=13.5.1 与声明一致；vendor 4 文件本地化零外网依赖；Apache-2.0 声明齐全；【v2.2批注2026-12-29】Blockly随PRD v2.2 REMOVED，本条判据废止(OBSOLETE)，历史执行结果保留不改写
