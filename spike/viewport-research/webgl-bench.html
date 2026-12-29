@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>WebGL 核显基准</title></head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<pre id="out">running...</pre>
+<script type="module">
+import * as THREE from './three.module.min.js';
+// 场景规模对齐 MuJoCo 车臂 demo 量级并放大压力：~30 刚体，含盒/柱/球，带阴影
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(1280, 720, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdde3ea);
+const camera = new THREE.PerspectiveCamera(50, 1280/720, 0.1, 100);
+camera.position.set(4, 3, 5); camera.lookAt(0, 0.5, 0);
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(5, 8, 3); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun, new THREE.AmbientLight(0xffffff, 0.5));
+const ground = new THREE.Mesh(new THREE.BoxGeometry(10, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0x8899aa }));
+ground.receiveShadow = true; scene.add(ground);
+const bodies = [];
+const geos = [new THREE.BoxGeometry(0.3,0.3,0.3), new THREE.CylinderGeometry(0.15,0.15,0.5,24), new THREE.SphereGeometry(0.18,24,16)];
+for (let i = 0; i < 30; i++) {
+  const m = new THREE.Mesh(geos[i % 3], new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(i/30, 0.6, 0.5), roughness: 0.5, metalness: 0.2 }));
+  m.position.set((i%6-2.5)*0.8, 0.4 + Math.floor(i/6)*0.5, (Math.floor(i/6)-2)*0.8);
+  m.castShadow = true; scene.add(m); bodies.push(m);
+}
+// 渲染信息
+const gl = renderer.getContext();
+const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+const gpuName = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'unknown';
+let frames = 0; const t0 = performance.now(); let last = t0;
+const frameTimes = [];
+function loop(now) {
+  const dt = now - last; last = now;
+  if (frames > 10) frameTimes.push(dt); // 预热10帧
+  for (let i = 0; i < bodies.length; i++) { bodies[i].rotation.y += 0.01; bodies[i].position.y = 0.4 + Math.floor(i/6)*0.5 + Math.sin(now/500 + i)*0.05; }
+  camera.position.x = 4*Math.cos(now/4000); camera.position.z = 5*Math.sin(now/4000); camera.lookAt(0,0.5,0);
+  renderer.render(scene, camera);
+  frames++;
+  if (now - t0 < 6000) requestAnimationFrame(loop);
+  else {
+    const avg = frameTimes.reduce((a,b)=>a+b,0)/frameTimes.length;
+    const sorted = [...frameTimes].sort((a,b)=>a-b);
+    const p95 = sorted[Math.floor(sorted.length*0.95)];
+    const info = renderer.info.render;
+    window.__result = {
+      gpu: gpuName, frames: frameTimes.length,
+      avgFps: +(1000/avg).toFixed(1), avgMs: +avg.toFixed(2), p95Ms: +p95.toFixed(2),
+      triangles: info.triangles, calls: info.calls,
+      resolution: '1280x720', shadows: 'PCFSoft 2048', bodies: 31
+    };
+    document.getElementById('out').textContent = JSON.stringify(window.__result, null, 2);
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
