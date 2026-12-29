@@ -1,0 +1,36 @@
+{
+ "label": "ur5e",
+ "checks": [
+  {
+   "name": "逐 geom 世界位姿一致性（位置≤1e-4m 且旋转矩阵元素≤1e-4）",
+   "pass": true,
+   "detail": {
+    "geom_count": 21,
+    "max_pos_err_m": 0,
+    "max_rot_err": 0
+   }
+  },
+  {
+   "name": "渲染 draw call / 三角面统计",
+   "pass": true,
+   "detail": {
+    "calls": 21,
+    "triangles": 121785,
+    "centerNDC": [
+     -0.0159,
+     0.0245,
+     0.9819
+    ]
+   }
+  },
+  {
+   "name": "运行期无 JS 错误",
+   "pass": true,
+   "detail": []
+  }
+ ],
+ "bench": [],
+ "errors": [],
+ "generated_at": "2026-12-29T16:06:38.584Z",
+ "mode": "verify"
+}
