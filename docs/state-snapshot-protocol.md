@@ -1,13 +1,17 @@
-# 状态快照协议草案（ARCH-SNAP-001 v0.2-draft）
+# 状态快照协议（ARCH-SNAP-001 v1.0-frozen）
 
 - 编制：研发与架构部 · 高见远（总架构师）
 - 日期：2026-12-29
-- 状态：**v0.2 已吸收钱端方前端消费面评审全部意见**（FE-VIEWPORT-001 v1.1 同期）；
-  随 M1 路线拍板后升 v1.0 冻结
+- 状态：**v1.0 冻结文本**——钱端方 v0.2 逐行复读确认「同意冻结」（2026-12-29），
+  两条非阻塞澄清（xfrc 数组序、version/revision 语义区分）已带入本稿；
+  **生效待老板拍板视口路线**；冻结后 schema 变更须走版本升级+前端消费面复核，不得静默改
+- 版本史：v0.1 草案（692a704）→ v0.2 吸收前端评审全部意见（39c6481）→ v1.0 冻结文本（本稿）
 - v0.2 变更：①统一 xfrc 直摆唯一渲染路径（删"二选一"）；②qvel 进 state schema；
   ③scene 加 `revision` 单调号 + **body id 稳定性硬约束**；⑤四元数序/禁欧拉角成规范文字（新增 §0）；
   补充 A/B/C 全部纳入（engine_tick_ms 可选字段、events 最小 schema、.simrec meta）；
   §4 决策点改为已裁决记录
+- v1.0 变更（钱端方冻结澄清）：§2.2 xfrc 数组序明文「= scene.bodies 声明序（含 world body id 0）」；
+  §2.1 version（schema 版本）与 revision（场景内容版本）语义注释
 - 依据：FE-VIEWPORT-001 §6.1（快照协议先行）、ARCH-M1-001 §5（视口/曲线/回放共流）、
   B5（record() 数据 API）、AC-F1（双引擎共用视口）、AC-F4（曲线面板）、AC-C6（GUI=API 等价）
 - 纪律：本协议属 L2 平台内核契约，**引擎无关**——SimpleCore 与 MuJoCoCore 各自实现
@@ -69,6 +73,9 @@
 
 - `geoms.kind`：box/sphere/cylinder/capsule/mesh/plane（MJCF→three 转换器同枚举）。
 - mesh 经转换器输出 **glTF/GLB**（three.js 原生加载，含材质），`triangles` 供面数预算审计（A9）。
+- **`version` 与 `revision` 语义严格区分**：`version` = **schema 版本**（本协议文本版本，
+  当前 1，仅随协议升级变）；`revision` = **场景内容版本**（每次场景编辑 +1）。
+  前端跳过/重建判断只看 revision，**不得拿 version 当内容版本用**。
 - **`revision` 单调递增**：每次场景变更 +1；前端据 revision 判断是否重建场景图，
   同 revision 的重复 scene（重连重放）直接跳过。相机为前端本地对象不随 scene 重建；
   选中态按 body name 恢复；mesh 按 asset_id+name 缓存复用（GLB 不重新加载）——前端实现约定（钱端方评审确认）。
@@ -86,7 +93,8 @@
   "sim_time": 12.340,
   "qpos": [/* 全关节+自由体位姿，扁平数组，顺序=scene.qpos_layout */],
   "qvel": [/* 广义速度，顺序=scene.qvel_layout（后端直发，与评分同源） */],
-  "xfrc": [/* 每 body 世界位姿 [x,y,z,qw,qx,qy,qz]×nbody，扁平 */],
+  "xfrc": [/* 每 body 世界位姿 [x,y,z,qw,qx,qy,qz]×nbody，扁平；
+             顺序 = scene.bodies 声明序（含 world body id 0，其位姿恒 [0,0,0,1,0,0,0]） */],
   "sensors": {"gray": [0.12, 0.87, 0.91, 0.85, 0.10], "contact_n": 4},
   "ctrl": [/* 执行器输入，回放调参用 */],
   "engine_tick_ms": 0.42,
@@ -94,6 +102,10 @@
 }
 ```
 
+- **xfrc 数组序（硬约束）**：顺序 = `scene.bodies` 声明序，**含 world body（id 0）**，
+  world 位姿恒 `[0,0,0,1,0,0,0]`。双引擎都必须含 world 槽位——MuJoCo body 0 即 world，
+  SimpleCore 若原生不含 world 必须在适配层补齐，否则整体错位 7 个 float（钱端方冻结澄清，
+  这是双引擎实现最易错位点，单元测试须断言 xfrc 长度 = 7×bodies.length）。
 - **视口唯一渲染路径 = `xfrc` 刚体直摆**（position+quaternion 直接更新，前端零 FK、
   不按资产类型分叉——少一条代码路径就少一类双引擎不一致 bug，钱端方评审裁决）；
   `qpos` 仅供曲线/调试面板显示关节角；
@@ -128,7 +140,7 @@
 | 字段 | SimpleCore | MuJoCoCore |
 |---|---|---|
 | scene.bodies/geoms | World 树直接映射 | mjModel 遍历（body/geom/joint），mesh 走转换器 |
-| xfrc | 刚体位姿直取 | `d.xpos`/`d.xquat` |
+| xfrc | 刚体位姿直取，**适配层补 world 槽位（id 0）** | `d.xpos`/`d.xquat`（body 0 即 world，天然含） |
 | qpos/qvel | 关节状态+自由体位姿拼序（layout 同步声明） | `d.qpos`/`d.qvel` 原样（顺序即 MJCF 声明序） |
 | body id 稳定性 | World 树 id 分配表（只增不重排） | 适配层维护「稳定 id↔mjModel body 索引」映射（编辑后索引会变，id 不变） |
 | engine_tick_ms | 步进计时 | 步进计时（perf_counter 环绕 mj_step） |
@@ -165,6 +177,10 @@
 
 ## 5. 里程碑挂钩
 
-- 本协议 v1.0 冻结 = M1 W1 出口条件之一（与 MJCF→three 转换器 spike 同周）；
-- 转换器 spike 的验证输入：艾皮安 SO-101/UR5e 真实 mesh（A9 面数表）；
-- B5 `record()` API 签名以本协议 §2.3 为准，API 测试员 T2/T3 复测时验收。
+- **v1.0 冻结已获前端评审确认**（钱端方 2026-12-29「同意冻结」）；冻结生效待老板拍板视口路线；
+- 本协议落地 + MJCF→three 转换器 spike = **M1 W1 出口条件**（同周）；
+- 转换器 spike 的验证输入：艾皮安 SO-101/UR5e 真实 mesh（A9 面数表 + A10 子件数表）；
+- B5 `record()` API 签名以本协议 §2.3 为准，API 测试员 T2/T3 复测时验收；
+- 冻结后变更纪律：schema 任何改动须升 version 并经前端消费面复核（钱端方），不得静默改；
+- 单元测试锚点（实现期必写）：xfrc 长度=7×bodies.length 且首槽位为 world 恒等位姿；
+  同 revision 重复 scene 前端跳过；场景编辑后既有 body id 不变；双引擎 .simrec 同视口可回放（AC-F1）。
