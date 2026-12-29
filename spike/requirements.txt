@@ -1,0 +1,5 @@
+# M0 基准环境锁定（spike① 实测验证组合，见 spike/reports/env-report.md）
+# 已验证平台：Windows 11 x64 / Python 3.13.14 / AMD Ryzen 7 8745HS（AVX/AVX2）
+# 安装：python -m pip install -r spike/requirements.txt
+mujoco==4.2.0
+numpy==2.6.0
