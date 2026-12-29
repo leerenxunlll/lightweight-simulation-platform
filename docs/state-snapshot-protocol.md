@@ -115,11 +115,17 @@
 - `events` 最小 schema（v0.2 冻结形状）：
 
 ```json
-{"seq": 1234, "sim_time": 12.34, "kind": "lap | grasp | collision | task_done | custom",
+{"seq": 1234, "sim_time": 12.34,
+ "kind": "lap | grasp | collision | task_done | solver_warning | custom",
  "payload": {"lap": 2, "lap_time": 17.8}}
 ```
 
   评分面板按 `sim_time` 对齐曲线打标记；任务事件与 B3 判定 API 同源。
+  `solver_warning`（v1.0 冻结后追加枚举值，2026-12-29，ARCH-M1-001 B11）：L2 步进
+  sanity 监测到单步位移/速度超阈值（疑似接触穿透/数值爆炸）时发出，
+  payload 含 `{body, disp_m, speed_mps, hint}`；GUI 须显著提示，不得静默。
+  **变更记录**：仅新增枚举值，向后兼容（旧消费者忽略未知 kind），schema 结构未动，
+  version 保持 1；已知会钱端方（冻结纪律：枚举扩展须前端知会）。
 
 ### 2.3 `record` 元消息与录制文件
 
