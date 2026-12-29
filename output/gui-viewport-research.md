@@ -1,6 +1,6 @@
 # GUI 3D 视口预研报告（Windows 无独显嵌入式方案对比）
 
-- 文档编号：FE-VIEWPORT-001 v1.0
+- 文档编号：FE-VIEWPORT-001 v1.1（v1.0 经架构师评审通过并独立复跑核实；v1.1 按评审意见修正两处口径 + 补 2 万刚体上限压测）
 - 撰写：钱端方（研发与架构部 · 前端）
 - 日期：2026-12-29
 - 任务：#16（只读预研 + 微基准实测；不写业务代码、不动 main）
@@ -53,8 +53,12 @@ Python 内核（SimpleCore 或 MuJoCoCore）按渲染节拍（30/60Hz）把**状
 | 31 刚体（盒/柱/球，PBR 材质+2048 PCF 软阴影） | 1280×720 | 8,292 / 31 | **59.8 FPS**（vsync 封顶） | 16.9 ms |
 | 同上 | 1920×1080 | 8,292 / 31 | **59.8 FPS** | 17.0 ms |
 | **1001 刚体压力场景** | 1280×720 | 33,552 / 128 | **59.8 FPS** | 17.0 ms |
+| **20001 刚体全景俯视（全部入镜）** | 1280×720 | 3,808,812 / 13,801 | **8.7 FPS** | 133.8 ms |
+| 同上，**关阴影对照** | 1280×720 | 3,808,812 / 13,801 | 12.5 FPS | 99.4 ms |
 
-> 解读：帧时贴着 16.7ms 的 vsync 上限，说明**余量充足**（未满负荷）。我们的竞赛场景（1 车+1 臂+场地+若干物块，几十个刚体、几万三角面）远在舒适区。社区经验佐证边界：50 万面 20 自由度臂在集显上掉到 20 余帧 [V5]，故**资产面数预算**要立规矩（见 §6 建议）。
+> 解读与实现方式说明（评审修正②）：基准**未用 instancing/合并**——每个刚体是独立 `THREE.Mesh`（共享 3 种 geometry，独立材质），draw call 数即入镜刚体量级；1001 刚体场景仅 128 call 是因为多数刚体在相机视锥外被剔除（`renderer.info` 只计入镜数），20001 全景俯视场景 13,801 call 才是全量口径。两组数据合读：**几千 draw call 内满帧无忧；上万 call + 数百万三角面会掉到个位数帧率**，且关阴影仅回升 ~44%（瓶颈在 draw call/CPU 提交而非阴影像素）。我们的竞赛场景（1 车+1 臂+场地+若干物块，几十个刚体、几万三角面）远在舒适区，但**资产面数预算 + 静态网格合并/InstancedMesh** 必须立规矩（见 §6 建议），否则大型场地（如多机器人+大量物块）会踩上限。社区经验佐证：50 万面 20 自由度臂在集显上掉到 20 余帧 [V5]。
+>
+> 压测过程如实记录：20001 刚体首两轮因相机视锥布置不当仅 588/220 万三角面入镜（视锥剔除），数据无效已弃；最终版为俯视全景确保全部入镜（13,801 call 与刚体数吻合可证）。
 
 ### 2.3 交互延迟
 
@@ -73,7 +77,7 @@ Python 内核（SimpleCore 或 MuJoCoCore）按渲染节拍（30/60Hz）把**状
 
 ### 3.1 管线各环节实测（本机核显）
 
-脚本 `spike/viewport-research/bench_offscreen.py`（mujoco.Renderer，MUJOCO_GL=wgl→实际 GLFW 后端，口径同架构师 BUG-003 更正）。每渲染帧推进 8 物理步，JPEG q80（Pillow）：
+脚本 `spike/viewport-research/bench_offscreen.py`（mujoco.Renderer，MUJOCO_GL=wgl→实际 GLFW 后端，口径同架构师 BUG-003 更正）。每渲染帧推进 **8 物理步**（timestep 2ms×8=16ms，对应 62.5fps 实时渲染节拍；本表测的是**管线极限吞吐**，非定频推流——§3.2 的推流基准用 17 步≈34ms 对应 30fps 定频，两脚本口径不同属有意为之，评审修正①），JPEG q80（Pillow）：
 
 | 分辨率 | 物理8步 | update_scene | render+读回 | JPEG编码 | 合计/帧 | 管线上限 | JPEG均大小 | 30fps带宽 |
 |---|---|---|---|---|---|---|---|---|
@@ -104,7 +108,7 @@ Python 内核（SimpleCore 或 MuJoCoCore）按渲染节拍（30/60Hz）把**状
 - **适合**：接触任务高保真查看（MuJoCo 原生渲染的接触力箭头/约束可视化等 mjv 装饰层，three.js 侧要自绘）、回放逐帧校验、「与引擎所见一致」的调试视图。
 - 实现成本：管线本身简单（本次基准脚本即雏形，~150 行）；但相机交互协议、多视口、断流重连、与 GUI 布局的融合都要另做。
 - 依赖注意：渲染需 glfw+PyOpenGL（架构师 BUG-003 口径）；纯物理安装不含。
-- 新事实（联网核实）：MuJoCo 4.x 新增 **Filament 渲染器（mjrf）**，官方推荐新应用使用，支持 OpenGL/Vulkan/Metal/WebGL，保留模式异步渲染+读回请求 [V1][V2]。其 `opengl_software`/`vulkan_software` 后端可在**无 GPU 机器软渲染** [V2b]——这补上了修订件 W6「Windows 无软件 GL 兜底」的缺口（经典 mjr 时代结论），对「连核显都无」的极端环境是新兜底选项。**核显下 mjrf 帧率未实测**，M1 若选此轨需补测。
+- 新事实（联网核实）：MuJoCo 4.x 新增 **Filament 渲染器（mjrf）**，官方推荐新应用使用（原文「recommended renderer for new applications」，经典 mjr「now in maintenance mode」，架构师已独立复核 [V1]），支持 OpenGL/Vulkan/Metal/WebGL，保留模式异步渲染+读回请求 [V1][V2]。其 `opengl_software`/`vulkan_software` 后端可在**无 GPU 机器软渲染** [V2b]——这补上了修订件 W6「Windows 无软件 GL 兜底」的缺口（经典 mjr 时代结论）。**架构师评审补充实测：本机 mujoco 4.2.0 pip 包已自带 `mujoco.mjrf` Python 绑定（import OK，Context/GraphicsApi/FrameStats 等类齐全），兜底路径零额外安装成本**。核显下 mjrf 帧率未实测，M1 若启用需补测。
 
 ---
 
