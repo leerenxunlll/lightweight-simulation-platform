@@ -410,13 +410,20 @@ def main() -> int:
     mrows, vis_total, col_total, render_total, instance_total = mesh_face_audit(model, path)
     over = instance_total > VISUAL_FACE_BUDGET
     # group4 白名单功能件（v1.5 已裁决：前端导出，functional_* 另列不占 A9/A10 预算）
+    # 白名单键用 body名+mesh名（对索引漂移免疫——geom id 随 MJCF 入口不同整体平移，
+    # scene.xml 外壳 floor 占 geom0 即推后 1 位；索引仅作参考并标注编译入口）。
     g4_count, g4_faces = 0, 0
+    g4_rows = []
     for g in range(model.ngeom):
         if model.geom_group[g] == 4 and model.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
             mid = int(model.geom_dataid[g])
             if mid >= 0:
                 g4_count += 1
-                g4_faces += int(model.mesh_facenum[mid])
+                nf = int(model.mesh_facenum[mid])
+                g4_faces += nf
+                bn = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, int(model.geom_bodyid[g]))
+                mn = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_MESH, mid)
+                g4_rows.append((bn, mn, nf, g))
     print(f"[A9] 渲染实例 {instance_total} 面（主判定）/ 去重 {render_total} 面 / visual-class {vis_total} / collision {col_total}（LOD1 触发参考 {VISUAL_FACE_BUDGET}）{'超参考值→建议派生LOD1' if over else ''}")
     report += ["## A9 视觉网格面数（v1.5：双计数，5 万面为 LOD1 触发参考值非硬预算）", "",
                f"- **渲染可见·geom 实例合计 {instance_total} 三角面（主判定）**"
@@ -429,7 +436,11 @@ def main() -> int:
     for r in mrows:
         report.append(f"| {r['mesh']} | {r['faces']} | {r['kind']} | {r['refs']} |")
     if g4_count:
-        report += ["", f"**functional_group4（v1.5 已裁决白名单导出）**：{g4_count} 件 / {g4_faces} 实例面——不占 A9/A10 预算，另列统计，计入整场景 call 总预算（≤2000）。夹持面是抓取任务关键视觉反馈区（三档视距实测全景仍 1.13% 像素差）。"]
+        report += ["", f"**functional_group4（v1.5 已裁决白名单导出）**：{g4_count} 件 / {g4_faces} 实例面——不占 A9/A10 预算，另列统计，计入整场景 call 总预算（≤2000）。夹持面是抓取任务关键视觉反馈区（三档视距实测全景仍 1.13% 像素差）。",
+                   "", f"白名单匹配键 = **body名 + mesh名**（对索引漂移免疫）；geom_id 仅为参考，编译入口 `{path.name}`（ngeom={model.ngeom}）——跨文档引用须核对 geom_index_basis（入口文件名/ngeom/geom0），不同 MJCF 入口索引整体平移，禁止 ±1 换算。",
+                   "", "| body | mesh | 三角面 | geom_id（本入口 0-based，仅参考） |", "|---|---|---|---|"]
+        for bn, mn, nf, g in g4_rows:
+            report.append(f"| {bn} | {mn} | {nf} | {g} |")
     if over:
         report += ["", "处置（ARCH-LOD-001 v1.1）：vendor 源不动（A8 哈希锚点）；LOD1 M1 不做（三资产+4 台 SO-101 多机 201 万面实测全满帧，瓶颈在 draw call 非面数），低端 GPU 触发时再启动派生（≤5 万面归 three.js）。"]
     report.append("")
@@ -471,9 +482,31 @@ def main() -> int:
 
 
 def _write(lines, report_dir, name):
+    """写机器生成主报告。人工补记放独立 <name>_notes.md（教训 13：本函数整文件
+    重写会覆盖手写内容——两次真实踩坑后按架构师批准落地分离方案）。"""
     out = Path(report_dir)
     out.mkdir(parents=True, exist_ok=True)
     p = out / f"{name}_check.md"
+    notes = out / f"{name}_notes.md"
+    if p.exists():
+        old = p.read_text(encoding="utf-8")
+        # 防呆：旧格式报告若含人工补记段（未迁移），警告并自动迁出到 _notes.md
+        for mk in ("\n> **A9/A10 口径演进补记", "\n## 收录说明（P1"):
+            i = old.find(mk)
+            if i >= 0:
+                print(f"[report] 警告：{p.name} 将整文件重写，检测到未迁移手写补记——自动迁出到 {notes.name}")
+                tail = old[i:].lstrip("\n")
+                header = f"# {name} 资产补记（人工维护，体检脚本不写本文件）\n\n> 主报告（机器生成）：[{name}_check.md]({name}_check.md)\n\n"
+                if notes.exists():
+                    notes.write_text(notes.read_text(encoding="utf-8").rstrip() + "\n\n" + tail, encoding="utf-8")
+                else:
+                    notes.write_text(header + tail, encoding="utf-8")
+                break
+        else:
+            print(f"[report] 提示：{p.name} 已存在，将覆盖（机器生成段；人工补记请写 {notes.name}）")
+    if notes.exists():
+        lines = lines + ["", "---", "",
+                         f"> 收录说明 / 实测补记 / 联测记录 / 教训等人工内容见 [{name}_notes.md]({name}_notes.md)（独立文件，体检复跑不覆盖）。"]
     p.write_text("\n".join(lines), encoding="utf-8")
     print(f"[report] {p}")
 
