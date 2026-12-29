@@ -110,3 +110,6 @@ secrets/
 *.7z
 *.tar.gz
 # 例外：预置资产打包源文件如确需入库，用 git add -f 并说明理由
+
+# MuJoCo 运行日志
+MUJOCO_LOG.TXT
