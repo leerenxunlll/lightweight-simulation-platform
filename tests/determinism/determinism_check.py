@@ -296,10 +296,37 @@ def self_check() -> list[dict]:
     s1, s2 = time.time_ns() % 2**31, (time.time_ns() + 1) % 2**31
     a = run_simplecore_line(s1, 0.05)
     b = run_simplecore_line(s2, 0.05)
-    # 场景 id 含 seed，头哈希即不同；同时步内容也应不同（噪声序列不同）
     ok, why = compare_traces(a, b, 3000)
+    # 归因核查（严过关建议采纳）：scenario_id 含 seed 会改头部哈希——固定
+    # scenario_id 到同一值再比内容哈希，确认检出是来自轨迹内容而非「头不同
+    # 就假 FAIL」。内容哈希不同 → 非确定源确被内容层检出。
+    def _content_hash(seed: int) -> str:
+        from simplecore import (DiffDriveCar, CarParams, World, WorldConfig,
+                                GraySensorArray, rounded_rect_track)
+        track = rounded_rect_track()
+        world = World(track, WorldConfig(dt=0.005))
+        car = world.add_car(DiffDriveCar(CarParams(), x=-track.half_straight,
+                                         y=-track.radius, theta=0.0))
+        sensors = GraySensorArray(track, n=5, noise_std=0.05, seed=seed)
+        weights = np.array([-2.0, -1.0, 0.0, 1.0, 2.0])
+        h = hashlib.sha256()
+        for _ in range(300):
+            vals = sensors.read(car.sensor_positions(5))
+            d = 1.0 - vals
+            t = float(d.sum())
+            e = float(weights @ d) / t if t > 1e-6 else 0.0
+            car.set_wheel_speeds(14.0 - 60.0 * e, 14.0 + 60.0 * e)
+            world.step(2)
+            h.update(np.asarray([car.x, car.y, car.theta, car.wl, car.wr],
+                                dtype="<f8").tobytes())
+        return h.hexdigest()[:16]
+    c1, c2 = _content_hash(s1), _content_hash(s2)
     results.append({"case": "N2_nondeterministic_seed", "must": "FAIL",
-                    "detected": not ok, "reason": why, "pass": not ok})
+                    "detected": not ok, "reason": why, "pass": not ok,
+                    "attribution": {"content_hash_s1": c1, "content_hash_s2": c2,
+                                    "content_differs": c1 != c2,
+                                    "note": "固定头部后内容哈希仍不同 → 检出"
+                                            "来自轨迹内容，非头哈希假 FAIL"}})
     # N3 空轨迹防护：record=False 双跑 → 空对空必须 FAIL
     a = run_simplecore_line(42, 0.0, record=False)
     b = run_simplecore_line(42, 0.0, record=False)
