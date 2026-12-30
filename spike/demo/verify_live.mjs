@@ -334,6 +334,11 @@ try {
       && vPresets.every((p) => pres.presets.some((x) => x.preset === p && x.running && x.by === 'serve'))
       && pres.failed.length === 0,
       { preflight: !!pf2, presets: pres?.presets, failed: pres?.failed, python: pres?.python });
+    // 后端 presets 注册表透传（c7f25fb）：前端自动发现的数据源，quad 落地后此处应含第三项
+    check('/api/presets 透传后端 /health.presets（注册表非前端硬编码，quad 自动可见）',
+      Array.isArray(pres?.server_presets) && pres.server_presets.length >= vPresets.length
+      && vPresets.every((p) => pres.server_presets.includes(p)),
+      { server_presets: pres?.server_presets, configured: vPresets });
     if (pres?.presets?.length) {
       const BASE2 = `http://127.0.0.1:${livePort}`;
       const openPreset = async (preset) => {
@@ -355,6 +360,9 @@ try {
           preset: window.__live.preset, geom: window.__live.visibleGeom,
           bodies: window.__live.scene?.bodies?.length, states: window.__live.states,
           errors: window.__live.errors,
+          // 首帧时延单列（yan-api 建议：preset_scene 冷编译对 quad 可能明显；苏算子 RTF 分栏可套）
+          firstSceneMs: window.__live.link?.firstSceneMs ?? null,
+          firstStateMs: window.__live.link?.firstStateMs ?? null,
           noGeom: document.querySelector('#noGeomMask').classList.contains('show'),
           gray: document.querySelector('#grayPanel').classList.contains('show'),
           sensors: window.__live.lastSensors,
@@ -371,6 +379,10 @@ try {
         }
         check(`preset=${preset}（serve 自拉真后端）：${parts.join(' + ')}`,
           ok, { ...s, errs });
+        check(`preset=${preset} 首帧时延有读数（open→scene / open→state，冷编译监控）`,
+          typeof s.firstSceneMs === 'number' && s.firstSceneMs >= 0
+          && typeof s.firstStateMs === 'number' && s.firstStateMs >= s.firstSceneMs,
+          { firstSceneMs: s.firstSceneMs, firstStateMs: s.firstStateMs });
         pages.push({ page, preset, s });
       }
       // 选择器选项数 = 配置 preset 数（说明读的是 /api/presets 注册表而非写死）

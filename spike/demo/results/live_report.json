@@ -1,15 +1,15 @@
 {
  "mode": "live_alpha_verify",
- "generated_at": "2026-12-30T12:08:05.350Z",
+ "generated_at": "2026-12-30T12:13:41.744Z",
  "runs": [
   {
    "name": "mock",
-   "ws": "ws://127.0.0.1:23681/ws",
+   "ws": "ws://127.0.0.1:23909/ws",
    "health": {
     "ok": true,
     "engine": "mujoco",
     "engine_version": "mock",
-    "pid": 17560,
+    "pid": 5336,
     "paused": false,
     "rate": 1,
     "hz": 60,
@@ -18,7 +18,7 @@
     "revision": 1,
     "clients": 0,
     "mock": true,
-    "ws": "ws://127.0.0.1:23681/ws",
+    "ws": "ws://127.0.0.1:23909/ws",
     "slow": false,
     "lagMs": 0,
     "frames": 1080,
@@ -27,7 +27,7 @@
    "snapshot": {
     "loaded": true,
     "sceneReady": true,
-    "states": 498,
+    "states": 491,
     "errors": [],
     "connErrors": 0,
     "warnings": 0,
@@ -55,7 +55,7 @@
       "id": 2,
       "ok": true,
       "steps": 1,
-      "seq": 136
+      "seq": 128
      },
      {
       "type": "ack",
@@ -85,7 +85,7 @@
       "ok": true,
       "scope": "scene",
       "sim_time": 0,
-      "seq": 382
+      "seq": 374
      }
     ],
     "cmdErrors": [],
@@ -94,10 +94,10 @@
     "rev": 1,
     "connText": "已连接（实时）",
     "connClass": "st-open",
-    "rtt": "8",
-    "hz": "92.6",
+    "rtt": "1",
+    "hz": "84.8",
     "tick": "0.4",
-    "seq": "498",
+    "seq": "491",
     "seqStep": "1",
     "slow": "否",
     "slowBar": false,
@@ -107,7 +107,7 @@
     "errShown": false,
     "errText": "",
     "logLines": [
-     "ack · reset#6 · seq=382 · scope=scene",
+     "ack · reset#6 · seq=374 · scope=scene",
      "→ reset",
      "ack · set_rate#5 · 1×",
      "→ set_rate 1×",
@@ -115,7 +115,7 @@
      "→ set_rate 2×",
      "ack · resume#3 · 已继续",
      "→ resume",
-     "ack · step#2 · +1 步 · seq=136",
+     "ack · step#2 · +1 步 · seq=128",
      "→ step n=1"
     ],
     "btnPlay": {
@@ -126,20 +126,20 @@
     "btnResetDisabled": false,
     "rateDisabled": false,
     "ctlHint": "控制命令经 WS 发给仿真端（上行 cmd）",
-    "clk": "0.585",
-    "fps": "60",
+    "clk": "0.590",
+    "fps": "59",
     "att": "1",
     "reconnects": 1
    }
   },
   {
    "name": "mock_slow",
-   "ws": "ws://127.0.0.1:23682/ws",
+   "ws": "ws://127.0.0.1:23910/ws",
    "health": {
     "ok": true,
     "engine": "mujoco",
     "engine_version": "mock",
-    "pid": 4200,
+    "pid": 36600,
     "paused": false,
     "rate": 1,
     "hz": 60,
@@ -148,7 +148,7 @@
     "revision": 1,
     "clients": 0,
     "mock": true,
-    "ws": "ws://127.0.0.1:23682/ws",
+    "ws": "ws://127.0.0.1:23910/ws",
     "slow": true,
     "lagMs": 0,
     "frames": 1080,
@@ -168,7 +168,7 @@
    "snapshot": {
     "loaded": true,
     "sceneReady": true,
-    "states": 145,
+    "states": 142,
     "errors": [],
     "connErrors": 0,
     "warnings": 0,
@@ -193,8 +193,8 @@
       "id": 2,
       "ok": true,
       "steps": 1,
-      "seq": 382,
-      "sim_time": 1.9099999999999813
+      "seq": 889,
+      "sim_time": 4.4449999999999275
      },
      {
       "type": "ack",
@@ -210,11 +210,11 @@
     "rev": 1,
     "connText": "已连接（实时）",
     "connClass": "st-open",
-    "rtt": "5",
+    "rtt": "2",
     "hz": "1.0",
     "tick": "0.1",
-    "seq": "480",
-    "seqStep": "3",
+    "seq": "988",
+    "seqStep": "2",
     "slow": "否",
     "slowBar": false,
     "dropBar": false,
@@ -225,7 +225,7 @@
     "logLines": [
      "ack · resume#3 · 已继续",
      "→ resume",
-     "ack · step#2 · +1 步 · seq=382",
+     "ack · step#2 · +1 步 · seq=889",
      "→ step n=1",
      "ack · pause#1 · 已暂停",
      "→ pause"
@@ -238,16 +238,16 @@
     "btnResetDisabled": false,
     "rateDisabled": false,
     "ctlHint": "控制命令经 WS 发给仿真端（上行 cmd）",
-    "clk": "2.400",
-    "fps": "59",
+    "clk": "4.940",
+    "fps": "60",
     "att": "0",
     "reconnects": 0
    }
   }
  ],
  "summary": {
-  "total": 31,
-  "pass": 31,
+  "total": 34,
+  "pass": 34,
   "fail": 0
  },
  "checks": [
@@ -255,8 +255,8 @@
    "name": "连接建立前控制按钮为禁用（负向：不允许对未连接状态发命令）",
    "pass": true,
    "detail": {
-    "disabled": false,
-    "status": "open"
+    "disabled": true,
+    "status": "connecting"
    }
   },
   {
@@ -298,7 +298,7 @@
    "name": "state 在流：states 持续增长且 engine_tick_ms 有读数",
    "pass": true,
    "detail": {
-    "states": 119,
+    "states": 113,
     "tick": "0.4"
    }
   },
@@ -313,7 +313,7 @@
    "name": "下行帧率有读数（≈60 帧/墙秒契约）",
    "pass": true,
    "detail": {
-    "hz": "61.4"
+    "hz": "61.6"
    }
   },
   {
@@ -339,8 +339,8 @@
     },
     "btnTxt": "▶ 继续",
     "states": [
-     135,
-     135
+     127,
+     127
     ]
    }
   },
@@ -354,10 +354,10 @@
      "id": 2,
      "ok": true,
      "steps": 1,
-     "seq": 136
+     "seq": 128
     },
-    "statesBefore": 135,
-    "statesAfter": 136
+    "statesBefore": 127,
+    "statesAfter": 128
    }
   },
   {
@@ -373,8 +373,8 @@
     },
     "btnTxt": "⏸ 暂停",
     "states": [
-     136,
-     174
+     128,
+     166
     ]
    }
   },
@@ -389,7 +389,7 @@
      "ok": true,
      "rate": 2
     },
-    "hz": "114.0"
+    "hz": "119.6"
    }
   },
   {
@@ -403,12 +403,12 @@
      "ok": true,
      "scope": "scene",
      "sim_time": 0,
-     "seq": 382
+     "seq": 374
     },
-    "clkBefore": "1.890",
+    "clkBefore": "1.855",
     "clkAfter": "0.160",
-    "seqBefore": "378",
-    "seqAfter": "413"
+    "seqBefore": "371",
+    "seqAfter": "405"
    }
   },
   {
@@ -420,7 +420,7 @@
    "name": "日志区有命令回执（ack 可见，含 id 回显）",
    "pass": true,
    "detail": [
-    "ack · reset#6 · seq=382 · scope=scene",
+    "ack · reset#6 · seq=374 · scope=scene",
     "→ reset",
     "ack · set_rate#5 · 1×",
     "→ set_rate 1×"
@@ -450,8 +450,8 @@
    "detail": {
     "status": "open",
     "states": [
-     413,
-     498
+     405,
+     491
     ],
     "reconnects": 1,
     "att": "1",
@@ -500,21 +500,45 @@
     "presets": [
      {
       "preset": "so101",
-      "port": 23685,
-      "ws": "ws://127.0.0.1:23685/ws",
+      "port": 23913,
+      "ws": "ws://127.0.0.1:23913/ws",
       "running": true,
-      "by": "serve"
+      "by": "serve",
+      "server_presets": [
+       "so101",
+       "track"
+      ],
+      "engine": "mujoco"
      },
      {
       "preset": "track",
-      "port": 23686,
-      "ws": "ws://127.0.0.1:23686/ws",
+      "port": 23914,
+      "ws": "ws://127.0.0.1:23914/ws",
       "running": true,
-      "by": "serve"
+      "by": "serve",
+      "server_presets": [
+       "so101",
+       "track"
+      ],
+      "engine": "simplecore"
      }
     ],
     "failed": [],
     "python": "python"
+   }
+  },
+  {
+   "name": "/api/presets 透传后端 /health.presets（注册表非前端硬编码，quad 自动可见）",
+   "pass": true,
+   "detail": {
+    "server_presets": [
+     "so101",
+     "track"
+    ],
+    "configured": [
+     "so101",
+     "track"
+    ]
    }
   },
   {
@@ -524,13 +548,23 @@
     "preset": "so101",
     "geom": 53,
     "bodies": 11,
-    "states": 98,
+    "states": 101,
     "errors": [],
+    "firstSceneMs": 5,
+    "firstStateMs": 21,
     "noGeom": false,
     "gray": false,
     "sensors": null,
     "opts": 2,
     "errs": []
+   }
+  },
+  {
+   "name": "preset=so101 首帧时延有读数（open→scene / open→state，冷编译监控）",
+   "pass": true,
+   "detail": {
+    "firstSceneMs": 5,
+    "firstStateMs": 21
    }
   },
   {
@@ -540,8 +574,10 @@
     "preset": "track",
     "geom": 0,
     "bodies": 2,
-    "states": 100,
+    "states": 102,
     "errors": [],
+    "firstSceneMs": 2,
+    "firstStateMs": 6,
     "noGeom": true,
     "gray": true,
     "sensors": {
@@ -556,6 +592,14 @@
     },
     "opts": 2,
     "errs": []
+   }
+  },
+  {
+   "name": "preset=track 首帧时延有读数（open→scene / open→state，冷编译监控）",
+   "pass": true,
+   "detail": {
+    "firstSceneMs": 2,
+    "firstStateMs": 6
    }
   },
   {
@@ -574,8 +618,8 @@
    "pass": true,
    "detail": {
     "ports": [
-     23685,
-     23686
+     23913,
+     23914
     ],
     "orphan": []
    }
@@ -593,9 +637,9 @@
    "name": "真服务：RTT/Hz/tick 有读数（心跳改 cmd status 后 RTT 不再为 –）",
    "pass": true,
    "detail": {
-    "rtt": "1",
-    "hz": "61.4",
-    "tick": "0.0"
+    "rtt": "6",
+    "hz": "61.8",
+    "tick": "0.1"
    }
   },
   {
@@ -603,11 +647,11 @@
    "pass": true,
    "detail": {
     "paused": [
-     114,
-     114
+     112,
+     112
     ],
-    "stepped": 115,
-    "resumed": 145,
+    "stepped": 113,
+    "resumed": 142,
     "acks": [
      "pause",
      "step"
