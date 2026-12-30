@@ -1,11 +1,19 @@
-# 实时交互通道契约（ARCH-RT-001 v0.1.1-alpha）
+# 实时交互通道契约（ARCH-RT-001 v0.1.2-alpha）
 
 - 编制：研发与架构部 · 高见远（总架构师）
-- 日期：2026-12-30
+- 日期：2026-12-30（v0.1.2 修订同日）
 - 状态：**alpha（契约先于实现）**——艾皮安（`lulusim/live.py`）与钱端方（前端 WS 消费面）
   按本同一份文件实现；**技术路线（是否入 M1 出口）待老板拍板**
 - 依据：ARCH-SNAP-001 v1.0-frozen（scene/state 消息）、ARCH-M1-001 §5/§4 决策 4
   （WS 开发期 / pywebview 桥打包期，传输抽象层）、艾皮安交付 `fc83741`（A1 推帧 + A2 控制上行）
+  / `93d72ad`（两条 P0 安全红线）、钱端方 `52faf7b`（前端 WS 消费面 alpha）
+- **v0.1.2 变更（P0 关闭 + 上行 schema 定稿 + revision 口径裁决）**：
+  ①两条 P0 安全红线由 `93d72ad` 实现并实测通过，§1/§6/§7 状态由「须改」改为「已过」；
+  ②新增 **§3.1 上行 schema 定稿**——`cmd`→`ack` 的线上形态（wire-level）正式入契约并冻结，
+  供 M2 前端对齐（此前 §2.2/§3 只给了字段表，机器校验口径未写死）；
+  ③`revision` 口径裁决**以协议 v1.0.1 为准（初值 1、恒 ≥1）**，消费端 `>=0` 放宽须改回，
+  §9 该遗留项就此关闭（前端改动由钱端方下一条提交执行，见 §9）；
+  ④§7 补前端侧锚点（`52faf7b` 实测 26 项真机 + 11 项 node 单测）。
 - **v0.1.1 变更（对齐艾皮安 fc83741 已交付实现，避免返工）**：
   ①上行信封定稿为 `{"type":"cmd","cmd":…,"id":…}`（与场景/状态消息的 `type` 判别一致）；
   ②错误码定稿按实现：`E_ARGS / E_CMD_UNKNOWN / E_NAME / E_CAPABILITY / E_CMD_FAILED / E_JSON`；
@@ -43,12 +51,20 @@
 
 - **只绑 127.0.0.1（安全红线，P0）**：`--host` 只允许回环（`127.0.0.1` / `::1` / `localhost`），
   非回环值必须**启动即报错退出**（不接受 `0.0.0.0`）。理由：本机 WS 无鉴权时可被同局域网任意主机
-  发 `set_ctrl` 控制仿真。**当前 fc83741 未实现此限制（实测 `LiveServer(host="0.0.0.0")` 可绑成功）→ 必改。**
+  发 `set_ctrl` 控制仿真。**状态：已过 —— `93d72ad` 实现（`LOOPBACK_HOSTS` 构造即 `ValueError`、
+  `start()` 二次校验防属性被改、CLI `--host 0.0.0.0` 打「拒绝启动」返回码 2 且不 bind 不建 Sim；
+  单测 `test_non_loopback_host_rejected_at_construction` / `..._at_start_even_if_mutated` /
+  `test_loopback_hosts_accepted` / `test_cli_rejects_non_loopback_host`）。**
 - **Origin 白名单（安全红线，P0）**：无 `Origin` 头（CLI/脚本客户端）放行；浏览器 `Origin` 必须命中白名单，
   默认 `http://127.0.0.1:*`（本机任意端口）+ `null`? 否——**只放行 `http://127.0.0.1:<port>` /
   `http://localhost:<port>`**，可用 `--allow-origin` 追加；否则 HTTP 403 / WS 拒握手，close code 1008。
-  理由同上：无白名单时任意网页可连 `127.0.0.1:8675` 控制本机仿真（**当前 fc83741 无任何 Origin 校验——
-  实测 `Origin: http://evil.example.com` 成功连接 → 必改**）。
+  理由同上：无白名单时任意网页可连 `127.0.0.1:8675` 控制本机仿真。
+  **状态：已过 —— `93d72ad` 在 WS 握手期（`_process_request`）校验：无 Origin / 空串放行；
+  `http(s)://<回环主机>[:任意端口]` 放行（`127.0.0.1` / `localhost` / `::1`）；带 userinfo/路径/
+  查询/fragment 的畸形 Origin 拒；外站与 `Origin: null` 拒；不命中 → **HTTP 403**（body
+  `{"ok":false,"error":"E_ORIGIN",...}`，不进 handler、`clients` 仍 0）；`allow_origins=` /
+  `--allow-origin` 精确匹配追加；`/health` 不受 Origin 限制。** 实现选 403（握手期拒），契约原
+  口径「403 或 1008 二选一」就此定稿为**403**。
 - `--token`（可选，默认关，alpha 留位）：启用时首条上行须 `{"type":"cmd","cmd":"hello","id":…,"token":"…"}`。
 - **多客户端**：允许；同一帧（同一 seq）广播给所有连接，**不各自步进**（fc83741 已实现）。
 - 连接建立后**首两条下行消息**：`scene`（原样，含 assets 全量覆盖）→ 1 帧**当前 state 缓存**
@@ -126,6 +142,56 @@
 - 帧率 `hz`（1..240）是**服务构造参数/CLI 选项**（`--hz`），非命令；倍速是 `set_rate`。
 - 未知字段不做宽容校验（不静默丢弃语义）。
 
+### 3.1 上行 schema 定稿（wire-level，v0.1.2 裁决：**入契约并冻结**）
+
+> 裁决（2026-12-30）：**上行 `cmd` → `ack` 的线上形态写进本契约并冻结**，供 M2 前端与后续
+> 客户端（含 pywebview 桥）对齐。理由：§2.2/§3 只给了**字段清单**，未写死信封/必填/缺省/
+> 错误对象形态；`52faf7b` 前端联调已暴露出「心跳 ping 被当 `E_ARGS`」这类**信封级**歧义
+> （约定：**不得发明未注册的 cmd 名**，心跳用 `status` + `id` 回显算 RTT）。冻结 6 条线
+> 格式规则，避免两个客户端各自解释。
+
+**请求（客户端 → 服务）**
+
+```json
+{"type": "cmd", "cmd": "<命令名>", "id": 17, "arg1": ...}
+```
+
+| 规则 | 值 |
+|---|---|
+| 信封判别 | 顶层 `type` **必须** `"cmd"`；否则 `E_ARGS`（含 `type` 缺失） |
+| `cmd` | 必须为**字符串**且在下表命令集内；不认识的 cmd 名 → `E_CMD_UNKNOWN`（带 `available` 全 8 条） |
+| `id` | 整数（客户端 SHOULD 带）；缺省/非整数 → 原样回显 `null`（不报错）；**服务端不校验唯一性** |
+| 未知字段 | **不宽容丢弃**：参数级未知键在 `set_ctrl.target` 里按 `E_NAME`（按名寻址不到）报；其它命令的未知参数当前忽略（alpha 口径，P2 收紧） |
+| 大小写 | `cmd` **区分大小写**（`"Pause"` → `E_CMD_UNKNOWN`） |
+| 非 JSON / 非对象 | `E_JSON`（`cmd:"null"`, `id:null`），连接不断 |
+
+**响应（服务 → 客户端）：每条 `cmd` 恰好一条 `ack`**
+
+```json
+{"type": "ack", "cmd": "<回显，非法时为原值或 null>", "id": <回显或 null>, "ok": true, ...成功字段平铺}
+{"type": "ack", "cmd": "...", "id": ..., "ok": false,
+ "error": {"code": "E_ARGS|E_CMD_UNKNOWN|E_NAME|E_CAPABILITY|E_CMD_FAILED|E_JSON|E_ORIGIN",
+           "message": "<可读文本，仅展示用>", "available": [...]}}
+```
+
+| 规则 | 值 |
+|---|---|
+| 判别 | `type` 恒 `"ack"`（**新 `type` 值**，属 additive；`.simrec` 永不写） |
+| 成功字段 | **平铺在 ack 顶层**，不包 `data` 子对象（§2.2 逐条列出） |
+| `error.code` | **6 个 alpha 码 + `E_ORIGIN` 握手期码** = 7 个冻结枚举；**客户端按 `code` 分支，不解析 `message`**；未知 code 必须按失败处理（前向兼容） |
+| `available` | 仅 `E_CMD_UNKNOWN` / `E_NAME` 必带（字符串数组，可为空 `[]`）；其它码省略 |
+| 顺序 | 该命令若触发帧广播 → **`ack` 先发、`state` 后到**（客户端读序 ack → state，用 ack 的 `seq` 对帧） |
+| 多客户端 | `ack` **只回给发命令的那个连接**；帧广播给全部连接（§5） |
+| 慢客户端 | `ack` 与 `scene` **永不丢**；丢的只可能是 `state` 帧（P2 队列化，§5） |
+
+**`E_ORIGIN` 归属说明**：该码只出现在 **WS 握手期 HTTP 403 响应体**（`{"ok":false,"error":"E_ORIGIN",...}`），
+**不是** `ack` 信封里的 `error.code`；客户端拿到 403 时连接压根没建起来（`onClose` 不触发、`onError` 走连接错误）。
+前端据此提示「被拒来源」而不是「命令失败」。
+
+**命令集冻结边界**：alpha 8 条（`pause/resume/step/reset/set_rate/set_ctrl/set_wheels/status`）；
+§3 末尾列的留位命令（`set_option/run_script/set_hz/save_state/load_state`）**收到必须回 `E_CMD_UNKNOWN`**。
+新增命令属**契约升版**（v0.2+），须先改本文件再落码。
+
 ## 4. `reset` 语义（裁决）
 
 **唯一定义**：`reset` = 回到 `Sim(scene)` **构造完成那一刻的状态**：
@@ -169,12 +235,16 @@
 
 ## 6. 安全红线
 
-1. **只绑回环**（P0，须改：当前可绑 `0.0.0.0`）。
-2. **Origin 白名单**（P0，须改：当前无任何 Origin 校验）。
+1. **只绑回环**（P0）——**已过（`93d72ad`）**：host 仅 `127.0.0.1` / `::1` / `localhost`，
+   构造 `ValueError`、`start()` 复校、CLI 返回码 2。
+2. **Origin 白名单**（P0）——**已过（`93d72ad`）**：WS 握手期校验，外站/`null`/畸形 → HTTP 403 `E_ORIGIN`；
+   无 Origin 头（脚本客户端）放行；回环源任意端口放行；`--allow-origin` 精确追加。
 3. `set_ctrl`/`set_wheels` 数值入口校验 NaN/Inf/None（实现用 `_is_num` → `E_ARGS`，已做；
    实测 `robot.set_ctrl({"shoulder_pan": None})` 原生会抛 `TypeError`，接口层已拦）。
 4. 异常隔离：单条命令异常 → 错误 ack，**连接不断、服务不崩**（`_on_message` 已兜）。
 5. 每帧 JSON 体积：state 单帧 > 1MB 时 `/health` 给 `warn`（协议 §4 决策 1 预留 bin 变体，alpha 不做）。
+6. **未做（诚实声明）**：无鉴权 token（`--token` 留位未实现，仅靠回环 + Origin 白名单）；无 TLS；
+   Origin 白名单只防浏览器跨站，不防本机其它进程（同一台机器上的恶意程序本就可直接操作）。
 
 ## 7. 验收锚点（可机器验证）
 
@@ -190,14 +260,23 @@
 | 6 | `set_ctrl` 未知执行器 → `E_NAME` + `available`（6 个 `arm/*` 名） | ✅ 实测 |
 | 7 | `status` / `/health` 不消耗 events：20 次 status 后事件仍全送达（234 条） | ✅ 实测 |
 | 8 | MuJoCo 上 `set_wheels` → `E_CAPABILITY` | ✅ 实测 |
-| 9 | 全量单测：`python -m pytest tests_lulusim` → **121 passed, 2 warnings**（17.74s） | ✅ 实测 |
+| 9 | 全量单测：`python -m pytest tests_lulusim` → **129 passed, 2 warnings**（`93d72ad` 合并态我重跑实测 20.07s） | ✅ 实测 |
 
-**尚未通过（P0，须补）**：
+**P0 两条 —— 已补并通过（`93d72ad`，2026-12-30）**：
 
-| # | 锚点 | 现状 |
+| # | 锚点 | 结果 |
 |---|---|---|
-| A | `Origin: http://evil.example.com` 必须被拒（403/1008） | ❌ 实测可连 → 须加 Origin 白名单 |
-| B | `host="0.0.0.0"` 必须启动报错 | ❌ 实测可绑 → 须强制回环 |
+| A | `Origin: http://evil.example.com` 必须被拒（403/1008） | ✅ 已过：`test_bad_origin_rejected_with_403`（4 个坏 Origin → InvalidStatus 403、`clients` 仍 0）；`test_loopback_origin_accepted` / `test_no_origin_client_allowed` / `test_allow_origin_extra_is_exact_match` |
+| B | `host="0.0.0.0"` 必须启动报错 | ✅ 已过：`test_non_loopback_host_rejected_at_construction` / `test_non_loopback_host_rejected_at_start_even_if_mutated` / `test_loopback_hosts_accepted` / `test_cli_rejects_non_loopback_host`（返回码 2） |
+| C | 单测总量 | ✅ `tests_lulusim/test_live_server.py` 18 → **26** 例；全量 **129 passed** |
+
+**前端侧锚点（钱端方 `52faf7b`，已合 main `df46145`）**：
+
+| # | 锚点 | 结果 |
+|---|---|---|
+| F1 | `spike/demo/verify_live.mjs` 真机 26 项（对真 `lulusim.live` 服务 + 无服务降级 mock） | ✅ 交付口径 26 PASS（钱端方实测，我复核单测与合并态回归） |
+| F2 | `spike/demo/live/test_live.mjs` node 单测 11 项 | ✅ 我合并态实跑 **11 passed**（0 fail，8.8s） |
+| F3 | `spike/snap-adapter/test/protocol.test.mjs` 既有 37 项回归 | ✅ 我合并态实跑 **37 passed**（0 fail） |
 
 **P1 建议（不阻塞 alpha）**：慢客户端有界队列（§5）；`/health` 加 `"realtime":"realtime-alpha-1"` 标识；
 `E_CAPABILITY` 在 SimpleCore `set_ctrl` 路径上先于 `E_NAME`（当前先撞 robot 名）。
@@ -210,9 +289,19 @@
 ## 9. 待老板拍板 / 依赖事项
 
 - 实时交互是否进 **M1 alpha 出口**（本契约按「先做」准备；路线最终待老板拍板）。
-- **`revision` 口径冲突（独立于本契约，但会撞车）**：协议 v1.0.1 裁决 **revision 初值=1、恒≥1**
-  （已随 main `882917e` 推送）；钱端方 `71609ca` 把消费端放宽为 `>=0` 并写了断言 `revision=0 合法`
-  → 与协议文本**冲突**，须改回 `>=1`；艾皮安 `out/m1a_simrec_samples/*.simrec` 三份仍是旧产物
-  `revision=0`（需用主线代码重出，钱端方 `verify_a3_samples.mjs` 期望值同步改）。
-- 前端待办（钱端方）：`WSMessageSource` 增 `ack` 处理 + `send(cmd)`（上行）；把 `ack.ok/error.code`
-  映射到提示；`reset` ack 清曲线断轴。
+- **`revision` 口径 — 已裁决关闭（v0.1.2，2026-12-30）**：**以协议 v1.0.1 为准：初值 1、取值恒 ≥1**
+  （协议文本已随 main `882917e`；两引擎现行实现 `Handle.revision` 缺省 1、两个后端构造均传 `revision=1`，
+  当前 main 唯一入库 `.simrec` 样本 `spike/demo/fixtures/grasp.simrec` 实测 `revision=1`，与口径一致）。
+  处置：**消费端 `>=0` 放宽判为不合规，须改回 `>=1`**（钱端方 `71609ca` 引入、`verify_a3_samples.mjs`
+  期望值与 `protocol.test.mjs` 的「revision=0 合法」一条同步改；由钱端方下一条提交执行，本节不代改代码）。
+  同期旧产物 `out/m1a_simrec_samples/*.simrec`（revision=0）**作废为历史样本**，需用主线代码重出——
+  重出后应自然得到 1，无需格式兼容。**结论：协议不改、实现不改、只改前端放宽的校验与期望值。**
+- 前端待办（钱端方）——**已于 `52faf7b`（合 main `df46145`）交付**：`WSMessageSource` 增
+  `onOpen/onClose/onAck/send/connected`，`ack` 不被当协议错（走 `onAck`）；`LiveLink` 把
+  `ack.ok/error.code` 映射提示；`reset` ack 用于清曲线/断轴；心跳用 `status` + `id` 回显算 RTT
+  （**不得发明未注册 cmd**，见 §3.1）。剩余：`revision` 校验改回 `>=1`（上一条）。
+- 前端已知偏差（记录，不阻塞）：`52faf7b` 的 `viewport.mjs` 增 `info.newSession` 分支
+  ——重连后新会话 `seq` 归零时接受重启。**与当前服务实现不冲突**（`lulusim.live` 的 `seq` 跨重连
+  不归零，该分支不触发），但该分支**不得**用于绕过 `E_SEQ_MONO` 的正常校验：仅 LiveLink 在
+  onOpen 后对首帧置位，未声明一律拒。后续若要真支持「按连接计数 seq」的服务，须在本契约升版写明
+  （alpha 服务口径为**会话级单调**，不按连接归零）。
