@@ -6,43 +6,309 @@
   "mujoco_solver_warning.simrec",
   "simplecore_track.simrec"
  ],
- "generated_at": "2026-12-30T09:51:26.754Z",
+ "generated_at": "2026-12-30T11:30:15.724Z",
  "summary": {
-  "total": 4,
-  "pass": 0,
-  "fail": 4
+  "total": 31,
+  "pass": 31,
+  "fail": 0
  },
  "checks": [
   {
-   "name": "mujoco_clean.simrec：parseSimrec 不应拒收真样例",
-   "pass": false,
+   "name": "mujoco_clean.simrec：parseSimrec 不抛错（revision=1 被接受）",
+   "pass": true,
    "detail": {
-    "code": "E_REVISION",
-    "message": "[E_REVISION] revision 必须为 ≥1 的整数（场景内容版本，初值 1），实际 0"
+    "file": "mujoco_clean.simrec",
+    "engine": "mujoco",
+    "revision": 1,
+    "lastRevision": 1,
+    "bodies": 10,
+    "states": 34,
+    "xfrcLen": 70,
+    "xfrcExpect": 70,
+    "seqGaps": 32,
+    "otherWarnings": [],
+    "warningEvents": 0,
+    "metaKeys": [
+     "platform_version",
+     "engine",
+     "engine_version",
+     "seed",
+     "task_id",
+     "created_utc",
+     "effective_option",
+     "option_log"
+    ],
+    "sceneExtraKeys": [],
+    "quaternionOrderAnchor": "ok",
+    "playbackDuration": 0.5000000000000003
    }
   },
   {
-   "name": "mujoco_solver_warning.simrec：parseSimrec 不应拒收真样例",
-   "pass": false,
+   "name": "mujoco_clean.simrec：xfrc 长度 = 7×bodies.length（含 world 槽）",
+   "pass": true,
    "detail": {
-    "code": "E_REVISION",
-    "message": "[E_REVISION] revision 必须为 ≥1 的整数（场景内容版本，初值 1），实际 0"
+    "xfrcLen": 70,
+    "expect": 70
    }
   },
   {
-   "name": "simplecore_track.simrec：parseSimrec 不应拒收真样例",
-   "pass": false,
+   "name": "mujoco_clean.simrec：world 槽位四元数锚点（qw 在前）",
+   "pass": true,
    "detail": {
-    "code": "E_REVISION",
-    "message": "[E_REVISION] revision 必须为 ≥1 的整数（场景内容版本，初值 1），实际 0"
+    "quaternionOrderAnchor": "ok"
    }
   },
   {
-   "name": "a3 样例须为 revision≥1 的新产物（协议 v1.0.1 §2.1）——当前样例被 E_REVISION 拒收，请艾皮安用 main 代码重出 m1a_simrec_samples",
-   "pass": false,
+   "name": "mujoco_clean.simrec：bodies[0] 为 world(id 0)",
+   "pass": true,
    "detail": {
-    "code": "E_REVISION",
-    "message": "[E_REVISION] revision 必须为 ≥1 的整数（场景内容版本，初值 1），实际 0"
+    "id": 0,
+    "name": "world"
+   }
+  },
+  {
+   "name": "mujoco_clean.simrec：引擎=mujoco",
+   "pass": true,
+   "detail": {
+    "engine": "mujoco"
+   }
+  },
+  {
+   "name": "mujoco_clean.simrec：revision=1（协议 v1.0.1 §2.1：初值 1、恒 ≥1；a3 无编辑恒定）",
+   "pass": true,
+   "detail": {
+    "revision": 1,
+    "lastRevision": 1
+   }
+  },
+  {
+   "name": "mujoco_clean.simrec：body 数=10",
+   "pass": true,
+   "detail": {
+    "bodies": 10
+   }
+  },
+  {
+   "name": "mujoco_clean.simrec：state 数=34",
+   "pass": true,
+   "detail": {
+    "states": 34
+   }
+  },
+  {
+   "name": "mujoco_clean.simrec：W_SEQ_GAP 预期=32（录制降采样跳号是警告不是错误）",
+   "pass": true,
+   "detail": {
+    "seqGaps": 32,
+    "otherWarnings": []
+   }
+  },
+  {
+   "name": "mujoco_solver_warning.simrec：parseSimrec 不抛错（revision=1 被接受）",
+   "pass": true,
+   "detail": {
+    "file": "mujoco_solver_warning.simrec",
+    "engine": "mujoco",
+    "revision": 1,
+    "lastRevision": 1,
+    "bodies": 2,
+    "states": 2,
+    "xfrcLen": 14,
+    "xfrcExpect": 14,
+    "seqGaps": 1,
+    "otherWarnings": [],
+    "warningEvents": 12,
+    "metaKeys": [
+     "platform_version",
+     "engine",
+     "engine_version",
+     "seed",
+     "task_id",
+     "created_utc",
+     "effective_option",
+     "option_log"
+    ],
+    "sceneExtraKeys": [],
+    "quaternionOrderAnchor": "ok",
+    "playbackDuration": 0.024000000000000007
+   }
+  },
+  {
+   "name": "mujoco_solver_warning.simrec：xfrc 长度 = 7×bodies.length（含 world 槽）",
+   "pass": true,
+   "detail": {
+    "xfrcLen": 14,
+    "expect": 14
+   }
+  },
+  {
+   "name": "mujoco_solver_warning.simrec：world 槽位四元数锚点（qw 在前）",
+   "pass": true,
+   "detail": {
+    "quaternionOrderAnchor": "ok"
+   }
+  },
+  {
+   "name": "mujoco_solver_warning.simrec：bodies[0] 为 world(id 0)",
+   "pass": true,
+   "detail": {
+    "id": 0,
+    "name": "world"
+   }
+  },
+  {
+   "name": "mujoco_solver_warning.simrec：引擎=mujoco",
+   "pass": true,
+   "detail": {
+    "engine": "mujoco"
+   }
+  },
+  {
+   "name": "mujoco_solver_warning.simrec：revision=1（协议 v1.0.1 §2.1：初值 1、恒 ≥1；a3 无编辑恒定）",
+   "pass": true,
+   "detail": {
+    "revision": 1,
+    "lastRevision": 1
+   }
+  },
+  {
+   "name": "mujoco_solver_warning.simrec：body 数=2",
+   "pass": true,
+   "detail": {
+    "bodies": 2
+   }
+  },
+  {
+   "name": "mujoco_solver_warning.simrec：state 数=2",
+   "pass": true,
+   "detail": {
+    "states": 2
+   }
+  },
+  {
+   "name": "mujoco_solver_warning.simrec：内嵌 solver_warning ≥ 12 条且 payload 三键齐全",
+   "pass": true,
+   "detail": {
+    "warningEvents": 12
+   }
+  },
+  {
+   "name": "simplecore_track.simrec：parseSimrec 不抛错（revision=1 被接受）",
+   "pass": true,
+   "detail": {
+    "file": "simplecore_track.simrec",
+    "engine": "simplecore",
+    "revision": 1,
+    "lastRevision": 1,
+    "bodies": 2,
+    "states": 27,
+    "xfrcLen": 14,
+    "xfrcExpect": 14,
+    "seqGaps": 0,
+    "otherWarnings": [],
+    "warningEvents": 0,
+    "metaKeys": [
+     "platform_version",
+     "engine",
+     "engine_version",
+     "seed",
+     "task_id",
+     "created_utc",
+     "effective_option",
+     "option_log"
+    ],
+    "sceneExtraKeys": [],
+    "quaternionOrderAnchor": "ok",
+    "playbackDuration": 0.13500000000000004
+   }
+  },
+  {
+   "name": "simplecore_track.simrec：xfrc 长度 = 7×bodies.length（含 world 槽）",
+   "pass": true,
+   "detail": {
+    "xfrcLen": 14,
+    "expect": 14
+   }
+  },
+  {
+   "name": "simplecore_track.simrec：world 槽位四元数锚点（qw 在前）",
+   "pass": true,
+   "detail": {
+    "quaternionOrderAnchor": "ok"
+   }
+  },
+  {
+   "name": "simplecore_track.simrec：bodies[0] 为 world(id 0)",
+   "pass": true,
+   "detail": {
+    "id": 0,
+    "name": "world"
+   }
+  },
+  {
+   "name": "simplecore_track.simrec：引擎=simplecore",
+   "pass": true,
+   "detail": {
+    "engine": "simplecore"
+   }
+  },
+  {
+   "name": "simplecore_track.simrec：revision=1（协议 v1.0.1 §2.1：初值 1、恒 ≥1；a3 无编辑恒定）",
+   "pass": true,
+   "detail": {
+    "revision": 1,
+    "lastRevision": 1
+   }
+  },
+  {
+   "name": "simplecore_track.simrec：body 数=2",
+   "pass": true,
+   "detail": {
+    "bodies": 2
+   }
+  },
+  {
+   "name": "simplecore_track.simrec：state 数=27",
+   "pass": true,
+   "detail": {
+    "states": 27
+   }
+  },
+  {
+   "name": "simplecore_track.simrec：W_SEQ_GAP 预期=0（录制降采样跳号是警告不是错误）",
+   "pass": true,
+   "detail": {
+    "seqGaps": 0,
+    "otherWarnings": []
+   }
+  },
+  {
+   "name": "负向：真样例 revision 改 -1 → E_REVISION",
+   "pass": true,
+   "detail": {
+    "code": "E_REVISION"
+   }
+  },
+  {
+   "name": "负向：录制内重发同 revision scene → E_REVISION_MONO",
+   "pass": true,
+   "detail": {
+    "code": "E_REVISION_MONO"
+   }
+  },
+  {
+   "name": "scene 携带未知扩展键（option_log）→ 不拒绝且原样保留（a3 可放 meta）",
+   "pass": true,
+   "detail": {
+    "revision": 1,
+    "extraKept": true
+   }
+  },
+  {
+   "name": "mujoco_clean：state 无内嵌 solver_warning（负向对照，样例 2 才注入）",
+   "pass": true,
+   "detail": {
+    "events": 0
    }
   }
  ]
