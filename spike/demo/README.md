@@ -70,7 +70,7 @@ node spike/demo/serve.mjs --with-live
 # ② 手动起后端（自己控制服务参数时用）
 python -m lulusim.live --preset so101 --port 8675     # 终端 1（在 lulusim 仓库根，如 lulu-wt-ai）
 python -m lulusim.live --preset track --port 8676     # 终端 2（每 preset 一进程一端口）
-python -m lulusim.live --preset quad  --port 8677     # 终端 3（quad 需检出含 8adc534）
+python -m lulusim.live --preset quad  --port 8677     # 终端 3（quad 需检出 ≥ main 13adaa2，quad 已合入）
 node spike/demo/serve.mjs --with-live --no-spawn      # 终端 4：只探测不重复起
 
 # ③ 没有 lulusim 后端（假 WS 服务，消息口径同契约，读录制件当快照源）
@@ -139,7 +139,7 @@ node --test spike/demo/live/test_live.mjs
 node spike/demo/verify_live.mjs
 
 # 全量 36 项（需这台机器能 import lulusim：+10 项 serve --with-live 自拉真后端联调（G 段按 VERIFY_PRESETS 名单伸缩，缺省三选 so101/track/quad）+ 3 项对 8675 真服务复测）
-# 若当前检出的 lulusim 没有 quad（如 lulu-wt-ai 切在 235057d），用 LULUSIM_DIR 指向含 8adc534 的检出/快照，或 VERIFY_PRESETS=so101,track 回退两选（34 项）
+# 若本机 lulusim 检出早于 quad 合入（main 13adaa2 / 8adc534），LULUSIM_DIR 指到含它的检出，或 VERIFY_PRESETS=so101,track 回退两选（34 项）
 REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs
 ```
 
