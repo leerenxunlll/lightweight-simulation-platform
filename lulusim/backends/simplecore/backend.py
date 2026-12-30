@@ -105,6 +105,14 @@ class _Session:
         self.events: list[dict] = []
         self.noise_hook = None           # b9 注入点（苏算子会签后启用）
         self.sanity: dict | None = None  # B11/API-021a 生效阈值（可查）
+        # A1 reset 基准：搭建初始状态按名快照（车/自由体/时钟）
+        self.initial_state = {
+            "cars": {n: (c.x, c.y, c.theta, c.wl, c.wr, c._cmd)
+                     for n, c in self.cars.items()},
+            "bodies": {n: (b.x, b.y, b.z, b.vx, b.vy, b.vz)
+                       for n, b in self.bodies.items()},
+            "track": self.track,
+        }
 
     # ---- 状态拼序 ----
     def qpos_layout(self) -> list[str]:
@@ -185,6 +193,31 @@ class SimpleCoreBackend:
     def set_sanity_thresholds(self, h: Handle, thresholds: dict) -> None:
         h.check_valid()
         h.impl.sanity = dict(thresholds)
+
+    # ---- A1 实时服务：场景级 reset（新回合；seq 不归零） ----
+    def reset(self, h: Handle) -> None:
+        """整场景复位到搭建初始位形 + 时钟归零（车/自由体重置、轮速清零、
+        灰度噪声 rng 回到初始种子、events 清空）。**seq 保留并 +1**（协议 §2.4）。
+
+        实现：把 world 里的 car/FreeBody 对象**逐字段回写**（不重建对象——
+        gray 传感器持有 car 引用，重建会指向旧对象）。
+        """
+        h.check_valid()
+        sess: _Session = h.impl
+        init = sess.initial_state
+        for n, tup in init["cars"].items():
+            c = sess.cars[n]
+            c.x, c.y, c.theta, c.wl, c.wr, c._cmd = tup
+        for n, tup in init["bodies"].items():
+            b = sess.bodies[n]
+            b.x, b.y, b.z, b.vx, b.vy, b.vz = tup
+        sess.world.time = 0.0
+        sess.world.out_of_bounds = False
+        for arr, _car, _n in sess.gray.values():
+            arr.reset()
+        sess.events = []
+        sess.tick_ms = None
+        sess.seq += 1
 
     def step(self, h: Handle, n: int = 1) -> None:
         h.check_valid()

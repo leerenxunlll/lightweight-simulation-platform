@@ -279,7 +279,7 @@ LulusimError
   （caplog 断言实测值+阈值数字）；SimpleCore 同判定（含 enabled=False 关闭）；
   场景文件 round-trip 带 sanity。
 
-### 2.6 任务层原语（L4 `lulusim/tasks/primitives.py`，B10 已交付；车/无人机相关见 §2.13「b7」）
+### 2.12 任务层原语（L4 `lulusim/tasks/primitives.py`，B10 已交付；车/无人机相关见 §2.14「b7」）
 
 层纪律：L4 **零引擎 import**（只 numpy + Robot 门面 / L1 RobotView duck-typing
 查询面）；引擎面支撑方法在 L1 `backends/mujoco/robot.py::RobotView`（全部读无副作用：
@@ -328,7 +328,76 @@ sim_time=0.275, iters=55`（墙上 0.12s）；不可达 `[0.9,0.9,0.9]`（timeou
 `worst_m=-0.1102`）且 `target_reached=False`；`safe_descend([0.30,0.10,0.30])`
 → `blocked=False, target_reached=True`。
 
-`lap_count()/is_finished()/lap_times()` 属 b7 循迹模板（§2.13 待写）。
+`lap_count()/is_finished()/lap_times()` 属 b7 循迹模板（§2.14 待写）。
+
+### 2.13 A1 实时推帧服务 + A2 控制上行（`lulusim/live.py`，M1b 体验缺口②，已交付）
+
+- 落点：**L5 新模块 `lulusim/live.py`**（零引擎 import；只消费 `Sim` 公共面）。
+  CLI：`python -m lulusim.live --preset so101 --port 8675`
+  （`--preset so101|track`、`--scene xxx.json`、`--hz`、`--rate`、`--paused`、`--engine`）。
+- 依赖：`websockets>=13`（**可选** `pip install 'lulusim[realtime]'`；`start()` 才惰性
+  import，缺失时显式 `ImportError` 指明安装方式，不静默降级）。
+- 绑定：**仅 `127.0.0.1`**（本地）。WS `ws://127.0.0.1:<port>/ws`（默认 8675，`--port 0` 随机）；
+  HTTP `GET /health` → 200 JSON `{ok, engine, engine_version, paused, rate, hz, seq,
+  sim_time, revision, clients, commands}`（`Content-Type: application/json`）。
+
+**下行（服务→前端）——直接复用快照协议消息原样 dict（前端消费面零改动）**
+
+| 时机 | 消息 | 字段 |
+|---|---|---|
+| 连上立刻（每次连接都发，同 revision 重连重放） | `scene` | `= sim.scene_message()` 原样（`type/version/revision/scene_id/engine/qpos_layout/qvel_layout/bodies/assets/sites`；assets=正式出口 17 mesh） |
+| 随后按节拍 / step / reset 后 | `state` | `= sim.snapshot_with_diagnostics()` 原样（`type/seq/sim_time/qpos/qvel/xfrc/sensors/ctrl/engine_tick_ms/events`）；**带 `engine_tick_ms`**（墙钟诊断，前端延迟提示用；`.simrec` 录制口径仍不带） |
+| `sim.revision` 变化（B14 运行时编辑后） | 先 `scene` 再 `state` | 同 seq 语义不变；前端按 `revision` 判断重建场景图 |
+| 每条上行命令 | `ack` | 成功 `{"type":"ack","cmd":..,"id":<回显或 null>,"ok":true,...}`；失败 `{"type":"ack",...,"ok":false,"error":{"code","message","available"?}}` |
+
+**上行（前端→服务）：`{"type":"cmd","cmd":"<名>","id":<可选>}`**
+
+| cmd | 参数 | ack 附加字段 | 失败码 |
+|---|---|---|---|
+| `pause` | — | `paused:true` | — |
+| `resume` | — | `paused:false` | — |
+| `step` | `n` int 1..10000（默认 1） | `steps, seq, sim_time`（跑/停都执行并推 1 帧） | `E_ARGS` |
+| `reset` | — | `scope:"scene", seq, sim_time:0.0, note` | — |
+| `set_rate` | `rate` 0.05..64 | `rate` | `E_ARGS` |
+| `set_ctrl` | `robot` str, `target` `{执行器名:数值}` | `robot, applied:[名], ctrl:{名→值}`（ctrlrange 自动 clamp） | `E_ARGS` / `E_NAME` |
+| `set_wheels` | `car` str, `wl`, `wr` 数值 | `car, wl, wr`（SimpleCore） | `E_ARGS` / `E_NAME` / `E_CAPABILITY` |
+| `status` | — | `= /health` 去掉 ok | — |
+| `set_option` / `run_script` | **未实现（schema 留位）**：`set_option` 随 b6 B14；`run_script` M2 | — | `E_CMD_UNKNOWN` |
+
+失败码：`E_CMD_UNKNOWN`（附 `available` 全命令名）/ `E_ARGS` / `E_NAME`（附 `available`）/
+`E_CAPABILITY` / `E_CMD_FAILED` / `E_JSON`（上行不是合法 JSON）。**坏消息不杀连接**。
+
+**语义与口径（实话）**
+
+1. `reset`（`Sim.reset()`，新 API）是**场景级**：整场景回搭建初始位形（qpos/qvel/ctrl/time）
+   + `events` 清空 + `sim_time` 归 0（新回合）+ `robot.reset("home")` 不用于此；
+   **`seq` 不归零，且 reset 自身 +1**（协议 §2.4 state 的 seq 必须严格递增；reset 后
+   广播的那一帧 seq 比上一帧大 1，前端丢帧检测不会误报倒退）。`robot.reset("home")` 仍是
+   「只复位本机器人关节段」（§2.6，API-025），两者名字相近、作用域严格不同。
+2. `seq` = 「已执行物理步数」+ reset 占位（reset 后 seq 增量 ≠ 物理步数，只在 reset 处差 1）。
+3. 节拍：`hz` 帧/墙秒（1..240，默认 60）；`rate` 仿真秒/墙钟秒（默认 1）。墙钟增量
+   × rate 累积为「仿真时间债」→ 按 `sim.physics_dt`（`Sim.physics_dt`，MuJoCo=0.005 /
+   SimpleCore=0.005）取**整数物理步**（不切半步）；单帧步数上限 = `4*rate/(hz*dt)`
+   （卡顿后**丢债重建节拍**，不追帧雪暴）。绝对时刻节拍（扣掉步进耗时）。
+4. **暂停时不发 state**（连接保持；`step` 仍可单步）；`clients==0` 时**不推进仿真**
+   （首个客户端连上看到的是近 t=0 的状态）；连上即使暂停也先得 1 scene + 1 当前帧。
+5. 多客户端：**同一帧（同一 seq，同一份 JSON 文本）广播**给所有连接，不各自步进。
+6. `ack` **先于**该命令触发的帧广播到达客户端（客户端读顺序：ack → state）。
+7. `--preset so101` = 地面+桌(top 0.4)+so101(home)+块(0.42，TCP 正下方)；`--preset track` =
+   SimpleCore 赛道+小车+灰度 5 路。
+8. 未做（诚实声明）：鉴权（仅绑 loopback，无 token）；TLS；二进制帧；`run_script`；
+   `set_option`（属 b6 B14 同路径，届时随 runtime edit 一起）。
+
+**实测**（`tests_lulusim/test_live_server.py` 18 例，真起端口真 WS 客户端）：
+首帧 scene 后 state（assets 1 资产 17 mesh；`xfrc` 长 = 7×bodies、world 槽恒等）；
+流式 2s rate=1→ sim/wall=1.000（frames 61）、rate=2→ 2.039；
+step n=1+7 → seq=8、sim_time=8*dt；暂停 0.4s 窗口 0 帧、resume 复流；
+reset 后 qpos 回 home（shoulder_pan=0、elbow 0.4735）、sim_time=0、seq 仍递增；
+set_rate 4x 实测速度 2.5–5.5 区间；set_ctrl clamp 到 1.91986、未知机器人 → `E_NAME`
++available `['arm']`；坏 JSON/未知命令后连接仍可用；两客户端同帧逐字段相等；
+无客户端 0.4s 后 seq=0/sim_time=0；`/health` 200 `application/json`；
+SimpleCore 循迹 preset：set_wheels 后车前进、reset 回 (0,0,0)。
+CLI 实测（port 8675）：`/health` 200；WS 首帧 scene(17 mesh) → state(seq 0)。
 
 ---
 
@@ -365,6 +434,11 @@ Handle 失效机制：`Handle.invalidated` + `check_valid()`（B14 负向用例�
 - v0.5（b5 API-021a 交付）：新增 §2.11 `SanityThresholds`（可配置可查询）+ `solver_warning`
   payload 增 `threshold`/`violations`/`position_m`（会签承诺）；SimpleCore seq 改逐物理步；
   双后端共用 `core/sanity.py` 判定；场景文件 schema 增 `sanity` 字段。
-- v0.6（b5 B10 原语集交付）：§2.6 由「草案不落码」改为已交付表（`robot.fk/ik/
+- v0.6（b5 B10 原语集交付）：§2.12 由「草案不落码」改为已交付表（`robot.fk/ik/
   servo_to_pose/wait_until_reached/safe_descend` 签名、返回键、默认 `frame="tcp"`、
   `safe_descend` 被挡回退语义、L1 `RobotView` 支撑方法、实测数字 11 例）。
+- v0.7（M1b 体验缺口② 实时化 A1+A2 交付）：新增 §2.13 `lulusim/live.py` 实时推帧
+  WS 服务（下行复用 scene/state 原样 dict，带 engine_tick_ms）+ 控制上行 ack 协议
+  （pause/resume/step/reset/set_rate/set_ctrl/set_wheels/status）；`Sim.reset()`
+  场景级新回合（seq 不归零）+ `Sim.revision` + `Sim.physics_dt`；两后端 L1 `reset(h)`；
+  SimpleCore 灰度 rng `reset()`；pyproject `[realtime]` 可选依赖；实测 18 例。
