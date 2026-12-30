@@ -689,7 +689,13 @@ def measure_code_sha256() -> dict:
     for f in ("v1_release_numbers.py", "_v1_rtf_worker.py", "attribute_rtf.py"):
         p = HERE / f
         try:
-            out[f] = hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+            # 按**文本**读入再用 LF 重编码取哈希：git autocrlf 会在检出时把
+            # LF 换成 CRLF（本机 commit 时就有该 warning），直接 sha256(
+            # read_bytes()) 的话复核方 checkout 出来的文件哈希与我的对不上，
+            # 锚定就失效了。行尾不该影响"是不是同一份逻辑"。
+            txt = p.read_text(encoding="utf-8")
+            out[f] = hashlib.sha256(txt.replace("\r\n", "\n")
+                                    .encode("utf-8")).hexdigest()[:16]
         except Exception as e:            # pragma: no cover
             out[f] = f"unreadable: {e}"
     return out
