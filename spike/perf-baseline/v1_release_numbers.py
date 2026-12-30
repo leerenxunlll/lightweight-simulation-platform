@@ -795,9 +795,15 @@ def _git_rev() -> str:
     try:
         h = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT),
                            capture_output=True, text=True, timeout=10).stdout.strip()
+        # 本脚本自己会写 output/v1-perf-numbers.{json,md} 与凭证——若把这些算进
+        # dirty，凭证里的 head_commit 永远带 -dirty（自我污染），复核方按 SHA
+        # 找被测代码时反而对不上。只统计**非本脚本产物**的工作区改动。
         d = subprocess.run(["git", "status", "--porcelain"], cwd=str(ROOT),
-                           capture_output=True, text=True, timeout=10).stdout.strip()
-        return h + ("-dirty" if d else "")
+                           capture_output=True, text=True, timeout=10).stdout
+        others = [ln for ln in d.splitlines()
+                  if "output/v1-perf-numbers" not in ln
+                  and "output/credentials" not in ln]
+        return h + ("-dirty" if others else "")
     except Exception:
         return "unknown"
 
