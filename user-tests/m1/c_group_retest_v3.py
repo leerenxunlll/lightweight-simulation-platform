@@ -48,6 +48,23 @@ import mujoco  # noqa: E402
 
 import c_group_retest_v2 as v2  # noqa: E402  复用 _scene/c03/c04（先设好 LULUSIM_ROOT）
 
+# v1.8 前瞻（严过关 65cf459 语义偏差预告）：被测代码态 SHA 必须落 result_json。
+# commit_sha 是脚本工作区提交态，tested_commit = LULUSIM_ROOT 检出 SHA，双字段并存。
+import subprocess  # noqa: E402
+TESTED_COMMIT = subprocess.check_output(
+    ["git", "-C", LULUSIM_ROOT, "rev-parse", "HEAD"],
+    stderr=subprocess.DEVNULL).decode().strip() or "unknown"
+_BaseEv = Ev
+
+
+class Ev(_BaseEv):  # noqa: F811
+    def __init__(self, cid, evdir):
+        super().__init__(cid, evdir)
+        self.result["tested_commit"] = TESTED_COMMIT
+
+
+v2.Ev = Ev        # c01 复用路径同样带上 tested_commit
+
 LOAD_60G = 0.06
 QFRC_EPS = 1e-9
 
