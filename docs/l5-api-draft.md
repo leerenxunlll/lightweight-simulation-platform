@@ -85,7 +85,8 @@ sim.run(1.0, record="demo.simrec")                # 录制 + 统一入口（G5�
 **合并规则（批复②，已实现）**：父未指定 → 采纳子资产值（记 log）；
 父子均非默认且不等 → `option_policy="error"`（默认）**抛 OptionConflictError
 列出冲突字段**；`"parent"` 场景优先 / `"child"` 资产优先。`timestep` 冲突一律报错。
-生效值可查：`sim.effective_option`（dict）+ 进 `scene` 消息 `effective_option` 字段。
+生效值可查：`sim.effective_option`（dict）+ 进 `.simrec` meta 的 `effective_option`（
+**不放 scene 消息**——冻结协议 §2.1 字段集不动，高见远批复②的「可校验」经 meta 扩展位兑现）。
 
 ### 2.3 `Sim`（L5 会话门面）
 
@@ -101,7 +102,9 @@ sim.run(1.0, record="demo.simrec")                # 录制 + 统一入口（G5�
 | `sim.command(target, kind, **values)` | kind ∈ ctrl\|wheels | `ctrl` 值按语义名寻址 + ctrlrange 自动 clamp |
 | `sim.snapshot()` | dict | 协议 §2.2 state 消息（确定性流：剔除 `engine_tick_ms`） |
 | `sim.snapshot_with_diagnostics()` | dict | 含 `engine_tick_ms`（GUI 性能面板；不进确定性哈希） |
-| `sim.scene_message()` | dict | 协议 §2.1 scene 消息（含 `effective_option`） |
+| `sim.scene_message()` | dict | 协议 §2.1 scene 消息（**字段严格按 v1.0-frozen，不加非协议键**） |
+| `sim.scene_meta()` | dict | `.simrec` meta 扩展位：`effective_option` + `option_log`（G1 可校验落点） |
+| `sim.engine_version` | str | 由 backend 暴露（L2–L5 零引擎 import，纪律单测校验） |
 | `sim.start_record(path, task_id=None) / stop_record()` | path 必须 `.simrec` | 首行 scene+meta |
 | `sim.run(seconds, record=None, hz=60.0)` | — | 物理步长与渲染节拍解耦；返回录制路径 |
 | `sim.render_rgb(camera)` | **M1b** | MuJoCo 已实现，L5 暴露待 B4 |
@@ -146,7 +149,10 @@ Handle 失效机制：`Handle.invalidated` + `check_valid()`（B14 负向用例�
 
 ## 4. 待架构师确认的开放项
 
-1. `sim.py` 惰性 `import mujoco` 取版本号是否允许，或改 `engine_version` 由 backend 提供。
+1. ~~`sim.py` 惰性 import 引擎~~ **已按建议改**：`engine_version` 由 backend 属性暴露，
+   `test_layer_discipline_no_engine_import_outside_backends` 全仓库零例外通过。
 2. `Entity.params` 透传（`add_car(params=…)` / `add_track(**track_params)`）是否写进契约。
 3. `ScriptEngine` 混合脚本（`grading` 插件口）不在本稿，随 b7。
 4. `snapshot()` 剔除 `engine_tick_ms` 的确定性口径与钱端方消费面会签（已发）。
+5. `effective_option` 落 `.simrec` meta（不动 scene 消息）——已按「默认不动冻结协议」实现，
+   待架构师追认；如裁可进 scene 亦为 additive 可选字段，改动一处即可。

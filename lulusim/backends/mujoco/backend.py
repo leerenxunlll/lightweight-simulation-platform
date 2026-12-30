@@ -328,6 +328,7 @@ def _build_spec(scene: Scene) -> tuple:
 class MuJoCoBackend:
     name = "mujoco"
     capabilities = _CAPS
+    engine_version = mujoco.__version__     # L1 内取版本，上层零引擎 import
 
     def __init__(self):
         self._sessions = 0

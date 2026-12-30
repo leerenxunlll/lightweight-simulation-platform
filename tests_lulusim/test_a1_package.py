@@ -48,6 +48,4 @@ def test_layer_discipline_no_engine_import_outside_backends():
         text = p.read_text(encoding="utf-8")
         if re.search(r"^\s*(import mujoco|from mujoco)", text, re.M):
             offenders.append(str(p))
-    # sim.py 的 engine_version 查询是惰性局部 import（门面元数据，非物理路径）
-    offenders = [o for o in offenders if not o.endswith("sim.py")]
     assert not offenders, f"L1 之外 import 引擎：{offenders}"

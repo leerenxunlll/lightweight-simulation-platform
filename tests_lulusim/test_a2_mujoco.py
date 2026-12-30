@@ -47,7 +47,10 @@ def test_g1_effective_option_queryable():
     assert eff["iterations"] == 10
     assert eff["ls_iterations"] == 20
     msg = sim.scene_message()
-    assert msg["effective_option"] == eff
+    # 协议 v1.0-frozen：scene 消息字段严格按协议，不加非协议键
+    assert "effective_option" not in msg
+    assert sim.scene_meta()["effective_option"] == eff
+    assert msg["engine"] == "mujoco"
 
 
 def test_g1_negative_conflict_raises():

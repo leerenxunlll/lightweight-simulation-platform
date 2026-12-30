@@ -94,29 +94,40 @@ class Sim:
         return self._backend.snapshot(self._handle)
 
     def scene_message(self) -> dict:
-        """scene 消息（协议 §2.1；含生效 option）。"""
+        """scene 消息（协议 §2.1 v1.0-frozen 字段，不加非协议键）。
+
+        生效求解参数（G1）不进 scene 消息（不动冻结协议）——走 .simrec meta
+        的 `effective_option` 或 sim.effective_option 属性查询。
+        """
         bodies = self._backend.scene_bodies(self._handle)
         ql, vl = self._backend.layouts(self._handle)
         msg = build_scene_msg(
             self.scene, engine=self.engine_name, bodies=bodies,
             qpos_layout=ql, qvel_layout=vl,
-            revision=self._handle.revision, scene_id=self._scene_id,
-            effective_option=self.effective_option)
+            revision=self._handle.revision, scene_id=self._scene_id)
         self._scene_id = msg["scene_id"]
         return msg
+
+    @property
+    def engine_version(self) -> str:
+        """引擎版本（由 backend 暴露——L2–L5 不 import 引擎，纪律单测校验）。"""
+        return str(getattr(self._backend, "engine_version", ""))
+
+    def scene_meta(self) -> dict:
+        """scene 侧平台元信息（.simrec meta 扩展位；G1 批复②落点）。"""
+        m = {"effective_option": self.effective_option,
+             "option_log": list(getattr(self._handle.impl, "option_log", []) or [])}
+        return m
 
     # ---- 录制（G5 统一入口；签名待钱端方 b10 会签） ----
     def start_record(self, path: str | Path, *, task_id: str | None = None) -> Path:
         p = Path(path)
         if not p.is_absolute():
             p = self.out_dir / p
-        engine_version = ""
-        if self.engine_name == "mujoco":
-            import mujoco
-            engine_version = mujoco.__version__
         meta = make_meta(platform_version=__version__, engine=self.engine_name,
-                         engine_version=engine_version, seed=self.seed,
+                         engine_version=self.engine_version, seed=self.seed,
                          task_id=task_id or self.task_id)
+        meta.update(self.scene_meta())
         self._writer = SimrecWriter(p, self.scene_message(), meta)
         return p
 

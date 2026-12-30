@@ -38,6 +38,9 @@ def test_simrec_shape_and_meta(tmp_path):
             "task_id", "created_utc"} <= set(meta)
     assert meta["engine"] == "mujoco" and meta["engine_version"] == "4.2.0"
     assert meta["seed"] == 0                     # 批复①b：None→固定默认 0
+    # G1 生效 option 进 meta 扩展位（不动冻结协议）
+    assert meta["effective_option"]["timestep"] == 0.005
+    assert "option_log" in meta
     for m in msgs[1:]:
         assert m["type"] == "state"
     # 首行 scene + meta；CRLF 教训：文件无 \r
