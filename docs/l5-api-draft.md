@@ -75,7 +75,7 @@ sim.run(1.0, record="demo.simrec")                # 录制 + 统一入口（G5�
 | `add_object(name=None, shape="box", size=(hx,hy,hz), pos=…, mass=0.06, on=None, rgba=…, friction=…)` | `on`=ground/table/obstacle 名 → 自动贴面 | Entity（`entity.pose` 可查询实际位姿，批复①d） | name 省略自动 `object_N`；**auto 路由见到 object → mujoco**（R1） |
 | `place_robot(asset_id, name, pose=(0,0,0) \| Pose, option_policy="error")` | `option_policy` ∈ error\|parent\|child | Entity | name 即 prefix 命名空间（= name+"/"），不得含 "/" |
 | `add_car(name="car", x, y, yaw, params=None)` | — | Entity | SimpleCore 差速车（MuJoCo 侧小车 M1b） |
-| `add_quad(name="drone", pos=(0,0,0), option_policy="parent")` | MuJoCo 真动力学四旋翼（V1 D2） | Entity（kind=robot、asset_id=quad、params.gravcomp=False） | 推力 `sim.robot(name).set_ctrl({"t1".."t4": N})`（ctrlrange 0..6 clamp=G6，悬停≈mg/4≈2.01N）；姿态可读 `get_pose()/get_twist()`（quat [qw,qx,qy,qz]）+ `mass` 属性；**必须受重力**（gravcomp 例外，勿直接 `place_robot("quad")`——默认 gravcomp=1 物理失真）；闭环 helper=`lulusim.tasks.QuadController`（混控可查询 `verify_against()`）；纯 primitive geom（scene.assets=[]） |
+| `add_quad(name="drone", pos=(0,0,0), option_policy="parent")` | MuJoCo 真动力学四旋翼（V1 D2） | Entity（kind=robot、asset_id=quad、params.gravcomp=False） | 推力 `sim.robot(name).set_ctrl({"t1".."t4": N})`（ctrlrange 0..6 clamp=G6，悬停≈mg/4≈2.01N）；姿态可读 `get_pose()/get_twist()`（quat [qw,qx,qy,qz]）+ `mass` 属性；**必须受重力**（gravcomp 例外，勿直接 `place_robot("quad")`——默认 gravcomp=1 物理失真）；闭环 helper=`lulusim.tasks.QuadController`（混控可查询 `verify_against()`）；纯 primitive geom（scene.assets=[]）；**高度惯用式**：`pos` 是放置点（脚底），机体中心内置 +0.06 抬升（裸地面静置 z≈0.05、pad 顶≈0.054）——悬停/航点目标取 `get_pose()["pos"]` 现值，或 `zi = pos_z + 0.06`（外部实测踩坑：yan-api T3' H1） |
 | `add_track(name="track", **track_params)` | 透传 `Track` 字段 | Entity | SimpleCore 地面图案 |
 | `mount_sensor(type, name, *, owner=None, **params)` | type ∈ camera\|touch\|framepos\|gray | SensorSpec | owner 显式校验存在（B9） |
 | `save(path) / Scene.load(path)` | **b1 已交付**（`core/scene_io.py`） | Path / Scene | JSON 文档带 `schema_version=1` + `protocol_version=1`；quat `[qw,qx,qy,qz]`、SI、无欧拉角（协议 §0）；实体 id 读盘还原不重排（§0.5）；save→load→save byte 级一致；schema_version 不支持显式 ValueError |
@@ -172,10 +172,10 @@ LulusimError
 | `get_twist() -> {"lin","ang"}` | **V1 quad**：本体速度（freejoint 段 qvel 前 6 维；臂类恒 0 显式可查） |
 | `robot.mass -> float` | **V1 quad**：本体总质量 kg（悬停前馈 mg/4 数据源；quad=0.82） |
 | `reset(key="home")` | **只复位本机器人 qpos/ctrl 关节段**（API-025 裁定，§2.6） |
-| `set_ctrl(dict)` / `get_ctrl()` | G6：语义名寻址 + ctrlrange 自动 clamp；未知名 → NameNotFoundError 带可用名 |
+| `set_ctrl(dict)` / `get_ctrl()` | G6：语义名寻址 + ctrlrange 自动 clamp；未知名 → NameNotFoundError 带可用名；**API-033 终裁①（显式例外）**：clamp 截断**不产生 event**（静默截断是契约口径，与 gravcomp 例外并列），可观测证据 = ack 回显请求值 vs `state.ctrl` 实际值差值，用 `get_ctrl()`/`state.ctrl` 读回校验；quad 单测已锁死「超程步进 events 恒 0」防逐帧告警洪水回归 |
 | `get_joint_positions()` | `{关节短名: rad}` |
-| `contact_pairs(include_scene=True)` | 当前接触对 `[{g1,g2,dist_m,penetration}]` |
-| `penetration_report()` | `{n_contacts, n_penetrations, worst_m, pairs}`（B8 判据读数） |
+| `contact_pairs(include_scene=True)` | 当前接触对 `[{g1,g2,dist_m,penetration,scope}]`；**scope 三分类归因**（API-031）：`"robot"`=本体↔本体 / `"robot_scene"`=本体↔场景 / `"scene"`=与本机器人无关的场景静止对；归因按 geom **所属 body 名**前缀（无名 geom 的坑：引擎自动名 "geom32" 不代表场景件）。`include_scene=False` 只返回机器人相关对 |
+| `penetration_report(include_scene=True)` | `{n_contacts, n_penetrations, worst_m, worst_robot_m, pairs}`（B8 判据读数）；**`worst_robot_m` 只取机器人相关对**（无则 0.0）——外部判「机器人是否穿透」不被 table↔cube 类静止对污染（API-031；`worst_m` 保持全量口径不动） |
 | `check_self_collision(qpos=None)` | 设 qpos→mj_forward→报告→**恢复原 qpos**（读无副作用） |
 | `body_names` / `get_gravcomp()` | body 短名全集 / 当前 body 级 gravcomp 读回值（**必要非充分**：生效看 `qfrc_gravcomp`） |
 | `set_gravcomp(enabled=True, bodies=None)` | B7：**spec 声明 + recompile + 按名状态迁移**（与 B14 同一路径 `_Session.recompile`）；返回 `{"applied","path":"spec_recompile","gravcomp","bodies","migration":{…}}`；`path="model_array"` 显式 `CapabilityError`（ARCH-GRAV-001：编译后改数组静默无效） |
@@ -328,8 +328,9 @@ so101 = `shoulder_pan/shoulder_lift/elbow_flex/wrist_flex/wrist_roll`）；
 `tcp_jacobian(qpos=None, *, frame="tcp") -> {"pos","jac"(3×k),"jac_rot"(3×k),
 "mat"(3×3),"quat","joints","frame"}`（`mj_jacSite` / `mj_jac` 于 body 原点）；
 `sweep_penetration(q_from, q_to, *, samples=61) -> {"samples","n_penetrations",
-"worst_m","first_hit":{index,t,g1,g2,dist_m}|None,"pairs"}`（关节空间线性插值
-逐点 `mj_forward` + `penetration_report()`；`samples<2` → `ValueError`）；
+"worst_m","first_hit":{index,t,g1,g2,dist_m,scope}|None,"pairs"}`（关节空间线性插值
+逐点 `mj_forward` + `penetration_report(include_scene=False)`——**API-031 正解：只查
+机器人相关对**，场景静止对（table↔cube）不再让空旷目标恒 `blocked`；`samples<2` → `ValueError`）；
 `fk(...)` / `_apply_joints(qpos)` / `_joints_at(d)`。
 
 **实测**（`tests_lulusim/test_b5_primitives.py`，11 例；so101 home 起）：
@@ -503,3 +504,14 @@ Handle 失效机制：`Handle.invalidated` + `check_valid()`（B14 负向用例�
   `examples/quad_hover.py`；events **排空式**读取口径写死（§2 表）；API-029
   `add_object(pos=None)` 显式 ValueError 同批已交（a28e62f）；实测 quad 12 例
   （悬停 2.42cm / 航点 ≤0.50cm / 自由落体负向 / clamp 可观测 / 存读往返 / live 集成）。
+- v0.10（API-031/032/033 随批收账）：**API-031** penetration 归因分组——
+  `contact_pairs` 每对加 `scope` 三分类（归因按 geom 所属 **body** 名前缀，无名
+  geom 引擎自动名不算场景件）、`penetration_report` 顶层加 `worst_robot_m`
+  （默认 `include_scene=True` 行为不动）、`sweep_penetration` 只查机器人相关对
+  （修 safe_descend 空旷目标恒 blocked，根因=table↔cube 静止对混入）；
+  **API-032** `GeomSpec` 构造即形状感知校验（元素数/正值/未知名；sphere 收标量
+  与 (r,)、三元组显式拒绝并注明「引擎静默丢弃」；`add_object` 同步归一标量 size）；
+  **API-033 终裁①**：ctrl clamp 不产生 event 定为**显式例外**（§2.7 set_ctrl 行），
+  quad 单测锁死「超程步进 events 恒 0」+ 活通道反证防永真；ARCH-RT-001 §2.2
+  同句例外随 main 合并落稿。新增 `tests_lulusim/test_api031_032.py` 9 例
+  （全量 152 passed）。

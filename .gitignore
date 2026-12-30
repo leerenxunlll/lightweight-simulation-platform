@@ -126,3 +126,5 @@ MUJOCO_LOG.TXT
 # STL mesh + demo 脚本），不入库（大文件原则同项目根规则）。复现方法见
 # user-tests/m1/VENDOR-README.md；T4 脚本 so101_platform.xml 路径指向此目录。
 user-tests/m1/vendor/
+.venv*/
+
