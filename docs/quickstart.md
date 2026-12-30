@@ -149,8 +149,30 @@ node spike/demo/serve.mjs --with-live
 - **V1 页面边界**（如实告知）：可暂停/单步/倍速/重置 + 视角操作；**关节/轮速指令按钮 V1 不在页面上**——控制请走 Python API（本文 §1/§2）；paused 是全局态；每个 preset 一个服务进程。
 - 首次启动 serve 会做预检：缺 GLB 机械臂显示不全，按提示补一次转换（三层提示都给同一补法，V1 不自动转换——分钟级任务不该藏在一条命令里）：
   `cd spike/asset-convert && python -m mjcf_convert ../../assets/vendor/robotstudio_so101 ./out_so101 --asset-id so101`（本机实测产出 17 个 GLB）。
-- 服务端启动打印 `WS ws://127.0.0.1:8675/ws / HTTP .../health`——`/health` 返回 JSON（引擎/帧率/命令表），可脚本探活。服务只监听 127.0.0.1（安全红线）。
-- 实测参考（前端线 2026-12-30）：真流页面 60 FPS、下行 ~59–60Hz、RTT 1–2ms；**视口为示意渲染，物理以引擎为准**。
+- 服务端启动打印 `WS ws://127.0.0.1:8675/ws / HTTP .../health`——`/health` 返回 JSON（引擎/帧率/命令表），可脚本探活（判据：回包同时带 `ok` 与 `engine` 字段才算本平台的服务）。服务只监听 127.0.0.1（安全红线）。
+- **多实例共存**：同一台机器多人/多进程各自起服务时，8675/8676 是共享资源——serve 探测到已在跑会标记 external **直接复用，不撞端口**；需要完全隔离就自定端口段：`LIVE_PRESETS=<自己的名单>`。
+- 实测参考（前端线 2026-12-30）：真流页面 60 FPS、下行 ~59–60Hz、RTT 1–2ms；**外部隔离环境交叉复跑一致**（so101 open→scene 3ms/state 15ms、track 7/8ms，与前端同量级）。**视口为示意渲染，物理以引擎为准**。
+
+### 4.1 环境适配（非标准布局/隔离检出的客户）
+
+标准布局（在本仓库根目录操作）可整段跳过。若你在隔离检出/非常规目录布局下跑，serve 探测不到 lulusim 时用三个环境变量显式指路：
+
+```bash
+# bash / Git Bash
+LULUSIM_DIR=<lulusim仓库根> DEMO_GLB_DIR=<out_so101/glb目录> \
+LIVE_PRESETS=so101=8675,track=8676 PORT=8901 \
+node spike/demo/serve.mjs --with-live
+```
+
+```powershell
+# PowerShell
+$env:LULUSIM_DIR="<lulusim仓库根>"; $env:DEMO_GLB_DIR="<out_so101/glb目录>"
+$env:LIVE_PRESETS="so101=8675,track=8676"; $env:PORT="8901"
+node spike/demo/serve.mjs --with-live
+```
+
+- 探测顺序：`LULUSIM_PYTHON` → `python` → `py -3`；也可单独 `LULUSIM_PYTHON=<解释器路径>` 指定。
+- 探测失败时（ab5d9a5 起）**不用查文档**：serve 启动横幅 ✗ 行与页面 `/api/presets` 的 `failed.why` 会直接写缺什么、往哪指、手动起法。
 
 ---
 
@@ -160,7 +182,7 @@ node spike/demo/serve.mjs --with-live
 |---|---|
 | `NameNotFoundError ... 可用名：[...]` | 报错里就带可用名清单，照抄改正即可（执行器/传感器/site 名） |
 | `CapabilityError` | 该内核不支持此任务（如 SimpleCore 抓取），换场景或按提示用 MuJoCoCore |
-| live 页面连不上 | 先 `curl http://127.0.0.1:8675/health` 确认服务活着；活着仍连不上→多半 8675 被本机其它服务占（health 回的不是 lulusim），按 §4 用 `LIVE_PRESETS` 换后端端口；Origin 非回环会被拒（403 E_ORIGIN，安全红线） |
+| live 页面连不上 | **先看 serve 启动横幅的 ✗ 行**——ab5d9a5 起它会直接写「缺什么、探测目录、往哪指、手动起法」（`/api/presets` 的 `failed.why` 同步给）；也可 `curl http://127.0.0.1:8675/health` 确认后端活着（回包需同时带 `ok`+`engine`）；活着仍连不上→多半 8675 被本机其它服务占，按 §4 用 `LIVE_PRESETS` 换后端端口；Origin 非回环会被拒（403 E_ORIGIN，安全红线；回环任意端口放行，PORT 换不影响） |
 | 端口占用 | live 会给出友好报错非裸 traceback（280a696 起）；换 `--port` |
 | 求解器告警刷屏 | 看 `solver_warning` 事件的 `threshold` 双值，对照 docs/m1-api-contract-checklist.md §2c |
 
