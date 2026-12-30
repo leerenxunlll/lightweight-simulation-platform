@@ -1,0 +1,507 @@
+{
+ "mode": "demo_verify",
+ "url": "http://127.0.0.1:8901/index.html",
+ "generated_at": "2026-12-30T12:57:44.797Z",
+ "summary": {
+  "total": 30,
+  "pass": 30,
+  "fail": 0
+ },
+ "scene": {
+  "loaded": true,
+  "sceneReady": true,
+  "errors": [],
+  "bodies": 11,
+  "meshes": 17,
+  "meshCache": 17,
+  "geomNodes": 0,
+  "frames": 1080,
+  "duration": 5.399999999999907,
+  "fps": 83,
+  "checks": {
+   "seqContinuous": true,
+   "worldSlotOk": true,
+   "xfrcLenOk": true,
+   "timeMono": true,
+   "warnings": 0,
+   "evCount": 0,
+   "dt": 0.005,
+   "hz": 200,
+   "duration": 5.399999999999907,
+   "frames": 1080,
+   "bodies": 11,
+   "meshes": 17,
+   "revision": 1,
+   "engine": "mujoco",
+   "xfrcLen": 77,
+   "meshLoaded": 17
+  },
+  "frameInfo": {
+   "center": [
+    0.09634012318306763,
+    0.5025163992615013,
+    0.0013834359305213845
+   ],
+   "radius": 0.22203792915789292,
+   "distance": 0.621239800511734
+  },
+  "asset": {
+   "id": "so101",
+   "license": "Apache-2.0",
+   "licenseUrl": "https://github.com/TheRobotStudio/SO-ARM100/blob/main/LICENSE",
+   "n": 17,
+   "triSum": 334358,
+   "triZero": 0
+  },
+  "assetMatch": {
+   "geomMeshes": 17,
+   "missing": [],
+   "urlBad": [],
+   "extra": []
+  }
+ },
+ "frameInfo": {
+  "center": [
+   0.09634012318306763,
+   0.5025163992615013,
+   0.0013834359305213845
+  ],
+  "radius": 0.22203792915789292,
+  "distance": 0.621239800511734
+ },
+ "readouts": [
+  {
+   "t": 0.005,
+   "seq": 1,
+   "cube": [
+    0.207,
+    0.012,
+    0.42
+   ]
+  },
+  {
+   "t": 1.6,
+   "seq": 320,
+   "cube": [
+    0.233,
+    0.011,
+    0.562
+   ]
+  },
+  {
+   "t": 2.6,
+   "seq": 520,
+   "cube": [
+    0.217,
+    -0.085,
+    0.557
+   ]
+  },
+  {
+   "t": 3,
+   "seq": 600,
+   "cube": [
+    0.217,
+    -0.085,
+    0.557
+   ]
+  },
+  {
+   "t": 5.4,
+   "seq": 1080,
+   "cube": [
+    0.197,
+    -0.07,
+    0.42
+   ]
+  }
+ ],
+ "dom": {
+  "infoCells": 10,
+  "infoBad": 0,
+  "infoText": "引擎 / 录制版本mujoco 4.2.0platform 0.1.0.dev0 · seed 0 · 2026-12-30 07:43:07 UTC,帧数 / 时长1080 帧 · 5.400 s200 Hz · dt 0.005 s · 首帧 seq 1,刚体 / 槽位11 body · xfrc 77 浮点= 7 × 11（含 world 槽） ✓,网格资产17 GLBso101 · Apache-2.0 · 334,358 面,seq 单调性1 → 1080连续 · 0 跳号 ✓,world 槽位恒等[0,0,0,1,0,0,0] ✓每帧校验 xfrc[0..6],告警 / 事件0 条",
+  "factsText": "数据 grasp.simrec（MuJoCo 真实物理录制）逐帧回放 1080 帧 / 5.400 s @ 200 Hz · 不做插值/关键帧刚体 11xfrc 77 = 7×11seq 1→1080 连续world 槽 恒等告警 0协议校验 0 错误",
+  "factsCount": 8,
+  "expanded": true,
+  "stSeq": "520",
+  "stTime": "2.600",
+  "stBodies": "11",
+  "stWarn": "0",
+  "stGaps": "0",
+  "stCubePos": "[0.216866, -0.084996, 0.556644]",
+  "badge": "MuJoCoCore 4.2.0 · 真实物理仿真录制",
+  "phases": [
+   "静置",
+   "张开夹爪",
+   "闭合抓取",
+   "抬起",
+   "搬运转向",
+   "下放",
+   "松开",
+   "抬起离开"
+  ],
+  "errShown": false
+ },
+ "consoleErrors": [],
+ "checks": [
+  {
+   "name": "页面加载 + 场景就绪，协议层 0 错误",
+   "pass": true,
+   "detail": []
+  },
+  {
+   "name": "11 body / 17 GLB 全部加载进视口",
+   "pass": true,
+   "detail": {
+    "bodies": 11,
+    "meshes": 17,
+    "meshCache": 17,
+    "geomNodes": 0
+   }
+  },
+  {
+   "name": "assets 来自 lulusim 正式出口（17 条 · name==geoms[].mesh · url=glb/<短名>.glb · triangles 真值）",
+   "pass": true,
+   "detail": {
+    "asset": {
+     "id": "so101",
+     "license": "Apache-2.0",
+     "licenseUrl": "https://github.com/TheRobotStudio/SO-ARM100/blob/main/LICENSE",
+     "n": 17,
+     "triSum": 334358,
+     "triZero": 0
+    },
+    "assetMatch": {
+     "geomMeshes": 17,
+     "missing": [],
+     "urlBad": [],
+     "extra": []
+    }
+   }
+  },
+  {
+   "name": "1080 帧 / 5.4s 录制解析（seq 连续 0 跳号、world 槽恒等、xfrc 长度=77）",
+   "pass": true,
+   "detail": {
+    "frames": 1080,
+    "duration": 5.399999999999907,
+    "checks": {
+     "seqContinuous": true,
+     "worldSlotOk": true,
+     "xfrcLenOk": true,
+     "timeMono": true,
+     "warnings": 0,
+     "evCount": 0,
+     "dt": 0.005,
+     "hz": 200,
+     "duration": 5.399999999999907,
+     "frames": 1080,
+     "bodies": 11,
+     "meshes": 17,
+     "revision": 1,
+     "engine": "mujoco",
+     "xfrcLen": 77,
+     "meshLoaded": 17
+    }
+   }
+  },
+  {
+   "name": "0 告警 / 0 事件（录制数据未触发 solver_warning）",
+   "pass": true,
+   "detail": {
+    "warnings": 0,
+    "events": 0
+   }
+  },
+  {
+   "name": "取景以机械臂为主体：框半径 <0.3m / 距 <1.2m / 机械臂占屏 ≥20%×45% 且全程不出框",
+   "pass": true,
+   "detail": {
+    "frameInfo": {
+     "center": [
+      0.09634012318306763,
+      0.5025163992615013,
+      0.0013834359305213845
+     ],
+     "radius": 0.22203792915789292,
+     "distance": 0.621239800511734
+    },
+    "armScreen": {
+     "width": 0.3,
+     "height": 0.77,
+     "outOfFrameTimes": 0,
+     "sampled": 10
+    }
+   }
+  },
+  {
+   "name": "相机距离 = 视锥反解值（与 rig 一致，无二次抢写）",
+   "pass": true,
+   "detail": {
+    "camDist": 0.621,
+    "rigDist": 0.621
+   }
+  },
+  {
+   "name": "四个时刻截图内容不同（回放在动，不是静止图/纯动画）",
+   "pass": true,
+   "detail": {
+    "d01": 319,
+    "d12": 321,
+    "d23": 317
+   }
+  },
+  {
+   "name": "方块确实被抓起来了（z 抬升 >0.1m）并搬运（水平位移 >0.05m）",
+   "pass": true,
+   "detail": {
+    "lifted": 0.137,
+    "moved": 0.098,
+    "readouts": [
+     {
+      "t": 0.005,
+      "seq": 1,
+      "cube": [
+       0.207,
+       0.012,
+       0.42
+      ]
+     },
+     {
+      "t": 1.6,
+      "seq": 320,
+      "cube": [
+       0.233,
+       0.011,
+       0.562
+      ]
+     },
+     {
+      "t": 2.6,
+      "seq": 520,
+      "cube": [
+       0.217,
+       -0.085,
+       0.557
+      ]
+     },
+     {
+      "t": 3,
+      "seq": 600,
+      "cube": [
+       0.217,
+       -0.085,
+       0.557
+      ]
+     },
+     {
+      "t": 5.4,
+      "seq": 1080,
+      "cube": [
+       0.197,
+       -0.07,
+       0.42
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "回放读数直接来自 xfrc（seq 与 sim_time 对得上：seq = t/0.005）",
+   "pass": true,
+   "detail": [
+    {
+     "t": 0.005,
+     "seq": 1,
+     "expect": 1
+    },
+    {
+     "t": 1.6,
+     "seq": 320,
+     "expect": 320
+    },
+    {
+     "t": 2.6,
+     "seq": 520,
+     "expect": 520
+    },
+    {
+     "t": 3,
+     "seq": 600,
+     "expect": 600
+    },
+    {
+     "t": 5.4,
+     "seq": 1080,
+     "expect": 1080
+    }
+   ]
+  },
+  {
+   "name": "播放 / 暂停按钮生效",
+   "pass": true,
+   "detail": {
+    "playing1": {
+     "playing": true,
+     "t": 0.40850000000000003
+    },
+    "playing2": {
+     "playing": false
+    }
+   }
+  },
+  {
+   "name": "倍速切换 4× 生效",
+   "pass": true,
+   "detail": {
+    "rate": 4
+   }
+  },
+  {
+   "name": "时间轴拖到 60% → simClock ≈ 0.6×5.4s",
+   "pass": true,
+   "detail": {
+    "scrubT": 3.235
+   }
+  },
+  {
+   "name": "点阶段「抬起」跳到该段首帧（≈1.35s）且状态栏阶段同步",
+   "pass": true,
+   "detail": {
+    "t": 1.355,
+    "phase": "抬起"
+   }
+  },
+  {
+   "name": "单步 ► 前进一帧（+0.005s）",
+   "pass": true,
+   "detail": {
+    "before": 1.355,
+    "after": 1.36
+   }
+  },
+  {
+   "name": "视角预设「俯视」改变极角",
+   "pass": true,
+   "detail": {
+    "before": 1.112,
+    "after": 0.26
+   }
+  },
+  {
+   "name": "左键拖拽旋转改变方位角",
+   "pass": true,
+   "detail": {
+    "before": 0,
+    "after": -0.884
+   }
+  },
+  {
+   "name": "滚轮缩放改变相机距离",
+   "pass": true,
+   "detail": {
+    "before": 0.6212,
+    "after": 0.5529
+   }
+  },
+  {
+   "name": "双击复位回到初始取景",
+   "pass": true,
+   "detail": {
+    "after": 0.6212,
+    "initial": 0.621
+   }
+  },
+  {
+   "name": "单击零件即可选中（按 body name，协议 §2.1 约定）",
+   "pass": true,
+   "detail": {
+    "clickedAt": "arm/upper_arm",
+    "sel": {
+     "selected": "arm/upper_arm",
+     "badge": "arm/upper_arm"
+    }
+   }
+  },
+  {
+   "name": "数据来源条默认折叠（一行 ≈ 40px），视口占屏 ≥ 60%",
+   "pass": true,
+   "detail": {
+    "infoH": 28,
+    "vpH": 695,
+    "vpPct": 77
+   }
+  },
+  {
+   "name": "「数据来源」可展开：10 格校验明细无红格（自检全绿）",
+   "pass": true,
+   "detail": {
+    "cells": 10,
+    "bad": 0
+   }
+  },
+  {
+   "name": "折叠态一行事实含关键读数（录制/帧数/xfrc=7×11/seq 连续/0 告警/0 错误）",
+   "pass": true,
+   "detail": {
+    "count": 8,
+    "text": "数据 grasp.simrec（MuJoCo 真实物理录制）逐帧回放 1080 帧 / 5.400 s @ 200 Hz · 不做插值/关键帧刚体 11xfrc 77 = 7×11seq 1→1080 连续world 槽 恒等告警 0协议校验 0 错误"
+   }
+  },
+  {
+   "name": "展开明细含关键事实（引擎/帧数/xfrc 长度/seq 连续/0 告警）",
+   "pass": true,
+   "detail": "引擎 / 录制版本mujoco 4.2.0platform 0.1.0.dev0 · seed 0 · 2026-12-30 07:43:07 UTC,帧数 / 时长1080 帧 · 5.400 s200 Hz · dt 0.005 s · 首帧 seq 1,刚体 / 槽位11 body · xfrc 77 浮点= 7 × 11（含 world 槽） ✓,网格资产17 GLBso101 · Apache-2.0 · 334,358 面,seq 单调性1 → 1080连续 · 0 跳号 ✓,world 槽位恒等[0,0,0,1,0,0,0] ✓每帧校验 xfrc[0..6],告警 / 事件0 条告警 · 0 条事件solver_warning 静默 = 数值未发散 ✓,生效求解参数timestep 0.005 stimestep 0.005 · iterations 10 · ls_iter"
+  },
+  {
+   "name": "底部状态条六项实时读数齐全（seq / sim_time / bodies / gaps / warnings / 原始槽位）",
+   "pass": true,
+   "detail": {
+    "seq": "520",
+    "time": "2.600",
+    "cube": "[0.216866, -0.084996, 0.556644]"
+   }
+  },
+  {
+   "name": "阶段条 8 段齐全",
+   "pass": true,
+   "detail": [
+    "静置",
+    "张开夹爪",
+    "闭合抓取",
+    "抬起",
+    "搬运转向",
+    "下放",
+    "松开",
+    "抬起离开"
+   ]
+  },
+  {
+   "name": "引擎徽标写明真实物理仿真录制",
+   "pass": true,
+   "detail": "MuJoCoCore 4.2.0 · 真实物理仿真录制"
+  },
+  {
+   "name": "无错误横幅（页内错误通道未触发）",
+   "pass": true,
+   "detail": {
+    "errShown": false
+   }
+  },
+  {
+   "name": "播到 5.4s 自动停（末帧 seq 1080）并提示可重播",
+   "pass": true,
+   "detail": {
+    "ended": true,
+    "lastSeq": 1080,
+    "lastTime": 5.399999999999907,
+    "btn": "▶ 重播"
+   }
+  },
+  {
+   "name": "浏览器控制台 0 error（含 pageerror）",
+   "pass": true,
+   "detail": []
+  }
+ ]
+}

@@ -1,6 +1,12 @@
 # -*- coding: utf-8 -*-
 """MJCF → three.js 场景图转换器可行性预验证（只读预研原型，非业务代码）
 
+【a5 工程化注】本文件是 FE-CONVERT-001 预验证原型，保留作历史凭证与复现入口。
+M1 正式入口已工程化为 mjcf_convert 包（python -m mjcf_convert，参数兼容），
+新增：可编程 convert() 入口 / ConvertError 显式异常 / 内容寻址缓存键 /
+原子产出（半途失败不留残骸）/ 资源上下文管理。核心算法与本原型逐行同源，
+UR5e 回归：scene/verify_geom 完全一致、20 GLB 逐文件 sha256 一致。
+
 用法：
     python convert_mjcf.py <model_dir> <out_dir> [--keyframe 0] [--no-render]
 

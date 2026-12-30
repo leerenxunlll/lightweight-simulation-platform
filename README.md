@@ -1,131 +1,109 @@
-# 噜噜轻量化机器人竞赛仿真平台（Lightweight Simulation Platform）
+# lulusim · 噜噜轻量化机器人竞赛仿真平台
 
 > 面向电赛 / 机械臂赛 / 智能小车赛师生的**专业轻量化仿真平台**：
-> **代码 API + 3D 可视化 + 机械臂/小车/无人机三类机器人 + 车臂组合**。
-> 出品：噜噜创新创业有限公司 · 研发与架构部执笔（首席架构师 高见远）。
->
-> **⚠️ 当前状态：M0 spike 验证完成，M1 待启动。** 已有可运行验证代码（`spike/`），
-> 尚无生产代码。技术路线与范围为建议方案，**待老板拍板 Q1–Q6**（见 [架构论证 v2 §5](docs/architecture-v2-lightweight.md)），
-> 未拍板前本文一切技术描述不构成对外承诺。
->
-> **定位纠偏（李老板 2026-12-29）**：产品主体是专业仿真平台，不是儿童低代码平台；
-> **Blockly 积木编辑器已拍板彻底移除（Out of Scope）**，用户编程接口为 Python 代码 API。
-> PRD v2.1（专业仿真平台定位）/ v2.2（删 Blockly）由产品部许清楚修订中，本 README 先行同步定位口径。
+> **Python 代码 API + 3D 可视化 + 机械臂/小车/无人机三类机器人**。纯 Windows 可跑、无独显（核显）即可。
+> 出品：噜噜创新创业有限公司。
+
+**当前版本：v0.1.0（M1 库形态，alpha）** —— 本 README 面向「拿到手就要用」的用户；
+发布说明与已知限制见 [docs/RELEASE-NOTES-v0.1.0.md](docs/RELEASE-NOTES-v0.1.0.md)，完整上手路径见 [docs/quickstart.md](docs/quickstart.md)。
 
 ---
 
-## 1. 项目定位
+## 三步上手
 
-- **目标用户**：备战全国大学生电子设计竞赛（控制类）、机械臂类赛事、全国大学生智能汽车竞赛、工创赛「智能+」赛道等的师生（以 Python 代码开发为主）。
-- **典型场景**：循迹小车、货运搬运小车、机械臂（或车+臂组合）抓取搬运、避障无人机——全部为室内场景。三类机器人 3D 可视化 demo 已实测通过（见 `spike/showcase/`）。
-- **运行环境硬约束**：**纯 Windows、无独立显卡**（核显即可）。不需要 Linux，不需要虚拟机 / WSL2（v1 商用方案中的 ROS 2 / WSL2 路线已随定位转向整体移出）。
-- **产品关键词**：专业轻量化、**代码 API（Python）+ 3D 可视化**、预置常见机械臂开箱即用（SO-101/SO-100、UR5e/xArm7 等真实模型资产）、URDF 导入、夹爪 / 相机换装、场景搭建 API（FR-23：建场地/放机器人/挂传感器，纯 API 与 GUI 等价）、可扩展（雷达传感器与更强物理引擎已预留接口）。
+### 第 1 步 · 安装（pip）
 
-## 2. 核心方案摘要（评审稿）
+需要 **Python 3.11+**（Windows / Linux 均可，推荐 Windows；无需 WSL2 / 虚拟机 / 独显）。
 
-依据《[轻量化竞赛平台架构论证 v2](docs/architecture-v2-lightweight.md)》，推荐方案要点：
+```bash
+# V1 正式版发布后（PyPI）：
+pip install lulusim
 
-### 2.1 双内核物理引擎（Q1 待拍板）
-
-| 内核 | 定位 | 能力 |
-|---|---|---|
-| **SimpleCore（自研）** | 学生默认内核，概念最简单 | 运动学树、差速 / 阿克曼 / 简化四旋翼、重力、摩擦、平面碰撞、射线求交。**明确不做接触动力学** |
-| **MuJoCoCore（内嵌 MuJoCo）** | 抓取等接触任务专用 | 完整接触动力学（抓取 / 码垛 / 摩擦锥）。MuJoCo 为 Apache-2.0 开源，pip 即装、纯 CPU、无许可费 |
-
-两个内核经 **L1 引擎适配层（EngineBackend 抽象 + capabilities 能力声明 + 任务路由）** 统一接入：
-任务模板声明所需能力，平台自动选内核；SimpleCore 缺能力时明确提示切换，**不静默给假结果**。
-上层用户工程与资产使用平台自有场景格式，不直接写引擎格式——这是未来「换更强引擎」时上层零改动的根本保证。
-
-### 2.2 六层架构
-
-```
-L6  GUI          Python + WebView2 壳：中央 3D 视口 + 运行控制 + 数据曲线 + Python 代码编辑器
-                （核显可跑；3D 视口技术路线预研中）
-L5  代码 API 层  用户 Python API（场景搭建 FR-23 / 机器人控制 / 传感器读取）——原「低代码层」，
-                Blockly 已拍板移除（Out of Scope），spike/blockly 代码归档于 dev/qian-duanfang 分支不合入 main
-L4  任务模板层   循迹竞速 / 抓取搬运 / 避障飞行等模板 + 赛道/场地生成器 + 评分器
-L3  资产层       预置真实机械臂库（SO-101/SO-100、Menagerie UR5e/xArm7、myCobot 等，许可逐一核实）
-                + URDF/MJCF 导入体检管线 + 挂载点系统（夹爪/相机换装、车+臂组合装配）
-                + 传感器插件（2D 雷达接口已预留）
-L2  平台内核     引擎无关的统一场景模型 / 任务调度 / 快照回放 / 传感器抽象
-L1  引擎适配层   SimpleCore Backend + MuJoCoCore Backend（capabilities 声明 + 路由）
+# 当前预发布（v0.1.0.dev0，尚未上架 PyPI）：在仓库根构建并安装 wheel
+python scripts/build_wheel.py
+pip install dist/lulusim-0.1.0.dev0-py3-none-any.whl
 ```
 
-### 2.3 可扩展性预留（老板明确要求）
+安装会自动带上 `mujoco==4.2.0` 与 `numpy`（版本锁定口径）。想要实时 3D 页面就装可选依赖：
 
-- **雷达**：传感器抽象层预留 `RangeScan` 接口（2D LiDAR = 批量射线求交），两内核均已具备射线能力，接入即为插件。
-- **换更强引擎**：新增一个 `EngineBackend` 实现 + 能力声明即可，上层（代码 API / 任务 / 资产 / GUI）零改动。
-
-## 3. 诚实边界（三条，写在最前面）
-
-1. **SimpleCore 不做接触动力学**：抓取、码垛、精细摩擦接触必须走 MuJoCoCore；SimpleCore 下此类任务禁用或显式降级警告，绝不静默输出不可信结果。
-2. **不仿真 MCU / 电路**：平台仿真的是机械与控制算法层，不做单片机固件、电路、电磁场的板级仿真；学生代码为 Python，不是可直接烧录的嵌入式 C。
-3. **不承诺双引擎结果一致**：SimpleCore 与 MuJoCoCore 物理近似不同，同一机器人两内核下行为有差异；可复现性口径为「同机同版本同内核」，任务评分只在同一内核内比较。
-
-## 4. 目录结构
-
-```
-lightweight-simulation-platform/
-├── README.md            # 本文件：仓库总说明（首席架构师维护）
-├── .gitignore
-├── docs/                # 方案文档
-│   ├── PRD-simulation-platform.md          # PRD（产品部；v2.1/v2.2 专业仿真平台定位修订中）
-│   ├── architecture-v2-lightweight.md      # 轻量化架构论证 v2（研发部，主依据）
-│   ├── architecture-opinion.md             # v1 商用引擎选型论证（技术事实仍有效）
-│   ├── windows-nogpu-addendum.md           # Windows 无独显环境核实（事实复用）
-│   ├── test-strategy.md                    # 测试策略 v0.1（待测试部细化竞赛版）
-│   └── archive/
-│       └── PRD-v1.0-commercial.md          # 已归档的商用版 PRD（备查）
-├── spike/               # M0 验证代码（已实测通过）
-│   ├── env_check.py / reports/             #   环境验证与实测报告（帧率/确定性/许可）
-│   ├── simplecore/                         #   SimpleCore 差速循迹 demo
-│   ├── mujoco_grasp/                       #   MuJoCo 平行夹爪抓取 demo（10/10 成功）
-│   └── showcase/                           #   三类机器人 3D demo：机械臂/车臂组合/四旋翼
-│                                           #   （MP4+viewer 双模式，AC-C6 纯 API 活证据）
-├── src/                 # 【规划】平台源码（待 Q1–Q6 拍板后启动 M1）
-│   ├── core/            #   L2 平台内核：场景模型/调度/快照
-│   ├── engines/         #   L1 SimpleCore 与 MuJoCoCore Backend
-│   ├── assets/          #   L3 资产管线/挂载点/传感器插件
-│   ├── tasks/           #   L4 任务模板与评分器
-│   ├── api/             #   L5 用户 Python API（场景搭建 FR-23/控制/传感器）
-│   └── gui/             #   L6 桌面壳与 3D 视口
-├── assets/              # 【规划】预置机器人模型源文件（含各模型独立 LICENSE）
-├── tests/               # 【规划】测试（策略见 docs/test-strategy.md）
-└── output/              # 工作区原始产出目录（与 docs/ 内容同源，保留引用路径）
+```bash
+pip install "lulusim[realtime]"   # 即 +websockets；预发布阶段 pip install "dist/*.whl[realtime]"
 ```
 
-> `src/`、`assets/`、`tests/` 为目录规划，尚未创建。Q6 四件套 spike 中环境验证、
-> SimpleCore 循迹、MuJoCo 抓取三件已完成并实测通过（Blockly 件已随拍板移除作废）；
-> 另按老板纠偏追加完成三类机器人 3D showcase（`spike/showcase/`）。
+### 第 2 步 · 三行代码，跑通内置场景
 
-## 5. 开发规范
+```python
+import lulusim
+from lulusim.live import preset_scene     # 内置演示场景：so101（机械臂抓方块）/ track（小车循迹）
+sim = lulusim.Sim(preset_scene("so101"))
+sim.run(10.0)
+print("engine:", sim.engine_name, "| t = %.1f s" % sim.time)
+```
 
-1. **所有代码必须上传本仓库**（李老板 2026-12-29 指令）。远端：`git@github.com:leerenxunlll/lightweight-simulation-platform.git`。
-2. **分支约定（建议）**：`main` 为受保护主干，保持随时可演示；功能开发走 `feat/<模块>-<简述>`，修复走 `fix/<简述>`，文档走 `docs/<简述>`；合入 main 前自测通过。
-3. **提交信息约定（建议，Conventional Commits）**：`feat:` 新功能 / `fix:` 修复 / `docs:` 文档 / `test:` 测试 / `refactor:` 重构 / `chore:` 杂务；中文描述，一次提交只做一件事。
-4. **入库纪律**：预置资产**源文件**（URDF/MJCF/网格/独立 LICENSE）入库；运行生成物（录制/快照/生成模型/渲染输出）、`.workbuddy/` 内部数据、凭据一律不入库（见 `.gitignore`）。大二进制如需入库另行评估 Git LFS。
-5. **诚实纪律**：未实测不得声称「已完成 / 可上线」；外部技术事实附可查来源；性能结论必须有基准数据支撑。
-6. **第三方资产许可**：引入任何机器人模型必须随附其原始 LICENSE 并在资产清单登记（Menagerie 各模型许可独立，已核实的清单见架构 v2 §2.2）。
+预期输出（本机实测，无需任何配置；浮点累加下 t 为 10.00…0x 量级属正常）：
 
-## 6. 文档索引
+```text
+engine: mujoco | t = 10.0 s
+```
 
-| 文档 | 说明 | 状态 |
-|---|---|---|
-| [PRD（v2.0 落盘副本）](docs/PRD-simulation-platform.md) | 产品需求与具体方案（许清楚）；**v2.1 专业仿真平台定位 / v2.2 删 Blockly 修订中，落盘后替换本副本** | 评审中 |
-| [轻量化架构论证 v2](docs/architecture-v2-lightweight.md) | **当前主依据**：双内核/六层/工作量/拍板项 Q1–Q6（高见远）；其中低代码层表述已被拍板作废（Blockly 移除） | 评审中 |
-| [showcase README](spike/showcase/README.md) | 三类机器人 3D demo：运行命令/实测数据/11 条调参记录（资产体检清单输入） | 实测通过 |
-| [v1 引擎选型论证](docs/architecture-opinion.md) | 7 引擎对比、MuJoCo 技术事实与许可核实（高见远） | 技术事实有效，需求前提已被 v2 重置 |
-| [Windows 无独显核实](docs/windows-nogpu-addendum.md) | Windows/渲染后端/AVX 等源码级证据（高见远） | 事实复用；WSL2 方案冷藏 |
-| [测试策略 v0.1](docs/test-strategy.md) | 六层测试骨架与纪律（严过关） | 待细化竞赛版 |
-| [PRD v1.0 商用版（归档）](docs/archive/PRD-v1.0-commercial.md) | 定位转向前的已批准方案 | 已归档备查 |
+引擎自动路由：机械臂/无人机（真动力学）走 MuJoCoCore，小车运动学走 SimpleCore（查 `sim.engine_name`）。
+四条典型路径——**小车循迹 / 机械臂抓放 / 无人机悬停 / 实时 3D 页面**——见 [docs/quickstart.md](docs/quickstart.md)。
 
-## 7. 快速了解路线（给新加入的同学）
+### 第 3 步 · 开实时 3D 页面（浏览器渲染，核显可跑）
 
-1. 先读本 README §1–§3（定位、方案、边界）；
-2. 再读 [架构论证 v2](docs/architecture-v2-lightweight.md) §1（老板两问的直接回答）与 §2（分层设计）；
-3. 需要细节事实（MuJoCo 版本/许可/Windows 支持）时查 v1 论证与环境修订件的来源清单；
-4. 开发启动时间、任务范围以老板对 Q1–Q6 的拍板结论为准。
+```bash
+# 一条命令（需本机有 node：探测/自动拉起 lulusim.live，页面自动发现 preset，退出带走子进程）
+node spike/demo/serve.mjs --with-live
+# 浏览器打开 http://127.0.0.1:8901/live.html —— 无需任何参数，页面自动连上在跑的仿真服务
+```
+
+> 已在 main（合入 c9f4ad6，verify_live 真服务 31/31 PASS + 隔离复跑一致）；本仓库根目录跑即可。
+> serve 启动横幅两行 preset 全 ✔ = 一切正常；出 ✗ 看 quickstart §4.1 排障。端口占用改 `PORT=9002`。
+
+可选 preset：**so101（机械臂）/ track（小车）**，quad（无人机）即将加入；track 场景当前无 3D 几何体（页面有占位提示与灰度传感器面板）。服务只监听 127.0.0.1（安全红线，不对外网）。
+页面上可以：旋转/缩放/平移视角、暂停/单步/倍速/重置，与回放页（index.html）顶栏互链——
+全部经 WebSocket 回传仿真内核，**视口为示意渲染，物理以引擎为准**（前端实测：真流 60 FPS / 下行 ~59–60Hz / RTT 1–2ms，外部隔离环境交叉复跑一致）。
 
 ---
 
-*维护人：研发与架构部 · 高见远（首席架构师）。方案变更须同步更新本 README 与 docs/ 索引。*
+## 这个库能做什么（v0.1.0 实测口径）
+
+| 能力 | 一句话 | 依据 |
+|---|---|---|
+| 四步工作流 | 建场景 → 放机器人 → 挂传感器 → 跑控制闭环 | `lulusim.Scene` / `Sim` API（FR-23） |
+| 双内核 | SimpleCore（运动学，快）+ MuJoCoCore（接触/抓取），缺能力显式报错不静默 | `sim.engine_name` / capabilities |
+| 真实臂资产开箱即用 | SO-101 / UR5e / xArm7 / rebot DevArm 随包分发（含各自 LICENSE） | `assets/vendor/manifest.json` |
+| 任务原语 | `fk / ik / servo_to_pose / safe_descend / wait_until_reached`（限位感知、内置扫掠碰撞检查） | `tests_lulusim/test_b5_*.py` |
+| 录制回放 | `sim.run(t, record="x.simrec")` → `lulusim.parse_simrec()` 逐帧读回 | 快照协议 v1.0-frozen |
+| 确定性 | 同机同版本同内核同种子 → 状态逐位可复现（SHA-256 比对，16 黄金场景） | `tests/determinism/REPORT.md` |
+| 实时可视化 | WS 推帧 + 浏览器 3D 页面（alpha） | `python -m lulusim.live` |
+
+## 明确不能做什么（V1 不做，别踩）
+
+- **没有桌面软件**——双击即开的 GUI 是 M2 交付，V1 只有 Python 库 + 浏览器实时页面；
+- **没有积木/图形化编程**——已拍板移除，唯一编程入口是 Python API；
+- **不做 sim2real**——不把仿真控制器直接烧到真机、不承诺与特定真机一致；不仿 MCU/电路/电磁；
+- **SimpleCore 不做接触动力学**——抓取/码垛必须 MuJoCoCore，缺能力会明确报错；
+- **不承诺双引擎结果一致**——评分只在同内核内比较。
+
+## 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [docs/quickstart.md](docs/quickstart.md) | 三条机器人路径（arm/car/drone）最小可跑代码 + 预期输出 |
+| [docs/RELEASE-NOTES-v0.1.0.md](docs/RELEASE-NOTES-v0.1.0.md) | 能力清单 / 不支持清单 / 已知限制（诚实列表） |
+| [docs/m1-api-contract-checklist.md](docs/m1-api-contract-checklist.md) | M1 API 契约（B1–B14 / API 编号权威表） |
+| [docs/state-snapshot-protocol.md](docs/state-snapshot-protocol.md) | 快照协议（scene/state/events 消息格式） |
+| [docs/m1-wbs.md](docs/m1-wbs.md) | M1 排期 WBS |
+| [docs/PRD-simulation-platform.md](docs/PRD-simulation-platform.md) | PRD（产品与项目部维护） |
+
+## 开发规范（对本仓库贡献者）
+
+1. 所有代码必须上传本仓库；`main` 保持随时可演示，开发走 `dev/<姓名>` 或 `feat/*` 分支。
+2. 提交信息 Conventional Commits（`feat:` / `fix:` / `docs:` / `test:` / `chore:`），中文描述。
+3. 入库纪律：源码/方案文档/资产源文件（含独立 LICENSE）入库；运行生成物、`dist/`、`lulusim/assets/`（构建产物）、`.workbuddy/`、凭据不入库（见 `.gitignore`）。
+4. 诚实纪律：未实测不得声称「已完成/可上线」；性能结论必须有基准数据；对外文档中的每条命令都要真实可跑。
+
+---
+
+*维护：产品与项目部 · 许清楚（用户文档面）；技术事实以研发与架构部 main 实现为准，口径冲突时以代码 + QA 验收报告为准并回报修订本文。*

@@ -1,0 +1,36 @@
+{
+ "label": "rebot_v2",
+ "checks": [
+  {
+   "name": "逐 geom 世界位姿一致性（位置≤1e-4m 且旋转矩阵元素≤1e-4）",
+   "pass": true,
+   "detail": {
+    "geom_count": 24,
+    "max_pos_err_m": 0,
+    "max_rot_err": 0
+   }
+  },
+  {
+   "name": "渲染 draw call / 三角面统计",
+   "pass": true,
+   "detail": {
+    "calls": 24,
+    "triangles": 267068,
+    "centerNDC": [
+     -0.0421,
+     0.0686,
+     0.971
+    ]
+   }
+  },
+  {
+   "name": "运行期无 JS 错误",
+   "pass": true,
+   "detail": []
+  }
+ ],
+ "bench": [],
+ "errors": [],
+ "generated_at": "2026-12-30T06:00:56.528Z",
+ "mode": "verify"
+}

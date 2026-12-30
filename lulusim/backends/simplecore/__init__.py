@@ -23,4 +23,4 @@ __all__ = [
     "Track", "rounded_rect_track", "GraySensorArray",
     "JointNode", "MountPoint", "Capabilities", "CAPABILITIES",
 ]
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0b0"

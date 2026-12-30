@@ -1,0 +1,74 @@
+{
+ "source": "grasp.simrec",
+ "engine": "mujoco",
+ "engine_version": "4.2.0",
+ "dt_s": 0.005,
+ "steps_total": 1080,
+ "note": "阶段切分来自录制脚本的控制序列（不是从帧数据反推）；点阶段仅跳时刻",
+ "phases": [
+  {
+   "name": "静置",
+   "steps": 30,
+   "seq_from": 1,
+   "seq_to": 30,
+   "t_from": 0.0,
+   "t_to": 0.15
+  },
+  {
+   "name": "张开夹爪",
+   "steps": 90,
+   "seq_from": 31,
+   "seq_to": 120,
+   "t_from": 0.15,
+   "t_to": 0.6
+  },
+  {
+   "name": "闭合抓取",
+   "steps": 150,
+   "seq_from": 121,
+   "seq_to": 270,
+   "t_from": 0.6,
+   "t_to": 1.35
+  },
+  {
+   "name": "抬起",
+   "steps": 180,
+   "seq_from": 271,
+   "seq_to": 450,
+   "t_from": 1.35,
+   "t_to": 2.25
+  },
+  {
+   "name": "搬运转向",
+   "steps": 180,
+   "seq_from": 451,
+   "seq_to": 630,
+   "t_from": 2.25,
+   "t_to": 3.15
+  },
+  {
+   "name": "下放",
+   "steps": 180,
+   "seq_from": 631,
+   "seq_to": 810,
+   "t_from": 3.15,
+   "t_to": 4.05
+  },
+  {
+   "name": "松开",
+   "steps": 120,
+   "seq_from": 811,
+   "seq_to": 930,
+   "t_from": 4.05,
+   "t_to": 4.65
+  },
+  {
+   "name": "抬起离开",
+   "steps": 150,
+   "seq_from": 931,
+   "seq_to": 1080,
+   "t_from": 4.65,
+   "t_to": 5.4
+  }
+ ]
+}

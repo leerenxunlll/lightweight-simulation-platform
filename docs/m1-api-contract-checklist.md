@@ -1,4 +1,4 @@
-# M1 API 契约清单与排期复核（ARCH-M1-001 v1.6）
+# M1 API 契约清单与排期复核（ARCH-M1-001 v1.8）
 
 - 编制：研发与架构部 · 高见远（总架构师）
 - 日期：2026-12-29
@@ -37,6 +37,48 @@
   §5.3 面数门禁改 LOD1 触发参考值（ARCH-LOD-001 v1.1：LOD1 M1 不做，省 0.25–0.5
   人月，1.4 工时回落待排期定稿）；group4 白名单批准（ASSET-SPEC-001 v1.5）；
   A13 编译帧取数红线入资产规格。转换器工程化 7.0–10.0 人日与 1.7 估算相容。
+- v1.7 变更：**T3 四旋翼实测反馈入表（API-019~022，§2d）**——yan-api T3 PASS
+  （悬停 2.10cm/航点 ≤0.92cm/零碰柱）但 5 轮失败迭代暴露 4 条；**API-021 拆分裁决：
+  B11 sanity 扩展「状态量超物理合理界」升 P1 入 M1b 硬门禁**（z 飞升 38m 零告警实证，
+  静默发散违反总则②）；推力分配原语 allocate_thrust/verify_allocation P2 入 B13 扩展
+  （1.6 插件工时）；API-019 角速度坐标系 API+文档、API-020 积分器噪声文档+可选滤波、
+  API-022 轨迹原语 M2。**新增判据为草案，按 §2c 纪律须研发/测试员/测试部三方确认后生效**。
+  另：EngineBackend Protocol additive 升级 v1.0→v1.1 批准（edit_scene +
+  capabilities.runtime_edit，七方法签名不动，艾皮安落草案我确认后落码）；
+  G1 option 合并策略定稿（默认冲突报错 + option_policy 显式覆盖，timestep 一律统一）。
+- v1.7 增补（2026-12-30，a1/a2/a3 审查）：
+  1. **API-021a 判据三方会签齐（yan-api/严过关/艾皮安）→ 生效**；艾皮安 b5 落码时
+     events payload 增加 `threshold` 字段（双值均可程序化读）。
+  2. **EngineBackend Protocol v1.1 批准生效**（艾皮安 base.py 草案审查通过：
+     v1.0 七方法不动 + additive `edit_scene(h, ops) -> Handle` +
+     `capabilities.runtime_edit`；Handle.invalidated + check_valid() 显式失效；
+     两后端 runtime_edit=False 且 edit_scene 抛 CapabilityError 不静默）。
+     附录（生效文本）：
+     - `edit_scene(h, ops) -> Handle`：ops 按名增删实体 → recompile → qpos/qvel/ctrl
+       **按名迁移** → revision+1；返回新 Handle，旧 Handle.invalidated=True（使用即抛
+       LulusimError）；`capabilities.runtime_edit=False` 的后端调用抛 CapabilityError。
+     - ops schema 与按名迁移规则随 b6（B14）落码前定型并更新本表。
+  3. **快照协议 revision 初值澄清**：初始场景 revision=1（取值 ≥1 整数），
+     见 state-snapshot-protocol.md §2.1 澄清条（双引擎首版产 0 与前端校验 ≥1 实测对接失败）。
+  4. **L5 门面（ARCH-L5-001 v0.1）批准**：seed=None→0；auto 路由 R1–R3 确定性可查
+     （sim.engine_name）；add_object(on=) 贴面且 Entity.pose 可查询；ik 默认 tcp；
+     `effective_option` 走 .simrec meta（scene 消息严格 v1.0-frozen 字段，不加非协议键）；
+     engine_version 由 backend 暴露（L1 之外零引擎 import）。Entity.params 透传
+     （add_car/add_track）写入契约并标注 SimpleCore 专属扩展点；ScriptEngine 评分插件口随 b7。
+- v1.8 变更（2026-12-30）：
+  1. **§2c B7 行工况文本同步**（QA-M1-LIB-001 v1.6 c83c047 裁决 + yan-api eb4289e 自查）：
+     前提硬断言 `d.ncon==0` + 最差位形 q=[-1.23,0.06,0.02,0.21] + 静态保持 1s + **必须带载 60g
+     （挂 palm）**；<2mm 不放宽；原「T2 31mm 工况」表述作废（31mm 实为穿桌接触污染：
+     fl_tip↔table dist=−0.0289、ncon=8、接触把指尖顶起 +31mm 向上，非重力沉降；测试部独立
+     复核 60 随机位形有效 20 个 无 gravcomp median 2.30/max 6.20mm、带载 60g 7.31mm、
+     gravcomp 后全 0.00mm——架构师已复跑 yan-api c_group_retest.py B7 得 7.06mm/0.00mm 吻合）。
+     31mm 留档为「穿桌污染伪测量」反面案例（与 API-017/B6 同根因）。
+  2. **G1「未显式指定」判定口径**（艾皮安 dd3622b）：看 `options.<f> is not None`，**不看值是否
+     等于引擎默认**——显式 iterations=100 / impratio=1 / cone=pyramidal / integrator=euler
+     不得被当成未指定而静默采纳子资产值（yan-api T4 G1 对照实证：attach 默认 warning 下 6 字段
+     静默丢值，cone elliptic→pyramidal、impratio 10→1、integrator implicitfast→Euler 三项物理级
+     劣化仅 1 条 warning 文本无程序化事件）；负向判据=冲突未显式覆盖必须 OptionConflictError
+     （warning 不算），option_policy=parent|child 生效后逐字段读回双值并排校验。
 
 ---
 
@@ -141,7 +183,7 @@ G1–G6 缺口（assets/reports/scene_api_report.md，M1 L2/L5 契约设计直�
 | 项 | 复测方法 | PASS 判据 |
 |---|---|---|
 | B6 | `repro_api017_tcp_bias.py` 断言反转 | cube 距抓取点 <1m，或收到 solver_warning 告警 |
-| B7 | 静态保持 grasp 指令，量 palm 稳态偏差（开 gravcomp 后）。**负载工况口径（v1.4 补充，team-lead 提示+艾皮安 A12 数据驱动）**：必须按 T2 的 31mm 偏差工况复测——showcase 自建臂 kp=300~1200 带载 60g（该工况 gravcomp 收益才可测）；SO-101 kp=998 轻载下开关无差异（-0.27mm，艾皮安实测）不能替代该工况。**v1.5：gravcomp 必须走 XML/MjSpec 声明路径**（ARCH-GRAV-001），xArm7 正确路径实测沉降 0.00mm；另跑负向用例：编译后改 `m.body_gravcomp` 数组必须被拒绝或自动转 recompile | **<2mm**（v1.5 注：xArm7 正确路径已实测 0.00mm，余量充分；仍以 M1 封装落地后 T2 工况复测为准，不得静默放宽） |
+| B7 | 静态保持 grasp 指令，量 palm 稳态偏差（开 gravcomp 后）。**工况口径 v1.8（原 v1.4「31mm 工况」文本作废，QA-M1-LIB-001 v1.6 c83c047 / yan-api eb4289e）**：①**前提硬断言 `d.ncon==0`**（干净无穿透位形——yan-api 自查 + 严过关独立复核实证：API-010 原「31mm 重力稳态偏差」实为穿桌接触污染，fl_tip↔table dist=−0.0289、ncon=8、palm 被接触顶起 +31mm 向上，加不加 gravcomp 都是 31mm；31mm 保留为「穿桌污染伪测量」反面案例）；②最差位形 **q=[-1.23, 0.06, 0.02, 0.21]**，静态保持 1s；③**必须带载 60g**（负载 geom 挂 palm；测试部实测 0/0.06/0.15/0.30kg → 无 gravcomp 7.01/7.31/7.85/8.59mm）；④**v1.5：gravcomp 走 XML/MjSpec 声明路径**（ARCH-GRAV-001，编译后直改 `m.body_gravcomp` 数组静默无效）；另跑负向用例：编译后改数组必须被拒绝或自动转 recompile；SO-101 轻载无差异（-0.27mm）数据不能替代 | **<2mm，不放宽**：测试部实测无 gravcomp 空载 median 2.30mm / max 6.20mm（yan-api 2.52/7.06 同量级）、带载 60g 7.31mm（>2mm 有区分度）；MjSpec gravcomp=1 后 **0.00mm**（带载全 0.00）余量充分；复测须带载（空载不得当唯一工况） |
 | B8 | 穿桌位形 qpos=[0.281,0.23,-0.929,2.27] → `reset("home")` → `mj_forward` | 零穿透（枚举 d.contact 无 dist<0 的臂↔桌接触对） |
 | B11 | 测试员追加负向用例：故意注入穿透位形 | **必须收到 solver_warning 事件**（收不到=FAIL） |
 | B13（T3 期） | verify_mixer 双向验证：①正确飞控通过；②**负向用例——故意注入符号错误的飞控** | verify_mixer **必须报出不一致**（只验正向不够，报不出=FAIL；与 B11 同思路，测试员 3b6e301 确认） |
@@ -149,6 +191,29 @@ G1–G6 缺口（assets/reports/scene_api_report.md，M1 L2/L5 契约设计直�
 复测执行人：API 测试员（yan-api）；修复通知：研发部直发。判据变更须双方确认并更新本表。
 **统一测试原则（测试员确认采纳）**：凡「可校验」类 API（verify_mixer/check_self_collision/
 solver_warning 等），验收必须含负向用例——注入错误必须被报出，只验「正确输入能通过」不够。
+
+### 2d. T3 四旋翼实测反馈（v1.7，yan-api user-tests/t3_quadrotor_patrol.py，T3 PASS 2.10cm）
+
+| # | 级别 | 问题（T3 实测） | M1 对策 | 归属层 |
+|---|---|---|---|---|
+| API-019 | P2 | **freejoint qvel[3:6] 角速度为世界系**，MJCF/文档无提示；姿态微分当机体系用必发散（测试员首版即此坑；零重力+纯角速度实证读数不随姿态旋转） | ① L2 提供 `get_body_angvel(body, frame="body"\|"world")` 显式坐标系参数（默认 body），随 B13 契约面同批交付；② 文档显著标注 qvel 角速度世界系约定（B4 文档族）；③ verify_mixer 校验范围扩到角速度坐标系（负向：把世界系当机体系必须被检出） | L2 + B4 文档 |
+| API-020 | P2 | **implicitfast 积分器 qvel 半步交错**：1e-6rad 姿态噪声经 KPA=140 微分 10 步放大到 0.4rad/s 正反馈发散；0.5 系数低通后稳定 | ① 控制调参指南（B7 附属文档）写明「积分器选择×控制增益」交互坑与低通建议（附 T3 实测数据）；② 平台传感器读数提供**可选**滤波参数（默认关闭保确定性；开启走噪声包同种子可复现口径，与 b9 苏算子会签）——不做默认滤波（静默改物理读数违反可校验总则） | L3 + 文档 |
+| API-021a | **P1**（v1.7 升级，原 P1 候选拆分） | **状态量超物理合理界零告警**：分配失真正反馈 z 飞升 38m 无任何告警（与 B11 静默爆炸同族，违反总则②） | **B11 sanity 扩展**：除单步位移/速度阈值外，新增「状态量超场景物理合理界」检测（自由体位置超场景 bounds 外扩余量、高度超场景界等，阈值可配置可查询）→ events solver_warning + 日志；**入 M1b 硬门禁**（§2c 新增判据见下表） | L2 + 快照 events |
+| API-021b | P2 | **无推力分配原语**：裸伪逆+clip 电机饱和时破坏力矩配比（对角对顶 6N 净推力大但姿态力矩失真）；测试员自写「先牺牲偏航反扭再缩总推力」分配器后稳定 | B13 契约面扩展：① 无人机插件必带 `allocate_thrust()` 分配器（饱和保力矩配比，策略文档化）；② `verify_allocation()` 饱和工况校验（负向：裸伪逆+clip 饱和场景必须报出力矩配比失真）；1.6 插件工时内消化 | L4 无人机插件 |
+| API-022 | P3 | 无轨迹生成原语，阶跃 setpoint 过冲 15% | B10 原语集 backlog：trajectory/trapezoid 平滑轨迹生成，**排 M2**（M1b 原语集已满载，过冲有文档调参可绕过，非静默失败族） | L4 |
+
+**§2c 增补判据（v1.7 草案，三方确认后生效）**：
+
+| 项 | 复测方法 | PASS 判据 |
+|---|---|---|
+| B11 扩展（API-021a，**P1 硬门禁**） | 复跑 `user-tests/t3_quadrotor_patrol.py` 保留的 FAIL 模式代码路径（裸伪逆+clip，v1 参数，dev/yan-api 留档可复跑），**或**等价注入使任一 body 位置越场景界/高度超界（阈值可配置可查询）——两种注入方式任选其一即须触发 | **必须收到 solver_warning 事件**（收不到=FAIL）；warning 可程序化读取（events 通道/d.warning 或平台日志 API），触发时**双值并排打印**（越界物理量实测值+阈值，沿用 B7 双值断言纪律）；对照=**T3 PASS 版全流程**（含航点机动与降落段）solver_warning 计数=0，防机动段正常大速度误判 |
+| B13 扩展（API-019/021b，P2） | ① 角速度坐标系：世界系当机体系用的负向飞控必须被 verify_mixer 检出；② verify_allocation 饱和工况：裸伪逆+clip 必须报出力矩配比失真，正确分配器通过 | 负向必报出（报不出=FAIL）；正向通过 |
+
+**会签状态（API-021a 判据）**：**三方已齐，判据生效**——yan-api 已签（三点文本修订全部采纳）；严过关已签（QA-M1-LIB-001 v1.3 ebd9586，C-07 逐字一致）；艾皮安已签（2026-12-30 会签回执逐字接受，b5 落码时 payload 增加 `threshold` 字段使双值可程序化读取，工时 +0.1 人月内 M1b 区间不动）。
+
+**裁决说明**：API-021 候选拆两半——告警缺失是平台责任（用户代码再错平台也必须出声，
+与 B11 同族同门禁），升 P1 入 M1b；分配器缺失是原语缺口（用户可自写且测试员已证可解），
+P2 随无人机插件交付。C-06 启用时点不变（T3 契约面下发时），新增 B11 扩展判据随 b5 交付即测。
 
 ## 3. M1 排期复核（对照产品部 7–11.5 人月重估）
 

@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>噜噜仿真平台 · so101 实时交互 alpha（WS 实时流）</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2316233a'/><circle cx='8' cy='8' r='3' fill='%233ddba0'/></svg>">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three.module.min.js",
+  "three/addons/loaders/GLTFLoader.js": "./vendor/loaders/GLTFLoader.js"
+} }
+</script>
+<style>
+:root{
+  --bg:#0b1220; --panel:#121d2c; --panel2:#182739; --line:#243549; --line2:#354c66;
+  --tx:#e7eef7; --tx2:#a9bcd1; --tx3:#7e94ab;
+  --acc:#4da3ff; --ok:#3ddba0; --warn:#ffc857; --bad:#ff7a7a;
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);overflow:hidden;
+  font-family:"Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;font-size:13px}
+button{background:#22334a;color:var(--tx);border:1px solid #35506e;border-radius:6px;
+  padding:5px 11px;font-size:13px;cursor:pointer;font-family:inherit;line-height:1.3}
+button:hover:enabled{background:#2c425e;border-color:#45708f}
+button:active:enabled{transform:translateY(1px)}
+button.primary{background:#1d4e8a;border-color:#2f6dbb}
+button.on{background:#1d4e8a;border-color:var(--acc);color:#fff}
+button:disabled{opacity:.42;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+select{background:#22334a;color:var(--tx);border:1px solid #35506e;border-radius:6px;padding:5px 8px;font-size:13px;font-family:inherit}
+select:disabled{opacity:.42}
+b,strong{font-weight:600}
+i{font-style:normal}
+
+#app{display:flex;flex-direction:column;height:100%}
+
+/* ---------- 顶栏 ---------- */
+#top{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);
+  border-bottom:1px solid var(--line);flex:0 0 auto;flex-wrap:wrap}
+#top .brand{font-size:14px;font-weight:600;letter-spacing:.2px;white-space:nowrap}
+#top .brand span{color:var(--tx3);font-weight:400;margin:0 6px}
+#top .tag{font-size:11px;color:#9fd0ff;background:#132a44;border:1px solid #2a4f7a;border-radius:999px;
+  padding:2px 9px;white-space:nowrap}
+#top .grow{flex:1}
+
+/* 连接态徽标（醒目：连接中/已连接/重连/已断开） */
+#connBadge{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:3px 11px;
+  font-size:12px;white-space:nowrap;border:1px solid transparent;font-weight:500}
+#connBadge .dot{width:7px;height:7px;border-radius:50%}
+#connBadge.st-connecting{background:#2b2a14;border-color:#7a6a1f;color:#ffe9a3}
+#connBadge.st-connecting .dot{background:var(--warn);animation:pulse 1s infinite}
+#connBadge.st-open{background:#143527;border-color:#1f6b4a;color:#8ff0c6}
+#connBadge.st-open .dot{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+#connBadge.st-reconnecting{background:#3a1e12;border-color:#8a4a24;color:#ffcfa3}
+#connBadge.st-reconnecting .dot{background:#ff9d4d;animation:pulse .7s infinite}
+#connBadge.st-closed,#connBadge.st-idle{background:#2a1214;border-color:#7a2b30;color:#ffb3b3}
+#connBadge.st-closed .dot,#connBadge.st-idle .dot{background:var(--bad)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+
+#wsUrlBox{font-family:var(--mono);font-size:11.5px;color:var(--tx3);background:#0e1826;
+  border:1px solid var(--line);border-radius:6px;padding:4px 8px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#top label.rate{display:flex;align-items:center;gap:5px;color:var(--tx3);font-size:12px}
+#top select{background:#0e1826;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px}
+#pageNav{display:flex;gap:4px;margin-left:10px}
+#pageNav a{color:var(--tx3);font-size:12px;text-decoration:none;padding:4px 10px;border:1px solid var(--line);border-radius:6px}
+#pageNav a:hover{color:var(--tx);border-color:#3d5a86}
+#pageNav a.on{color:#cfe7ff;background:#17304e;border-color:#2f5f96}
+#noGeomMask{display:none;position:absolute;inset:0;z-index:9;align-items:center;justify-content:center;pointer-events:none}
+#noGeomMask.show{display:flex}
+#noGeomMask .card{background:rgba(11,18,32,.85);border:1px solid var(--line);border-radius:10px;
+  padding:14px 18px;color:var(--tx2);font-size:13px;line-height:1.7;max-width:420px;text-align:center}
+#noGeomMask b{color:#ffd9a3}
+#grayPanel{position:absolute;right:12px;bottom:12px;z-index:10;width:180px;background:rgba(11,18,32,.82);
+  border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:11.5px;color:var(--tx2);display:none}
+#grayPanel.show{display:block}
+#grayPanel .g{display:flex;align-items:center;gap:6px;margin-top:4px}
+#grayPanel .bar{flex:1;height:10px;background:#0e1826;border-radius:3px;overflow:hidden}
+#grayPanel .bar i{display:block;height:100%;background:linear-gradient(90deg,#4da3ff,#8ff0c6);transition:width .1s}
+#grayPanel .v{font-family:var(--mono);width:34px;text-align:right}
+
+/* ---------- 慢于实时 / 断线横幅 ---------- */
+#slowBar{display:none;flex:0 0 auto;background:#3a2a10;border-bottom:1px solid #8a6a24;
+  color:#ffe9a3;padding:6px 14px;font-size:12.5px;line-height:1.5}
+#slowBar.show{display:block}
+#slowBar b{font-family:var(--mono);color:#fff}
+#dropBar{display:none;flex:0 0 auto;background:#3a1518;border-bottom:1px solid #8a2b30;
+  color:#ffc9c9;padding:7px 14px;font-size:12.5px;line-height:1.5}
+#dropBar.show{display:block}
+#dropBar button{margin-left:8px;padding:2px 9px;font-size:12px}
+#errBox{display:none;flex:0 0 auto;background:#3a1518;border-bottom:1px solid #8a2b30;
+  color:#ffd9d9;padding:7px 14px;font-size:12.5px;white-space:pre-wrap;line-height:1.5}
+#errBox.show{display:block}
+
+/* ---------- 视口 ---------- */
+#viewport{flex:1 1 auto;min-height:0;position:relative;background:#0d1622}
+#viewport canvas{display:block}
+#hints{position:absolute;left:14px;bottom:12px;color:var(--tx3);font-size:11.5px;pointer-events:none;
+  background:rgba(11,18,32,.62);padding:4px 9px;border-radius:6px}
+#viewBtns{position:absolute;right:12px;top:12px;display:flex;gap:6px;z-index:12}
+#viewBtns button{padding:4px 9px;font-size:12px;background:rgba(24,39,57,.88)}
+#selBadge{position:absolute;right:12px;top:46px;z-index:12;font-size:12px;color:var(--tx2);
+  background:rgba(18,29,44,.85);border:1px solid var(--line2);border-radius:6px;padding:3px 9px;display:none}
+#selBadge b{color:#9fd0ff;font-family:var(--mono);font-weight:500}
+/* 连接中的遮罩（等首帧 scene/GLB 加载/重连首次取景） */
+#connMask{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(11,18,32,.72);z-index:30;text-align:center;padding:20px}
+#connMask[hidden]{display:none}
+#connMask .card{background:var(--panel2);border:1px solid var(--line2);border-radius:10px;
+  padding:16px 22px;max-width:520px;line-height:1.7;color:var(--tx2)}
+#connMask .card b{color:var(--tx)}
+#connMask .card code{font-family:var(--mono);font-size:12px;color:#9fd0ff}
+
+/* ---------- 控制面板 ---------- */
+#controls{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:7px 14px;background:var(--panel);
+  border-top:1px solid var(--line);flex-wrap:wrap}
+#controls .sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+#controls .clock{font-family:var(--mono);font-size:13px;color:var(--tx)}
+#controls .clock small{color:var(--tx3);font-size:12px}
+#controls .grow{flex:1}
+#controls .rate{display:flex;align-items:center;gap:5px;color:var(--tx3);font-size:12px}
+#controls .hintmsg{font-size:11.5px;color:var(--tx3)}
+#liveDot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-right:5px}
+#liveDot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+
+/* ---------- 状态条 ---------- */
+#statusbar{flex:0 0 auto;display:flex;align-items:center;gap:0;padding:5px 14px;background:#0e1826;
+  border-top:1px solid var(--line);font-size:11.5px;color:var(--tx3);flex-wrap:wrap;row-gap:3px}
+#statusbar .st{display:inline-flex;align-items:baseline;gap:4px;padding:0 10px;border-right:1px solid var(--line);white-space:nowrap}
+#statusbar .st:first-child{padding-left:0}
+#statusbar .st:last-child{border-right:0}
+#statusbar .st i{color:var(--tx3)}
+#statusbar .st b{color:var(--tx2);font-family:var(--mono);font-weight:500;font-variant-numeric:tabular-nums}
+#statusbar .grow{flex:1;border:0}
+#statusbar .st.ok b{color:#8ff0c6}
+#statusbar .st.bad b{color:var(--bad)}
+#statusbar .st.warn b{color:var(--warn)}
+
+/* ---------- 日志（收到的 ack/error） ---------- */
+#logPanel{position:absolute;left:12px;top:12px;z-index:11;width:300px;max-height:38%;overflow:auto;
+  background:rgba(11,18,32,.82);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:11.5px;
+  font-family:var(--mono);color:var(--tx2);line-height:1.55}
+#logPanel .lg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#logPanel .lg.ok{color:#8ff0c6}
+#logPanel .lg.bad{color:#ffb3b3}
+#logPanel .lg.dim{color:var(--tx3)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="brand">噜噜仿真平台<span>·</span>so101 实时交互 alpha</span>
+    <span class="tag">WS 实时流（不是回放）</span>
+    <span id="connBadge" class="st-connecting" role="status" aria-live="polite">
+      <span class="dot"></span><span id="connText">连接中…</span>
+    </span>
+    <span id="wsUrlBox" title="实时流地址（?ws= 可覆盖，?preset= 可选）">–</span>
+    <span class="grow"></span>
+    <label class="rate" title="场景预设：切换 = 重连到对应端口的服务（每 preset 一进程，alpha 官方姿势）">preset
+      <select id="presetSel" disabled><option>…</option></select>
+    </label>
+    <button id="btnReconnect" title="立刻重连（不等退避）">重连</button>
+    <nav id="pageNav" aria-label="页面导航">
+      <a href="index.html" title="MuJoCo 真实物理录制（grasp.simrec）逐帧回放">回放（录制件）</a>
+      <a class="on" href="live.html" title="lulusim.live 实时推流 + 命令控制">实时（WS 流）</a>
+    </nav>
+  </div>
+
+  <div id="slowBar" role="alert">
+    ⚠ <b>仿真慢于实时</b>：<span id="slowTxt"></span>
+  </div>
+  <div id="dropBar" role="alert">
+    ⚠ 已断开，正在重连…<span id="dropTxt"></span>
+    <button id="btnRetryNow">立即重连</button>
+  </div>
+  <div id="errBox"></div>
+
+  <div id="viewport">
+    <div id="connMask"><div class="card" id="connMaskTxt">连接中…</div></div>
+    <div id="noGeomMask"><div class="card">该 preset 的场景<b>暂无可见几何</b>（b7 缺口：SimpleCore 小车是运动学实体，纯视觉基本体由后端补）<br>
+      控制面板与灰度传感器读数仍然可用——切 <b>so101</b> 可看 3D 机械臂</div></div>
+    <div id="hints">左键拖拽旋转 · 滚轮缩放 · 右键 / Shift+拖 平移 · 双击复位 · 单击零件选中</div>
+    <div id="viewBtns">
+      <button data-view="hero">默认</button>
+      <button data-view="front">正面</button>
+      <button data-view="side">侧面</button>
+      <button data-view="top">俯视</button>
+      <button data-view="reset">复位</button>
+    </div>
+    <div id="selBadge">选中 <b id="selName">–</b></div>
+    <div id="logPanel" aria-label="命令回执日志"></div>
+    <div id="grayPanel" aria-label="传感器读数"></div>
+  </div>
+
+  <section id="controls" aria-label="运行控制">
+    <button id="btnPlay" class="primary" disabled title="向仿真发 pause / resume">⏸ 暂停</button>
+    <button id="btnStep" disabled title="单步（发 cmd step n=1）">单步 ▶</button>
+    <button id="btnReset" disabled title="重置到 0 s（引擎状态由仿真端负责）">⏮ 重置</button>
+    <span class="sep"></span>
+    <span class="rate">倍速
+      <select id="rate" disabled>
+        <option value="0.25">0.25×</option>
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+        <option value="4">4×</option>
+      </select>
+    </span>
+    <span class="sep"></span>
+    <span class="clock"><span id="liveDot"></span><b id="clkNow">0.000</b><small> s · sim_time</small></span>
+    <span class="grow"></span>
+    <span class="hintmsg" id="ctlHint">未连接（按钮禁用）</span>
+  </section>
+
+  <footer id="statusbar">
+    <span class="st"><i>conn</i><b id="stConn">–</b></span>
+    <span class="st"><i>RTT</i><b id="stRtt">–</b><i>ms</i></span>
+    <span class="st"><i>下行</i><b id="stHz">–</b><i>Hz</i></span>
+    <span class="st"><i>tick</i><b id="stTick">–</b><i>ms</i></span>
+    <span class="st"><i>seq</i><b id="stSeq">–</b></span>
+    <span class="st" title="lulusim.live 的 seq = 已执行物理步数（每帧可能前进多步）；这里显示相邻两帧的 seq 增量，不是丢帧数"><i>seq 步长</i><b id="stSeqStep">–</b></span>
+    <span class="st"><i>慢于实时</i><b id="stSlow">否</b></span>
+    <span class="st"><i>body</i><b id="stBodies">–</b></span>
+    <span class="st"><i>revision</i><b id="stRev">–</b></span>
+    <span class="st"><i>重连</i><b id="stAtt">0</b><i>次</i></span>
+    <span class="st"><i>FPS</i><b id="stFps">–</b></span>
+    <span class="grow"></span>
+  </footer>
+</div>
+
+<script type="module">
+import { SnapshotViewport } from './snap/src/viewport.mjs';
+import { ProtocolError } from './snap/src/protocol.mjs';
+import { OrbitRig } from './src/orbit.js';
+import { LiveLink, LinkState } from './src/live-link.js';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+
+// 实时流地址优先级：?ws=（精确覆盖，联调用） > ?preset=（读 serve 的 /api/presets 注册表） > 默认 so101=8675。
+// preset 名单不硬编码——从 `node spike/demo/serve.mjs --with-live` 提供的 /api/presets 拿；
+// 拿不到（serve 没带 --with-live，或连的是 mock）就退回默认 8675 并把选择器禁用。
+const qs = new URLSearchParams(location.search);
+
+/** 测试/取证钩子 */
+const D = (window.__live = {
+  url: null, loaded: false, sceneReady: false, presets: null, preset: null, wsOverride: !!qs.get('ws'),
+  visibleGeom: null, lastSensors: null,
+  errors: [], connErrors: [], warnings: [], events: [], acks: [], cmdErrors: [],
+  vp: null, rig: null, link: null, scene: null, frameInfo: null,
+  lastStateAt: 0, frames: 0, states: 0, streamResets: 0, statusLog: [], phase: null, ended: false,
+  status: null,  // 最近一次 onStatus
+});
+
+let WS_URL = qs.get('ws') || null;
+const wantPreset = qs.get('preset');
+try {
+  const j = await (await fetch('api/presets')).json();
+  D.presets = j.presets ?? [];
+  const sel = $('#presetSel');
+  sel.innerHTML = '';
+  for (const p of D.presets) {
+    const o = document.createElement('option');
+    o.value = p.ws; o.dataset.preset = p.preset;
+    o.textContent = `${p.preset}${p.running ? '' : '（未运行）'}`;
+    sel.appendChild(o);
+  }
+  const hit = D.presets.find((p) => p.preset === wantPreset);
+  if (!WS_URL && hit) WS_URL = hit.ws;
+  if (!WS_URL) WS_URL = (D.presets.find((p) => p.running) || D.presets[0])?.ws || 'ws://127.0.0.1:8675/ws';
+  D.preset = D.presets.find((p) => p.ws === WS_URL)?.preset ?? null;
+  sel.disabled = D.wsOverride || D.presets.length === 0;
+  if (D.wsOverride) sel.title = '已被 ?ws= 精确覆盖，选择器停用';
+  else if (D.preset) sel.value = WS_URL;
+} catch { /* 没有 /api/presets（serve 未带 --with-live 或连的 mock）→ 退回默认 */
+  const sel = $('#presetSel');
+  sel.innerHTML = '<option>未提供（serve 未带 --with-live）</option>';
+  sel.disabled = true;
+}
+if (!WS_URL) WS_URL = 'ws://127.0.0.1:8675/ws';
+D.url = WS_URL;
+$('#wsUrlBox').textContent = WS_URL + (D.preset ? `（preset: ${D.preset}）` : '');
+
+// preset 切换 = 带 ?preset= 整页重载（重建视口，无状态残留——3D 场景切换最干净的做法）
+$('#presetSel').addEventListener('change', (e) => {
+  const p = e.target.selectedOptions[0]?.dataset.preset;
+  location.href = `live.html?preset=${encodeURIComponent(p)}`;
+});
+
+// ---------------------------------------------------------------------------
+// 视口（同 a4 模块：唯一渲染路径 = xfrc 刚体直摆）
+// ---------------------------------------------------------------------------
+const vp = new SnapshotViewport($('#viewport'), {
+  shadows: true,
+  frameBodyFilter: (b) => !/^(table|ground)$/i.test(b.name),
+  onWarning: (e) => { D.warnings.push(e); },
+  onEvent: (e) => { D.events.push(e); },
+  onStats: (stats, scene, state) => onFrame(stats, scene, state),
+  onFrame: (info) => {
+    D.frameInfo = info;
+    // 无可见几何的场景（如 track，b7 缺口）取景返回空 → 不强行 setFrame（会读到 undefined）。
+    // 保持轨道相机默认机位即可；页面已显示「暂无可见几何」占位。
+    if (rig && info?.center) rig.setFrame(info.center, info.distance);
+    D.sceneReady = true; window.__sceneReady = true;
+    $('#connMask').hidden = true;
+  },
+});
+D.vp = vp;
+const rig = new OrbitRig(vp.camera, vp.renderer.domElement, { minDistance: 0.18, maxDistance: 8 });
+D.rig = rig;
+
+// ---------------------------------------------------------------------------
+// 错误通道
+// ---------------------------------------------------------------------------
+function onError(e) {
+  const msg = e?.message || String(e);
+  // E_WS = 传输层连不上：由「已断开 · 重连中」横幅统一表达，不再叠一条红条
+  if (e?.code === 'E_WS') { D.connErrors.push({ code: 'E_WS', message: msg, at: Date.now() }); return; }
+  D.errors.push({ code: e?.code || 'UNKNOWN', message: msg });
+  const box = $('#errBox');
+  box.classList.add('show');
+  box.textContent = (e instanceof ProtocolError ? '协议拒绝：' : '错误：') + msg +
+    '\n（协议校验不过就拒绝渲染；若为连接/帧数据问题请检查 lulusim 实时服务输出）';
+}
+function clearErr() { $('#errBox').classList.remove('show'); }
+
+// ---------------------------------------------------------------------------
+// 连接状态 UI
+// ---------------------------------------------------------------------------
+const STATE_TXT = {
+  [LinkState.IDLE]: '未连接',
+  [LinkState.CONNECTING]: '连接中…',
+  [LinkState.OPEN]: '已连接（实时）',
+  [LinkState.RECONNECTING]: '已断开 · 重连中…',
+  [LinkState.CLOSED]: '已关闭',
+};
+function setConnUI(st) {
+  D.statusLog.push(st.state);
+  const b = $('#connBadge');
+  b.className = 'st-' + st.state;
+  $('#connText').textContent = STATE_TXT[st.state] || st.state;
+  $('#stConn').textContent = st.state;
+  const open = st.state === LinkState.OPEN;
+  $('#dropBar').classList.toggle('show', st.state === LinkState.RECONNECTING);
+  if (st.state === LinkState.RECONNECTING) {
+    $('#dropTxt').textContent = `（第 ${st.detail?.attempts ?? '?'} 次，${((st.detail?.retryInMs ?? 0) / 1000).toFixed(1)}s 后重试）`;
+  }
+  // 控制按钮仅在已连接时可用
+  for (const id of ['#btnPlay', '#btnStep', '#btnReset', '#rate']) $(id).disabled = !open;
+  $('#ctlHint').textContent = open ? '控制命令经 WS 发给仿真端（上行 cmd）' : '未连接（按钮禁用）';
+  // 重连次数：累计「重新连上」的次数（attempts 会清零，不能拿来显示）
+  $('#stAtt').textContent = link ? link.reconnects : 0;
+  if (open) {
+    $('#connMask').hidden = true;        // 连上即撤遮罩；首帧未到画面先空一会儿
+    // 服务端 paused 是全局态（上一会话暂停会留到本连接）——先用已知真值，心跳 status 到了再校准
+    if (typeof link?.serverPaused === 'boolean') paused = link.serverPaused;
+    syncPlayUI();
+  } else {
+    $('#liveDot').classList.remove('on');
+    $('#connMask').hidden = false;
+    $('#connMaskTxt').innerHTML = st.state === LinkState.RECONNECTING
+      ? `<b>连接已断开</b>，正在重连…<br>第 ${st.detail?.attempts ?? '?'} 次（${((st.detail?.retryInMs ?? 0) / 1000).toFixed(1)}s 后重试）`
+      : `<b>${STATE_TXT[st.state] || st.state}</b>`;
+  }
+  D.status = st;
+}
+
+// 慢于实时 / 断线横幅
+function setSlow(on, tickMs) {
+  const bar = $('#slowBar');
+  if (on) {
+    bar.classList.add('show');
+    $('#slowTxt').textContent = `每步物理耗时 engine_tick_ms ≈ ${tickMs?.toFixed?.(1) ?? tickMs} ms > 名义步长 5 ms（200 Hz），画面会落后于墙钟（仿真端算不过来）。`;
+    $('#stSlow').textContent = '是';
+  } else {
+    bar.classList.remove('show');
+    $('#stSlow').textContent = '否';
+  }
+}
+
+// 命令回执日志（最近的 ack/error 显示在左上角）
+function logLine(kind, text) {
+  const el = document.createElement('div');
+  el.className = 'lg ' + kind;
+  el.textContent = text;
+  const p = $('#logPanel');
+  p.prepend(el);
+  while (p.children.length > 14) p.lastChild.remove();
+}
+
+// ---------------------------------------------------------------------------
+// LiveLink 接线
+// ---------------------------------------------------------------------------
+const link = new LiveLink(WS_URL, {
+  nominalDtMs: 5,
+  onStatus: (st) => setConnUI(st),
+  onScene: (scene, meta) => {
+    D.scene = scene;
+    clearErr();
+    try {
+      vp.onScene(scene, meta ?? scene.meta ?? null);
+    } catch (e) { onError(e); }
+    // b7 已知缺口的客户可见化：场景里一个可见几何都没有（如 track 的 SimpleCore 小车）→
+    // 显示占位说明而不是空屏（控制面板/灰度读数仍可用）。有几何则正常渲染。
+    const geomCount = (scene.bodies || []).reduce((n, b) => n + (b.geoms || []).length, 0);
+    D.visibleGeom = geomCount;
+    $('#noGeomMask').classList.toggle('show', geomCount === 0);
+  },
+  onState: (st, info) => {
+    try {
+      // info.newSession：重连后新会话首帧（seq 从头计数）——视口据此接受 seq 重启
+      vp.onState(st, { seek: false, newSession: !!info?.newSession });
+      D.states++; D.lastStateAt = performance.now(); D.frames++;
+      if (info?.newSession) {       // 重连后首帧到：解除遮罩、清掉上一轮的错误横幅
+        $('#connMask').hidden = true;
+        clearErr();
+        D.streamResets = vp.stats.streamResets;
+      }
+    } catch (e) { onError(e); }
+  },
+  onAck: (msg) => {
+    D.acks.push(msg);
+    // 契约（艾皮安）：成功 {"type":"ack","cmd","id","ok":true,...}；失败 {"type":"ack",...,"ok":false,"error":{code,message}}
+    if (msg.type === 'ack') {
+      const cid = msg.id != null ? `#${msg.id}` : '';
+      if (msg.ok === false) {
+        const er = msg.error || {};
+        D.cmdErrors.push({ cmd: msg.cmd, id: msg.id, code: er.code, message: er.message });
+        logLine('bad', `✗ ${msg.cmd}${cid} · ${er.code ?? 'E'} ${er.message ?? ''}`);
+        $('#ctlHint').textContent = `命令被拒（${er.code ?? 'E'}）：${er.message ?? ''}`;
+      } else {
+        const extra = [
+          msg.rate !== undefined ? `${msg.rate}×` : '',
+          msg.steps !== undefined ? `+${msg.steps} 步` : '',
+          msg.seq !== undefined ? `seq=${msg.seq}` : '',
+          msg.paused !== undefined ? (msg.paused ? '已暂停' : '已继续') : '',
+          msg.scope !== undefined ? `scope=${msg.scope}` : '',
+        ].filter(Boolean).join(' · ');
+        logLine('ok', `ack · ${msg.cmd}${cid}${extra ? ' · ' + extra : ''}`);
+        if (msg.cmd === 'reset') D.ended = false;
+        // 服务端 ack 才是真值：用它校准暂停文案（本地点按只做乐观更新）
+        if (msg.paused === true) { paused = true; syncPlayUI(); }
+        if (msg.paused === false) { paused = false; syncPlayUI(); }
+      }
+    } else {
+      logLine('dim', JSON.stringify(msg).slice(0, 80));
+    }
+  },
+  // 服务端真值校准（心跳 status ack 带回）：paused 是全局态、跨连接保留——
+  // 上一个会话把它暂停了，新连接首帧也是停的。UI 文案必须以服务端为准，不按 OPEN 假定在跑。
+  onServerState: ({ paused: p }) => {
+    if (typeof p === 'boolean') { paused = p; syncPlayUI(); }
+  },
+  onError: (e) => onError(e),
+  onRtt: (ms) => { $('#stRtt').textContent = Math.round(ms); },
+  onRate: (hz) => {
+    $('#stHz').textContent = hz.toFixed(1);
+    // 不按固定阈值判好坏：下行帧率随倍速变（0.25× 时 legit 地只有 15 Hz）。
+    // 只在「几乎不来了」（暂停/pause 时 hz=0 也算正常）或断了才标色，避免误报。
+    const el = $('#stHz').parentElement;
+    const stalled = hz <= 0.5 && link?.state === LinkState.OPEN && !paused;
+    el.classList.toggle('bad', stalled);
+  },
+  onSlow: (on, tick) => setSlow(on, tick),
+});
+D.link = link;
+
+// ---------------------------------------------------------------------------
+// 每帧（vp.onStats）：只写文本
+// ---------------------------------------------------------------------------
+let lastFpsT = performance.now(), lastFrames = 0;
+let lastFrameSeq = null;
+function onFrame(stats, scene, state) {
+  const now = performance.now();
+  if (now - lastFpsT >= 500) {
+    const f = vp.stats.frames;
+    $('#stFps').textContent = ((f - lastFrames) / ((now - lastFpsT) / 1000)).toFixed(0);
+    lastFpsT = now; lastFrames = f;
+  }
+  if (!state) return;
+  $('#clkNow').textContent = state.sim_time.toFixed(3);
+  $('#stSeq').textContent = state.seq;
+  // 实时通道的 seq = 已执行物理步数（每帧 step(n) 后 seq +n，n 随倍速变）；
+  // 所以这里显示「相邻两帧 seq 增量」，不显示视口的 seqGaps（那是按每帧 +1 的录制口径算的）。
+  if (lastFrameSeq !== null) $('#stSeqStep').textContent = state.seq - lastFrameSeq;
+  lastFrameSeq = state.seq;
+  $('#stBodies').textContent = scene.bodies.length;
+  $('#stRev').textContent = scene.revision;
+  // engine_tick_ms 是可选字段：lulusim.live 首帧 / 刚 reset 那帧不带（null 会被协议拒绝）
+  $('#stTick').textContent = typeof state.engine_tick_ms === 'number' ? state.engine_tick_ms.toFixed(1) : '–';
+  $('#liveDot').classList.add('on');
+  renderSensors(state);
+}
+
+// 传感器小面板：track 的 5 元素灰度（scene 无可见几何时这是主要可看数据；so101 无 gray 自动隐藏）。
+// 直接取 state.sensors 原样，不做平滑；sensor 名动态取（不硬编码 'g'/'gray'）。
+function renderSensors(state) {
+  const panel = $('#grayPanel');
+  const s = state.sensors || {};
+  const key = Object.keys(s).find((k) => Array.isArray(s[k]) && s[k].length > 1);
+  if (!key) { panel.classList.remove('show'); D.lastSensors = null; return; }
+  const vals = s[key];
+  D.lastSensors = { key, vals };
+  if (!panel.dataset.built || panel.dataset.key !== key) {
+    panel.dataset.built = '1'; panel.dataset.key = key;
+    panel.innerHTML = `<b style="color:var(--tx)">${key}</b><div style="color:var(--tx3);font-size:10.5px">state.sensors.${key}（原始值，未平滑）</div>`
+      + vals.map(() => '<div class="g"><span class="v">–</span><span class="bar"><i style="width:0%"></i></span></div>').join('');
+  }
+  const rows = panel.querySelectorAll('.g');
+  vals.forEach((v, i) => {
+    if (!rows[i]) return;
+    rows[i].querySelector('.v').textContent = Number(v).toFixed(2);
+    rows[i].querySelector('.bar i').style.width = Math.max(0, Math.min(1, Number(v))) * 100 + '%';
+  });
+  panel.classList.add('show');
+}
+
+// ---------------------------------------------------------------------------
+// 控制面板：一律走 WS 上行 cmd（不做本地状态推断——状态由引擎说了算）
+// ---------------------------------------------------------------------------
+let paused = false;      // 只用于按钮文案（服务端 ack 为准）
+function syncPlayUI() {
+  const b = $('#btnPlay');
+  b.textContent = paused ? '▶ 继续' : '⏸ 暂停';
+  b.classList.toggle('on', !paused);
+}
+
+$('#btnPlay').addEventListener('click', () => {
+  const want = paused ? 'resume' : 'pause';
+  if (!link.cmd(want)) { $('#ctlHint').textContent = '未连接，发不出去'; return; }
+  paused = !paused;
+  syncPlayUI();
+  logLine('dim', `→ ${want}`);
+});
+$('#btnStep').addEventListener('click', () => {
+  if (!link.cmd('step', { n: 1 })) { $('#ctlHint').textContent = '未连接，发不出去'; return; }
+  paused = true; syncPlayUI();
+  logLine('dim', '→ step n=1');
+});
+$('#btnReset').addEventListener('click', () => {
+  if (!link.cmd('reset')) { $('#ctlHint').textContent = '未连接，发不出去'; return; }
+  logLine('dim', '→ reset');
+});
+$('#rate').addEventListener('change', (e) => {
+  if (!link.cmd('set_rate', { rate: Number(e.target.value) })) { $('#ctlHint').textContent = '未连接，发不出去'; return; }
+  logLine('dim', `→ set_rate ${e.target.value}×`);
+});
+$('#btnReconnect').addEventListener('click', () => link.reconnectNow());
+$('#btnRetryNow').addEventListener('click', () => link.reconnectNow());
+
+document.addEventListener('keydown', (e) => {
+  if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); $('#btnPlay').click(); }
+  else if (e.code === 'ArrowRight') { e.preventDefault(); $('#btnStep').click(); }
+  else if (e.code === 'KeyR') { rig.reset(); }
+});
+
+// 视角按钮 + 拾取（同回放版）
+$$('#viewBtns button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.view === 'reset') rig.reset(); else rig.setView(b.dataset.view);
+}));
+let downAt = null;
+vp.renderer.domElement.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; });
+vp.renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downAt) return;
+  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+  downAt = null;
+  if (moved > 4) return;
+  const name = vp.pick(e.clientX, e.clientY);
+  D.selected = name || null;
+  $('#selName').textContent = name || '–';
+  $('#selBadge').style.display = name ? 'block' : 'none';
+});
+
+// ---------------------------------------------------------------------------
+// 启动
+// ---------------------------------------------------------------------------
+D.loaded = true;
+setConnUI({ state: LinkState.IDLE, detail: {} });
+setConnUI({ state: LinkState.CONNECTING, detail: {} });
+link.connect();
+</script>
+</body>
+</html>
