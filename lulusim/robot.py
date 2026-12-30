@@ -122,6 +122,20 @@ class Robot:
         """
         return self._view.set_gravcomp(enabled, bodies=bodies, path=path)
 
+    # ---- 姿态/速度/质量 可读（R1 判据「姿态可读」公开面；quad 主用） ----
+    def get_pose(self) -> dict:
+        """本体世界位姿 {"pos":[x,y,z], "quat":[qw,qx,qy,qz]}（协议 quat 序）。"""
+        return self._view.get_pose()
+
+    def get_twist(self) -> dict:
+        """本体速度 {"lin":[vx,vy,vz], "ang":[wx,wy,wz]}（freejoint 段直读）。"""
+        return self._view.get_twist()
+
+    @property
+    def mass(self) -> float:
+        """本体总质量 kg（悬停前馈 mg/4 数据源；quad≈0.82）。"""
+        return self._view.mass
+
     # ---- G6 控制 ----
     def set_ctrl(self, values: dict[str, float]) -> None:
         """按语义名寻址 + ctrlrange 自动 clamp（不裸切 ctrl 数组）。"""

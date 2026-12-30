@@ -180,6 +180,59 @@ class RobotView:
             self._d.ctrl[cs] = np.array(self._m.key_ctrl[kid])[cs]
         mujoco.mj_forward(self._m, self._d)
 
+    # ---- 姿态/速度/质量 可读查询（R1 判据「姿态可读」公开面；quad 主用） ----
+    def get_pose(self) -> dict:
+        """本体（free/base 关节）世界位姿：{"pos":[x,y,z], "quat":[qw,qx,qy,qz]}。
+
+        freejoint 段 qpos 前 7 维直读（quat 序 = 协议 [qw,qx,qy,qz]，MuJoCo 原生
+        同序）；无 freejoint 的臂类机器人返回 base body 位姿（xpos/xquat）。
+        """
+        m, d = self._m, self._d
+        for jn in self.joint_names:
+            jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, self.prefix + jn)
+            if jid >= 0 and int(m.jnt_type[jid]) == int(mujoco.mjtJoint.mjJNT_FREE):
+                qa = int(m.jnt_qposadr[jid])
+                return {"pos": [float(v) for v in d.qpos[qa:qa + 3]],
+                        "quat": [float(v) for v in d.qpos[qa + 3:qa + 7]]}
+        bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY,
+                                self.prefix + self.name)
+        if bid < 0:
+            bid = int(m.site_bodyid[mujoco.mj_name2id(
+                m, mujoco.mjtObj.mjOBJ_SITE, self.tcp_site)])
+        return {"pos": [float(v) for v in d.xpos[bid]],
+                "quat": [float(v) for v in d.xquat[bid]]}
+
+    def get_twist(self) -> dict:
+        """本体速度（freejoint 段 qvel 前 6 维）：{"lin":[vx,vy,vz], "ang":[wx,wy,wz]}。
+
+        非 freejoint 机器人（臂）：lin/ang 取 base body 段（一般恒 0），显式可查
+        不假装没有。"""
+        m, d = self._m, self._d
+        for jn in self.joint_names:
+            jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, self.prefix + jn)
+            if jid >= 0 and int(m.jnt_type[jid]) == int(mujoco.mjtJoint.mjJNT_FREE):
+                da = int(m.jnt_dofadr[jid])
+                return {"lin": [float(v) for v in d.qvel[da:da + 3]],
+                        "ang": [float(v) for v in d.qvel[da + 3:da + 6]]}
+        return {"lin": [0.0, 0.0, 0.0], "ang": [0.0, 0.0, 0.0]}
+
+    @property
+    def mass(self) -> float:
+        """本体（含全部子 body/geom）总质量 kg——悬停推力前馈 mg/4 的数据源。"""
+        bid = mujoco.mj_name2id(self._m, mujoco.mjtObj.mjOBJ_BODY,
+                                self.prefix + self.name)
+        if bid < 0:
+            for bn in self.body_names:
+                b = mujoco.mj_name2id(self._m, mujoco.mjtObj.mjOBJ_BODY,
+                                      self.prefix + bn)
+                if b >= 0:
+                    bid = b
+                    break
+        if bid < 0:
+            raise NameNotFoundError("body", self.prefix + self.name,
+                                    [self.prefix + bn for bn in self.body_names])
+        return float(self._m.body_mass[bid])
+
     # ---- G6 控制（语义名寻址 + clamp） ----
     def set_ctrl(self, values: dict) -> None:
         for an, v in values.items():
