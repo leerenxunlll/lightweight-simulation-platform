@@ -147,7 +147,13 @@ def test_quad_motors_off_freefall_negative():
 
 
 def test_quad_thrust_clamp_observable():
-    """N2 可观测 clamp：set_ctrl 超上限（10N）→ ctrl 读回 6N（state.ctrl 即证据）。"""
+    """N2 可观测 clamp：set_ctrl 超上限（10N）→ ctrl 读回 6N（state.ctrl 即证据）。
+
+    API-033 终裁①（显式例外锁）：clamp **不产生 event**——超程后多帧步进、
+    排空式循环读 events 必须恒 0。防将来有人「好心」加逐帧 clamp 告警：
+    外环 125Hz × 4 电机饱和 = bounds 洪水同型（yan-api T3' 1500+ 条实证）。
+    可观测证据口径 = ack 回显请求值 vs state.ctrl 实际值差值，非事件。
+    """
     sim = lulusim.Sim(preset_scene("quad"))
     r = sim.robot("drone")
     r.set_ctrl({"t1": 10.0, "t2": -3.0, "t3": 2.0, "t4": 2.0})
@@ -156,6 +162,20 @@ def test_quad_thrust_clamp_observable():
     assert got["t2"] == pytest.approx(0.0)        # 下限 clamp
     st = sim.read_state()
     assert st.ctrl[0] == pytest.approx(6.0)       # 每帧 state.ctrl 可见（非静默）
+    # ——API-033 锁：饱和状态下步进，循环排空读 events 恒 0（含首轮已读）
+    for _ in range(30):
+        sim.step(1)
+        assert sim.read_state().events == [], (
+            "API-033 显式例外回归：ctrl clamp 产生了事件（裁决=静默截断，"
+            "读回校验走 get_ctrl/state.ctrl）")
+    # 活通道反证（防本断言永真）：同场景收紧 disp_m 阈值→必须有事件通道在报
+    sim.set_sanity_thresholds(disp_m=1e-4)
+    r.set_ctrl({"t1": 0.0, "t2": 0.0, "t3": 0.0, "t4": 0.0})
+    sim.step(10)
+    drained = []
+    for _ in range(5):
+        drained += sim.read_state().events
+    assert drained, "活通道自检失效：events 通道本身不通，上面的 0 无意义"
 
 
 def test_quad_bad_actuator_name_lists_available():
