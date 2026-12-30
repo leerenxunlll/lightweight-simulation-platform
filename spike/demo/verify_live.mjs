@@ -49,13 +49,22 @@ const basePort = 16000 + (process.pid % 3000) * 3;
 const nextPort = () => basePort + (_seq++);
 
 const procs = [];
-function spawnNode(script, env, tag) {
-  const p = spawn(process.execPath, [script], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+function spawnNode(script, env, tag, argv = []) {
+  const p = spawn(process.execPath, [script, ...argv], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   p._out = '';
   p.stdout.on('data', (d) => { p._out += d.toString(); });
   p.stderr.on('data', (d) => { p._out += d.toString(); });
   procs.push(p);
   return p;
+}
+
+async function isHealthUp(port) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/health`);
+    if (!r.ok) return false;
+    const j = await r.json();
+    return j.ok === true;
+  } catch { return false; }
 }
 
 async function waitHttp(url, ok, ms = 15000) {
@@ -292,6 +301,76 @@ try {
       await page.evaluate(() => window.__live.link.cmd('pause') === false), null);
     results.runs.push({ name: 'mock_unreachable', status: f.status, connText: f.connText });
     await page.close();
+  }
+
+  // =========================================================================
+  // G. V1 一条命令：serve.mjs --with-live 自己拉起 lulusim.live（真服务，非 mock）
+  //    前置同 REAL_WS：这台机器要能 import lulusim（serve 自己探测解释器）
+  // =========================================================================
+  if (REAL_WS) {
+    const livePort = nextPort();
+    const liveP = nextPort(), liveP2 = nextPort();
+    const serveLive = spawnNode(SERVE, {
+      PORT: String(livePort),
+      LIVE_PRESETS: `so101=${liveP},track=${liveP2}`,   // 用随机端口，不碰老板在用的 8675
+    }, 'serve-with-live', ['--with-live']);
+    // serve 在 listen 前完成拉起/探测（两个 python 进程冷启动 + import mujoco），给足余量
+    const pf2 = await waitHttp(`http://127.0.0.1:${livePort}/api/preflight`, null, 60000).catch(() => null);
+    let pres = null;
+    try { pres = await (await fetch(`http://127.0.0.1:${livePort}/api/presets`)).json(); } catch { /* 起失败 */ }
+    check('一条命令 `node serve.mjs --with-live`：/api/presets 返回注册表（不硬编码名单）',
+      !!pf2 && !!pres && pres.with_live === true
+      && pres.presets.length === 2 && pres.presets.every((p) => p.running && p.by === 'serve')
+      && pres.failed.length === 0,
+      { preflight: !!pf2, presets: pres?.presets, failed: pres?.failed, python: pres?.python });
+    if (pres?.presets?.length) {
+      const BASE2 = `http://127.0.0.1:${livePort}`;
+      const openPreset = async (preset) => {
+        const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        const errs = [];
+        p.on('pageerror', (e) => errs.push(String(e)));
+        await p.goto(`${BASE2}/live.html?preset=${preset}`, { waitUntil: 'load' });
+        await p.waitForFunction(() => window.__live?.link?.state === 'open', null, { timeout: 20000 }).catch(() => {});
+        await wait(1500);
+        return { page: p, errs };
+      };
+      // so101：有几何、正常渲染
+      const { page: p1, errs: e1 } = await openPreset('so101');
+      await p1.screenshot({ path: path.join(SHOTS, 'live-06-preset-so101.png') });
+      check('preset=so101（serve 自拉的服务）：连上、scene 有可见几何、0 协议错',
+        await p1.evaluate(() => window.__live.link.state === 'open'
+          && window.__live.preset === 'so101' && window.__live.visibleGeom > 0
+          && window.__live.errors.length === 0) && e1.length === 0,
+        { errs: e1, snap: await p1.evaluate(() => ({ preset: window.__live.preset, geom: window.__live.visibleGeom, states: window.__live.states })) });
+      // track：无可见几何 → 占位 + 灰度面板 + 控制可用（b7 缺口的客户可见化）
+      const { page: p2, errs: e2 } = await openPreset('track');
+      await p2.screenshot({ path: path.join(SHOTS, 'live-07-preset-track.png') });
+      const t2 = await p2.evaluate(() => ({
+        preset: window.__live.preset, geom: window.__live.visibleGeom,
+        noGeom: document.querySelector('#noGeomMask').classList.contains('show'),
+        gray: document.querySelector('#grayPanel').classList.contains('show'),
+        sensors: window.__live.lastSensors, errors: window.__live.errors, states: window.__live.states,
+        opts: [...document.querySelectorAll('#presetSel option')].length,
+      }));
+      check('preset=track（SimpleCore 小车）：连上、2 body、无几何占位 + 灰度面板有读数、0 协议错',
+        t2.preset === 'track' && t2.geom === 0 && t2.noGeom === true && t2.gray === true
+        && t2.sensors?.key === 'gray' && t2.errors.length === 0 && e2.length === 0,
+        { ...t2, errs: e2 });
+      // 切 preset = 带 ?preset= 重载：选择器存在且非禁用（说明 /api/presets 接上了）
+      check('preset 选择器可读（选项来自 /api/presets，非硬编码）',
+        t2.opts === 2, { opts: t2.opts });
+      await p1.close(); await p2.close();
+    }
+    // 收尾：/api/shutdown 要带走自己 spawn 的子进程（不留孤儿占端口）
+    const ports = (pres?.presets ?? []).map((p) => p.port);
+    await fetch(`http://127.0.0.1:${livePort}/api/shutdown`).catch(() => {});
+    await wait(900);
+    const orphan = [];
+    for (const pp of ports) if (await isHealthUp(pp)) orphan.push(pp);
+    check('收尾：serve 退出（/api/shutdown）带走自拉 lulusim.live，无孤儿占端口',
+      orphan.length === 0, { ports, orphan });
+    procs.splice(procs.indexOf(serveLive), 1);
+    try { serveLive.kill(); } catch { /* 已退出 */ }
   }
 
   // =========================================================================

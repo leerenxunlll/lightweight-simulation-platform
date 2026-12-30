@@ -41,6 +41,8 @@ export class LiveLink {
     this.rateTimer = null;
     this.rtt = null;            // 最近 RTT ms
     this.hz = 0;                // 实测下行帧率（滑动 1s）
+    this.serverPaused = null;   // 服务端真值（心跳 cmd status 的 ack 顺带回传；null=未知）
+    this.serverRate = null;
     this.lastT = 0;
     this.frameCount = 0;
     this.framesInWin = 0;
@@ -138,6 +140,14 @@ export class LiveLink {
         if (msg.ok) {
           this.rtt = Math.max(0, Date.now() - t0);
           this.opts.onRtt?.(this.rtt);
+          // 顺带取服务端真值（status ack = /health 字段）：paused 是**全局态、跨连接保留**，
+          // 新连接不等于「在跑」。UI 必须以这里为准校准暂停文案，不能按 OPEN 假定 playing。
+          const prevKey = `${this.serverPaused}|${this.serverRate}`;
+          if (typeof msg.paused === 'boolean') this.serverPaused = msg.paused;
+          if (typeof msg.rate === 'number') this.serverRate = msg.rate;
+          if (`${this.serverPaused}|${this.serverRate}` !== prevKey) {
+            this.opts.onServerState?.({ paused: this.serverPaused, rate: this.serverRate });
+          }
         }
         return;
       }
