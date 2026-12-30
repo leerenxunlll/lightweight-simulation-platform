@@ -82,8 +82,10 @@ def validate_scene(scene: dict) -> dict:
     _require(scene.get("version") == PROTOCOL_VERSION, "E_VERSION",
              f"schema version={scene.get('version')} 不受支持（本适配层实现 v{PROTOCOL_VERSION}）")
     rev = scene.get("revision")
-    _require(isinstance(rev, int) and not isinstance(rev, bool) and rev >= 1,
-             "E_REVISION", f"revision 必须为 ≥1 的整数，实际 {rev!r}")
+    # revision = 场景内容版本（每次编辑 +1）。协议 §2.1 只规定「单调递增」未规定初值：
+    # 未编辑的首个场景为 0 合法（a3 序列化面 M1a 实测 revision=0）；编辑后重发须严格 > 前值。
+    _require(isinstance(rev, int) and not isinstance(rev, bool) and rev >= 0,
+             "E_REVISION", f"revision 必须为 ≥0 的整数（初始未编辑为 0），实际 {rev!r}")
     _require(isinstance(scene.get("scene_id"), str) and scene["scene_id"],
              "E_SCENE_ID", "scene_id 缺失")
     _require(scene.get("engine") in ("simplecore", "mujoco"), "E_ENGINE",

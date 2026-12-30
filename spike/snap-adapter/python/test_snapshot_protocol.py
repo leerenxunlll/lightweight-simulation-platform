@@ -165,6 +165,29 @@ class TestRevision(ProtocolTestBase):
         validate_scene(sc)
         self.assertEqual(sc["version"], PROTOCOL_VERSION)
 
+    def test_revision_zero_allowed(self):
+        """协议 §2.1 只要求单调递增未规定初值：未编辑场景 revision=0 合法（a3 真样例）。"""
+        sc = fixture_scene(0)
+        validate_scene(sc)
+        self.assertEqual(sc["revision"], 0)
+
+    def test_revision_bad_values(self):
+        for bad in (-1, 1.5, "1", None, True):
+            sc = fixture_scene(0)
+            sc["revision"] = bad
+            self.expect_code(lambda s=sc: validate_scene(s), "E_REVISION")
+
+    def test_zero_to_one_increase_ok_and_zero_dup_rejected(self):
+        text = "\n".join([json.dumps(fixture_scene(0)), json.dumps(fixture_state(0, 0)),
+                          json.dumps(fixture_scene(1)), json.dumps(fixture_state(1, 0.1))])
+        rec = parse_simrec(text)
+        # Python 侧 Simrec.scene 是最终 scene（与 JS 侧 scene/lastScene 双字段的差异，见 a4 说明）
+        self.assertEqual(rec.scene["revision"], 1)
+        self.assertEqual(len(rec.states), 2)
+        dup = "\n".join([json.dumps(fixture_scene(0)), json.dumps(fixture_state(0, 0)),
+                         json.dumps(fixture_scene(0)), json.dumps(fixture_state(1, 0.1))])
+        self.expect_code(lambda: parse_simrec(dup), "E_REVISION_MONO")
+
 
 class TestIdStability(ProtocolTestBase):
     def test_add_new_id_ok(self):

@@ -1,6 +1,6 @@
 {
  "mode": "verify",
- "generated_at": "2026-12-30T03:59:58.800Z",
+ "generated_at": "2026-12-30T06:44:38.021Z",
  "checks": [
   {
    "name": "正向：scene 构建（8 body 含 world）",

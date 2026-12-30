@@ -185,6 +185,28 @@ test('version/revision 语义：version=1 revision=5 合法（不得拿 version 
   validateScene(sc);
   assert.equal(sc.version, PROTOCOL_VERSION);
 });
+test('revision 起点：未编辑场景 revision=0 合法（a3 真样例口径）', () => {
+  // 依据：协议 §2.1 只说 revision 单调递增（每次编辑 +1），未规定初值；
+  // a3 序列化面 M1a 无运行时编辑时 revision=0 恒定，三份真 .simrec 实测均为 0。
+  const sc = fixtureScene(0);
+  validateScene(sc);
+  assert.equal(sc.revision, 0);
+});
+test('revision 负向：负数 / 非整数 / 字符串 → E_REVISION', () => {
+  expectCode(() => validateScene(fixtureScene(-1)), 'E_REVISION');
+  expectCode(() => validateScene(fixtureScene(1.5)), 'E_REVISION');
+  expectCode(() => validateScene(fixtureScene('1')), 'E_REVISION');
+});
+test('revision=0 起步后编辑：0 → 1 递增合法；0 → 0 重发仍报 E_REVISION_MONO', () => {
+  const text = [JSON.stringify(fixtureScene(0)), JSON.stringify(fixtureState(0, 0)),
+    JSON.stringify(fixtureScene(1)), JSON.stringify(fixtureState(1, 0.1))].join('\n');
+  const rec = parseSimrec(text);
+  assert.equal(rec.scene.revision, 0);
+  assert.equal(rec.lastScene.revision, 1);
+  const dup = [JSON.stringify(fixtureScene(0)), JSON.stringify(fixtureState(0, 0)),
+    JSON.stringify(fixtureScene(0)), JSON.stringify(fixtureState(1, 0.1))].join('\n');
+  expectCode(() => parseSimrec(dup), 'E_REVISION_MONO');
+});
 
 // ===========================================================================
 // 锚点 3：body id 稳定性（编辑后既有 id→name 不变；重排必须报错）

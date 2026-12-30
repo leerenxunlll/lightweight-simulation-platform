@@ -16,8 +16,8 @@ src/viewport.mjs      three.js 消费端：xfrc 直摆唯一路径（零 FK）�
 python/snapshot_protocol.py   Python 侧序列化/反序列化（与 JS 校验口径逐条对齐：
                       容差/错误码一致；write_simrec 写前全量校验，坏数据不落盘；
                       build_xfrc 在序列化出口强制 world 槽位）
-python/test_snapshot_protocol.py  Python 单测 35 例（与 JS 同锚点）
-test/protocol.test.mjs        JS 单测 34 例（node --test，无第三方依赖）
+python/test_snapshot_protocol.py  Python 单测 38 例（与 JS 同锚点）
+test/protocol.test.mjs        JS 单测 37 例（node --test，无第三方依赖）
 test/make_fixtures.py         e2e 夹具生成（真实 UR5e 转换产物 → .simrec 正/负向）
 test/e2e.mjs                  浏览器 e2e（playwright-core + Edge 无头，ANGLE→D3D11）
 web/index.html                回放演示页（双击需经本地服务，见下）
@@ -27,12 +27,15 @@ web/index.html                回放演示页（双击需经本地服务，见�
 
 ```bash
 # 单测（双端）
-node --test test/protocol.test.mjs          # 34 例
-python python/test_snapshot_protocol.py     # 35 例
+node --test test/protocol.test.mjs          # 37 例
+python python/test_snapshot_protocol.py     # 38 例
 
 # e2e（前置：asset-convert 的 out_ur5e 产物 + web/glb GLB 副本 + three vendor 副本）
 python test/make_fixtures.py                # 生成 web/fixtures/*.simrec
-node test/e2e.mjs                           # 12 项检查，结果落 results_e2e/e2e_check.json
+node test/e2e.mjs                           # 15 项检查，结果落 results_e2e/e2e_check.json
+
+# a3（艾皮安）真实 .simrec 样例对接回归（样例不入库，缺样例时 SKIP 退出）
+node test/verify_a3_samples.mjs             # 31 项，结果落 results_a3_samples/a3_samples_check.json
 ```
 
 ## 四条单测锚点（协议 §5）落点
@@ -42,7 +45,7 @@ node test/e2e.mjs                           # 12 项检查，结果落 results_e
 | 1 xfrc=7×nbody 含 world 恒等槽 | TestAnchor1 ×4 | TestAnchor1WorldSlot ×6（含 build_xfrc 出口防线） | 负向 bad_missing_world |
 | 2 同 revision 重复 scene 跳过 | TestRevision ×4 | TestRevision ×4 | 中途编辑 revision=2 重建、相机不重置 |
 | 3 body id 终身稳定 | TestIdStability ×3 | TestIdStability ×3 | 中途编辑既有 id→name 不变 |
-| 4 双引擎 .simrec 同视口回放 | TestAnchor4（解析层等价） | TestAnchor4DualEngine | 真实 UR5e .simrec 回放+seek+变速（mujoco 引擎；simplecore 录制件待艾皮安 a3 到位后补交叉回放） |
+| 4 双引擎 .simrec 同视口回放 | TestAnchor4（解析层等价）+ a3 真样例 verify_a3_samples（mujoco / simplecore 双引擎各解析通过） | TestAnchor4DualEngine | 真实 UR5e .simrec 回放+seek+变速（mujoco 引擎）；a3 真样例 mujoco_clean / simplecore_track 已由 verify_a3_samples 解析通过，浏览器侧交叉回放待 b10 数据面接入后补 |
 
 负向硬要求（派单）：坏 seq / 缺字段 / 错 quat 长度 / 未知 version 全部显式 ProtocolError，
 e2e 四个负向夹具逐一断言错误码；META 自校准 2 例验证测试 harness 自身不吞错。
@@ -63,6 +66,11 @@ e2e 四个负向夹具逐一断言错误码；META 自校准 2 例验证测试 h
    矩阵待构建完成补摆最新帧——e2e 实测抓出并修复。
 5. **相机本地对象**：仅首次构建自动取景；revision 重建不重置用户视角（协议 §2.1 约定，
    e2e 断言 camMoved=false）。
+6. **revision 初值口径**（a3 真样例实测后修正）：协议 §2.1 只规定「单调递增（每次编辑 +1）」，
+   **未规定初值**。a3 序列化面（艾皮安）M1a 无运行时编辑时 `revision=0` 恒定，三份真样例实测均为 0。
+   本适配层原实现要求 `≥1` → 三份真样例全被 `E_REVISION` 拒收 → 已两侧（JS `protocol.mjs` +
+   Python `snapshot_protocol.py`）放宽为「≥0 整数」，并保留「编辑后重发 scene 必须严格 > 前值」。
+   依据：协议原文无初值约束；0 = 0 次编辑语义自洽；a3 是上游权威序列化面。
 
 ## 实现期抓出的自身缺陷（诚实记录，测试代码也要被测试）
 
@@ -74,6 +82,7 @@ e2e 四个负向夹具逐一断言错误码；META 自校准 2 例验证测试 h
 | 4 | 视口 scene 重建窗口竞态（旧 scene 校验新 xfrc） | e2e E_XFRC_LEN 误报 | sceneMsg 同步预挂 + _building 窗口补摆 |
 | 5 | seek 跨越中途 scene 不补发 | 同上根因之二 | parseSimrec 记 sceneEvents，seek 按序补发 |
 | 6 | revision 重建重置相机 | e2e camMoved=true | 仅首次自动取景 |
+| 7 | **revision 校验过严（要求 ≥1）→ 拒收 a3 全部真样例** | 用 a4 适配层直接 parse 艾皮安三份真 `.simrec`，全部 `E_REVISION` | 回查协议 §2.1 无初值约束 → 放宽为 ≥0 整数（JS+Python 双端）；补 JS 3 例 / Python 3 例单测；新增 `test/verify_a3_samples.mjs`（31 项）固化为回归 |
 
 ## 凭证纪律（方案 B 制度化）
 
@@ -85,6 +94,13 @@ e2e 四个负向夹具逐一断言错误码；META 自校准 2 例验证测试 h
 
 - e2e 夹具的摆动是**回放调度测试信号**（正弦），不是物理仿真；物理真值验证走
   asset-convert 的 MuJoCo 对照链路（FE-CONVERT-001 两级判据）
-- 锚点 4 的 simplecore 侧目前是同 schema 替身夹具；真实双引擎交叉回放待艾皮安 a3
-  录制件到位后补（已向其请求样例）
+- 锚点 4 的 simplecore 侧 e2e 目前仍是同 schema 替身夹具；**真实 a3 录制件已在解析层通过**：
+  `test/verify_a3_samples.mjs` 用 a4 适配层 parse 艾皮安三份真 `.simrec`（mujoco_clean 34 state /
+  mujoco_solver_warning 2 state 12 条 solver_warning / simplecore_track 27 state），31 项全 PASS；
+  浏览器侧「同视口双引擎交叉回放」待 b10 数据面接入后补
+- a3 真样例的 `seq` 是**降采样跳号**（mujoco_clean 步进 3），适配层报 32 条 `W_SEQ_GAP` **警告**
+  不报错（丢帧是警告）；`mujoco_solver_warning.simrec` 的 solver_warning 内嵌在 state.events 里，
+  payload 键名 `{body, disp_m, speed_mps, hint}` 与 a4 校验口径一致（hint 为未知键，忽略）
+- a3 真样例 `scene` 里带了 `effective_option`（艾皮安已说明：M1a 版仍在 scene，后续挪 meta）；
+  a4 `validateScene` **逐字段 require 不遍历白名单**，未知键原样保留不拒绝 → 扩展键可放心放 meta
 - WSMessageSource 未做真实 WS 服务端联调（M1 开发期载体，接口与 File 源同一消费面已单测）
