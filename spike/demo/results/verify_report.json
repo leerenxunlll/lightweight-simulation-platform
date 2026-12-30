@@ -1,7 +1,7 @@
 {
  "mode": "demo_verify",
  "url": "http://127.0.0.1:8901/index.html",
- "generated_at": "2026-12-30T07:43:56.362Z",
+ "generated_at": "2026-12-30T12:57:44.797Z",
  "summary": {
   "total": 30,
   "pass": 30,
@@ -17,7 +17,7 @@
   "geomNodes": 0,
   "frames": 1080,
   "duration": 5.399999999999907,
-  "fps": 85,
+  "fps": 83,
   "checks": {
    "seqContinuous": true,
    "worldSlotOk": true,
@@ -246,9 +246,9 @@
    "name": "四个时刻截图内容不同（回放在动，不是静止图/纯动画）",
    "pass": true,
    "detail": {
-    "d01": 315,
-    "d12": 315,
-    "d23": 316
+    "d01": 319,
+    "d12": 321,
+    "d23": 317
    }
   },
   {
@@ -343,7 +343,7 @@
    "detail": {
     "playing1": {
      "playing": true,
-     "t": 0.40769999998807915
+     "t": 0.40850000000000003
     },
     "playing2": {
      "playing": false
