@@ -118,3 +118,37 @@
 - T4 曾误诊「site motor 推力未映射 freejoint」，经 efc_force 明细更正为摩擦 max 语义（API-024），误诊过程保留供 UX 参考。
 - 控制算法（级联飞控、混控实证、推力分配、梯形规划、PD+积分驻车、SVD IK、接触判分）全部自写；资产出处见文首。
 - P1 三条复测（B6/B7/B8）判据就绪，dev/ai-pian 最新 e5ede9e 仍为资产管线，等修复通知即测。
+
+---
+
+## 二·补2 · C-02 lulusim 证据虚挂更正（v1.7 终裁退回，2026-12-30）
+
+严过关 0f3b0bd 终裁：v2 的 C-02「带载 60g」**虚挂**——SO-101 资产 gripper body
+有显式 `<inertial mass="0.087">`（assets/so101_platform.xml L167），MuJoCo 质量
+聚合对显式 mass body **忽略子 geom mass**：`add_geom(mass=0.06)` 后总质量差
+实测 =0.0000，负载没进动力学，「开/关双 0.00mm」是假 PASS。我的标签串描述的
+工况实际不存在。此为 MuJoCo 显式 mass 优先级知识盲区，如实记录为第二个反面教材
+（第一个=31mm 穿桌污染）。
+
+**重做（c_group_retest_v3.py，判据 v1.7）**，整改对齐终裁四条：
+1. 挂法改「无显式 mass 子 body + density 折算」：`gripper.add_body(name=
+   'payload_body', pos=[0,0,-0.06])` + BOX geom `density=0.06/(8*0.02³)`
+   → 质量差实测 **0.060000kg**（before 84.70545 / after 84.76545）落盘。
+2. 证据含**总质量差分断言**（payload_mass_before/after/delta_kg + assert）——
+   v1.8 审计「带载类必须质量差」预对接。
+3. **qfrc_gravcomp 三段序列** ON→OFF→ON = **0.7147/0.0000/0.7145**（与严过关
+   示范值逐位吻合）——通道活性证据，补上「双 0.00 缺活性」的洞；每段读量前
+   重取 `arm._view._m/_d`（口径⑦：recompile 替换对象，旧句柄读缓存值）。
+4. C-01 收编 get_tcp↔site 一致性断言（实测 gap=0.0m，双值落盘）——严过关
+   代测项（0/1.7e-18m）转正进我的 v3。
+
+结果：C-01/02/03/04 全 PASS，criteria 统一 **QA-M1-LIB-001 v1.7**，证据目录
+evidence_lulusim/ 重刷（commit_sha=c9f4ad6），v1.7 审计工具自测 30/32（仅
+C-05/07 归 b5）。**诚实声明**：带载工况下封装路径漂移仍 0.00mm——v1.6 已裁
+SO-101 轻载高增益判别力弱、不可替代 showcase 主口径，v3 的价值在「负载真实
+进入动力学 + 通道活性可证」，而非用 SO-101 证伪 gravcomp；ON/OFF 双 0 的
+区分度证据以严过关 showcase 主口径（1.03/7.75mm）为准。
+
+同类假设自查：T4 的 cube/cart geom mass 挂在**新建无显式 mass body**（合法，
+且 T4 判分不依赖负载精度）；裸基线 c_group_retest 挂 showcase palm 已由严过关
+硬证 0.060000 生效——除 v2 C-02 外无第二处虚挂。

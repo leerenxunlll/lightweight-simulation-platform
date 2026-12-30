@@ -24,7 +24,7 @@
 
 | 能力 | API | 凭证 |
 |---|---|---|
-| 引擎无关场景模型与纯 API 搭建 | `Scene()`：`add_ground/add_table/add_object/add_track/add_car/add_quad(进行中#37)/place_robot/mount_sensor` + `save`/`load_scene`（JSON） | `tests_lulusim/test_b1_scene.py`；FR-23 |
+| 引擎无关场景模型与纯 API 搭建 | `Scene()`：`add_ground/add_table/add_object/add_track/add_car/place_robot/mount_sensor` + `save`/`load_scene`（JSON）；`add_quad` 进行中（#37，MuJoCo 真动力学路线） | `tests_lulusim/test_b1_scene.py`；FR-23 |
 | 双内核自动路由（能力缺失显式报错） | `Sim(scene)`，`engine="auto"/"mujoco"/"simplecore"`，查 `sim.engine_name/capabilities` | `test_a2_mujoco.py` / `test_a2_simplecore.py` |
 | 统一状态读取/指令下发 | `read_state()/read_sensor()/command()/step()` | 同上；`NameNotFoundError` 带可用名清单（B9） |
 | 录制与回放 | `sim.run(t, record="x.simrec")` → `lulusim.parse_simrec()` | `test_a3_record.py`；快照协议 v1.0-frozen |
@@ -49,8 +49,8 @@
 
 - `python -m lulusim.live --preset so101|track --port 8675`：WS 推帧（scene/state）+ 8 条控制上行命令（pause/resume/step/reset/set_rate/set_ctrl/set_wheels/status），每条命令必回 `ack`。
 - 安全红线已过测试线复核：**只绑 127.0.0.1（非回环启动即拒）+ WS 握手 Origin 白名单（403 E_ORIGIN）**（93d72ad，QA 实测）；`/health` 可探活；端口占用友好报错（280a696）。
-- 浏览器 3D 页面（three.js 直渲）：`node spike/demo/serve.mjs --with-live` 一条命令起页面+自动拉起仿真服务（**前端 #42，dev/qian-duanfang e33b931，合入 main 前用两步法**）。preset 自动发现（so101/track，quad 即将加入）；track 场景当前无 3D 几何体（占位提示+灰度面板，设计行为）；页面上**关节/轮速指令按钮 V1 不做**，控制走 Python API；paused 为全局态。
-- 前端实测参考（2026-12-30）：真流页面 60 FPS、下行 ~59–60Hz、RTT 1–2ms（verify_live 31/31 PASS）。口径：**视口为示意渲染，物理以引擎为准**。
+- 浏览器 3D 页面（three.js 直渲）：`node spike/demo/serve.mjs --with-live` **一条命令起页面+自动拉起仿真服务（已合入 main，c9f4ad6）**。preset 自动发现（so101/track，quad 即将加入；/health 已带 presets 注册表，c7f25fb）；已在跑的后端标 external 直接复用；track 场景当前无 3D 几何体（占位提示+灰度面板，设计行为）；页面上**关节/轮速指令按钮 V1 不做**，控制走 Python API；**paused/rate 为服务进程级全局态（契约 ARCH-RT-001 v0.1.3 §5.1 裁决，d44a4a2 已入 main），页面按服务端真值校准**。
+- 前端实测参考（2026-12-30）：真流页面 60 FPS、下行 ~59–60Hz、RTT 1–2ms（verify_live 真服务 **31/31 PASS**；外部隔离环境交叉复跑一致：so101 open→scene 3ms/state 15ms、track 7/8ms）。口径：**视口为示意渲染，物理以引擎为准**。
 
 ### 1.6 性能（引用制，产品部不加工）
 
@@ -72,11 +72,11 @@
 
 ## 3. 已知限制（诚实列表，汇总各线报告）
 
-1. **无人机库内 API 未落地**：`--preset` 当前仅 `so101/track`；`Scene.add_quad / command("drone","thrusts") / --preset quad` 由 #37 实施中，合入前 quickstart §3 为占位（M0 实证：悬停 ±2.5cm 见 spike/showcase）。
+1. **无人机库内 API 未落地**：`--preset` 当前仅 `so101/track`；quad 由 #37 实施中，**路线为 MuJoCo 真动力学**（艾皮安 2026-12-30 更正，此前 SimpleCore 运动学预告作废）：`Scene.add_quad(name,pos,target)` + `robot.set_ctrl({"t1".."t4"})`（单位 N，每电机 0..6N 超限 clamp），live 不加新命令，`--preset quad`（建议 8677）。合入前 quickstart §3 为占位（M0 实证：spike/showcase 悬停 ±2.5cm；T3 外部验收线 2.10cm）。
 2. **硬件非理想参数包（FR-27）未交付**：噪声注入点已预留（`noise_hook`，默认 None，与基线比特级一致），参数包本体在 b9/b10（M1b/M1c）。
 3. **圈数/完赛判定 API 未落地**（B3）：需按弧长自解缠绕，参考 `spike/simplecore/demo_line_follow.py` 圈数逻辑。
 4. **B14 运行时场景编辑不完整**：backend 层 `edit_scene` 已起步，Sim 门面与 set_option 在 b6（进行中）；GUI 拖拽依赖它。
-5. **实时服务为 alpha**：单进程多客户端、无鉴权（靠回环+Origin 兜底）；一条命令 `--with-live` 在前端 #42（e33b931）合入 main 前是两步法；页面 V1 无关节/轮速指令按钮（控制走 Python API）、paused 全局态、track 无 3D 几何（占位+灰度面板）；GLB 需先跑一次转换器（serve.mjs 三层提示给补法，V1 不自动转换）。
+5. **实时服务为 alpha**：单进程多客户端、无鉴权（靠回环+Origin 兜底）；一条命令 `--with-live` 已合入 main（c9f4ad6，隔离复跑凭证齐）；页面 V1 无关节/轮速指令按钮（控制走 Python API）、**paused/rate 进程级全局态（契约 v0.1.3 §5.1）**、track 无 3D 几何（占位+灰度面板）；GLB 需先跑一次转换器（serve.mjs 三层提示给补法，V1 不自动转换）。
 6. **URDF 导入为 spike 形态**：`spike/asset-convert`（mjcf_convert）已工程化验证，但**产品化导入向导 = FR-24（M2）**；V1 用户拿到的是包内预置资产 + Scene JSON。
 7. **曲线/回放工具面窄（B5）**：V1 有 `.simrec` 逐帧读 API，无内置绘图；曲线面板属 M2 GUI。
 8. **四旋翼混控符号/坐标系（B13）**：verify_mixer 已存在，符号约定文档化与 T3 复测在测试线进行中（QA-M1-LIB-001 C 组）。
@@ -95,4 +95,4 @@
 
 ---
 
-*维护：产品与项目部。更新触发：#37 quad 合入、#41 性能数字交付、#42 --with-live 合入、M1 出口发布。*
+*维护：产品与项目部。更新触发：#37 quad 合入、#41 性能数字交付、M1 出口发布。（#42 --with-live 已合入 main c9f4ad6，本文件与 README/quickstart 已按一条命令定稿，2026-12-30 产品部复跑横幅/`/api/presets` 实证）*

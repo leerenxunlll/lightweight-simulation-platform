@@ -116,3 +116,25 @@ GIT_SSH_COMMAND="ssh -o ConnectTimeout=25 -o HostName=ssh.github.com \
   日常开发机不改全局配置。
 
 纪律不变：commit 后 5 分钟内 push（V1-RELEASE-PLAN §4）；push 失败先跑上面的诊断，别干等。
+
+## 8. 测试证据纪律（CTO 令，源自 QA-M1-LIB-001 v1.7 终裁实证，2026-12-30）
+
+以下四条由严过关 C 组终裁实测确立，**全员（研发自测 / 测试出证 / 外部视角）一体适用**：
+
+1. **带载类证据必须带「总质量差分断言」**（负载假挂坑）：向**已有显式 mass/inertial 的 body**
+   用 MjSpec `add_geom(mass=…)` 挂负载，MuJoCo 质量聚合会**忽略 geom mass**——负载不入动力学，
+   「带载通过」为假（实证：SO-101 gripper inertial mass=0.087，挂 60g 总质量差 =0.0000）。
+   正确挂法：**无显式 mass 的子 body + density 折算**或资产侧无 mass body；出证前必须断言
+   `model.body_mass.sum()` 差 == 预期负载质量（实证差 =0.060000kg）。
+2. **「0 告警 / 0 穿透」类断言一律配防永真自检**：收紧阈值或直写穿透必须能报出，证明通道活；
+   否则该 0 不可信（C-07 与 C 组终裁均按此执行）。
+3. **`read_state().events` 是排空式（取即清）**：「全流程 0 告警」类对照必须**循环收集** events
+   而非只在结尾读一次（结尾单次读只能看到最后一帧之后的事件，恒 0 是假绿）。口径正文由
+   艾皮安写死进 l5-api-draft。
+4. **验证 recompile 类 API（`set_gravcomp` 等 spec+recompile 路径）生效性，读物理量前必须重取
+   句柄**：recompile 会**替换 model/data 对象**，闭包旧 `arm._view._m/_d` 读到的是编译前缓存值
+   （实证假象：OFF=0.7147 旧值残留，非平台缺陷）。
+
+关联裁决：**C-05（B11 独立证据）并入 C-07 注销**（CTO 2026-12-30）——注入→`solver_warning`
+面已由 C-07 29 项等价覆盖（含阈值翻转/双后端/双值 payload/防永真自检），C-05 独立重采无新增
+判别力；台账保留条目并注「由 C-07 承接」，M1b 放行评审引用 C-07 证据目录即可。

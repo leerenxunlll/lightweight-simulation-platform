@@ -8,5 +8,7 @@ wait_until_reached / safe_descend（61 采样扫掠，复用 showcase A7 方法�
 from .primitives import (
     fk, ik, safe_descend, servo_to_pose, wait_until_reached,
 )
+from .quad import QuadController, QuadParams
 
-__all__ = ["fk", "ik", "servo_to_pose", "wait_until_reached", "safe_descend"]
+__all__ = ["fk", "ik", "servo_to_pose", "wait_until_reached", "safe_descend",
+           "QuadController", "QuadParams"]
