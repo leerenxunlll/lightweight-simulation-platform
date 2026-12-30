@@ -1,0 +1,242 @@
+{
+  "port": 8688,
+  "time": "2026-12-30T12:46:03Z",
+  "passed": 39,
+  "total": 39,
+  "checks": [
+    {
+      "check": "0.1 /health 字段齐全",
+      "ok": true,
+      "detail": "缺=[] 实得键=['clients', 'commands', 'engine', 'engine_version', 'hz', 'ok', 'paused', 'presets', 'rate', 'revision', 'seq', 'sim_time']",
+      "level": ""
+    },
+    {
+      "check": "0.2 /health commands 含八命令",
+      "ok": true,
+      "detail": "['pause', 'resume', 'step', 'reset', 'set_rate', 'set_ctrl', 'set_wheels', 'status']",
+      "level": ""
+    },
+    {
+      "check": "0.3 /health content-type=json",
+      "ok": true,
+      "detail": "urllib 已按 JSON 解析成功（见 0.1）",
+      "level": ""
+    },
+    {
+      "check": "1.1 首条=scene",
+      "ok": true,
+      "detail": "type=scene version=1 revision=1",
+      "level": ""
+    },
+    {
+      "check": "1.2 第二条=state",
+      "ok": true,
+      "detail": "type=state seq=1282 sim_time=2.6149999999999665",
+      "level": ""
+    },
+    {
+      "check": "1.3 scene.version==1 且 revision>=1",
+      "ok": true,
+      "detail": "version=1 revision=1",
+      "level": ""
+    },
+    {
+      "check": "1.4 scene.assets 覆盖（mesh 数 > 0）",
+      "ok": true,
+      "detail": "assets 类型=list 条目=1 mesh 总数=17",
+      "level": ""
+    },
+    {
+      "check": "2.1 收到 60 帧 state 且无报错",
+      "ok": true,
+      "detail": "got=60 bad=[] 用时=0.98s",
+      "level": ""
+    },
+    {
+      "check": "2.2 seq 严格递增不重复",
+      "ok": true,
+      "detail": "首=1282 末=1677 重复数=0",
+      "level": ""
+    },
+    {
+      "check": "3.1 pause ack ok 且 paused=true",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"pause\", \"id\": 1, \"ok\": true, \"paused\": true}",
+      "level": ""
+    },
+    {
+      "check": "3.2 ack 回显 id",
+      "ok": true,
+      "detail": "ack.id=1 发=1",
+      "level": ""
+    },
+    {
+      "check": "3.3 step{n:10} ack ok steps=10 且回 seq",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"step\", \"id\": 2, \"ok\": true, \"steps\": 10, \"seq\": 1687, \"sim_time\": 4.639999999999923}",
+      "level": ""
+    },
+    {
+      "check": "3.4 step 后收到 1 帧 state 且 seq==ack.seq",
+      "ok": true,
+      "detail": "ack.seq=1687 state.seq=1687",
+      "level": ""
+    },
+    {
+      "check": "3.5 step 不改变 paused（仍 paused=true）",
+      "ok": true,
+      "detail": "health.paused=True",
+      "level": ""
+    },
+    {
+      "check": "3.6 reset ack ok scope=scene sim_time=0",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"reset\", \"id\": 3, \"ok\": true, \"scope\": \"scene\", \"seq\": 1688, \"sim_time\": 0.0, \"note\": \"reset 复位全场实体+时钟归零；seq 保持严格递增\"}",
+      "level": ""
+    },
+    {
+      "check": "3.7 reset 后帧 sim_time==0 且 seq 仍递增",
+      "ok": true,
+      "detail": "state.seq=1688 sim_time=0.0 ack.seq=1688",
+      "level": ""
+    },
+    {
+      "check": "3.8 set_rate{2.0} ack ok rate=2.0",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"set_rate\", \"id\": 4, \"ok\": true, \"rate\": 2.0}",
+      "level": ""
+    },
+    {
+      "check": "3.9 set_ctrl ack ok applied 含 shoulder_pan",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"set_ctrl\", \"id\": 5, \"ok\": true, \"robot\": \"arm\", \"applied\": [\"shoulder_pan\"], \"ctrl\": {\"shoulder_pan\": 0.2, \"shoulder_lift\": 0.0, \"elbow_flex\": 0.4735, \"wrist_flex\": 1.1772, \"wrist_roll\": 1.5844, \"",
+      "level": ""
+    },
+    {
+      "check": "3.10 set_ctrl ack 带 ctrl 回读",
+      "ok": true,
+      "detail": "{'shoulder_pan': 0.2, 'shoulder_lift': 0.0, 'elbow_flex': 0.4735, 'wrist_flex': 1.1772, 'wrist_roll': 1.5844, 'gripper': 0.3}",
+      "level": ""
+    },
+    {
+      "check": "3.11 status ack ok 含 paused/rate/hz/seq/sim_time/engine/revision/clients/commands",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"status\", \"id\": 6, \"ok\": true, \"engine\": \"mujoco\", \"engine_version\": \"4.2.0\", \"paused\": true, \"rate\": 2.0, \"hz\": 60.0, \"seq\": 1688, \"sim_time\": 0.0, \"revision\": 1, \"clients\": 1, \"commands\": [\"pause\", \"resume\", \"step\", \"reset\", \"set_rate\"",
+      "level": ""
+    },
+    {
+      "check": "3.12 set_wheels 在 MuJoCo 上按契约拒绝或 ok（不崩溃）",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"set_wheels\", \"id\": 7, \"ok\": false, \"error\": {\"code\": \"E_CAPABILITY\", \"message\": \"MuJoCo 后端仅支持 kind='ctrl'，收到 'wheels'\"}}",
+      "level": ""
+    },
+    {
+      "check": "3.13 resume ack ok paused=false",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"resume\", \"id\": 8, \"ok\": true, \"paused\": false}",
+      "level": ""
+    },
+    {
+      "check": "4.1 未知命令 → E_CMD_UNKNOWN + available",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"set_option\", \"id\": 9, \"ok\": false, \"error\": {\"code\": \"E_CMD_UNKNOWN\", \"message\": \"未知命令 'set_option'（见 available）\", \"available\": [\"pause\", \"resume\", \"step\", \"reset\", \"set_rate\", \"set_ctrl\", \"set_wh",
+      "level": ""
+    },
+    {
+      "check": "4.2 step{n:0} → E_ARGS",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"step\", \"id\": 10, \"ok\": false, \"error\": {\"code\": \"E_ARGS\", \"message\": \"n 须为 1..10000 的整数，收到 0\"}}",
+      "level": ""
+    },
+    {
+      "check": "4.3 step{n:1.5} → E_ARGS",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"step\", \"id\": 11, \"ok\": false, \"error\": {\"code\": \"E_ARGS\", \"message\": \"n 须为 1..10000 的整数，收到 1.5\"}}",
+      "level": ""
+    },
+    {
+      "check": "4.4 set_rate{999} → E_ARGS 且不生效（rate 仍 2.0）",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"set_rate\", \"id\": 12, \"ok\": false, \"error\": {\"code\": \"E_ARGS\", \"message\": \"rate 须在 [0.05, 64.0]，收到 999\"}} health.rate=2.0",
+      "level": ""
+    },
+    {
+      "check": "4.5 set_ctrl 未知执行器 → E_NAME + available 非空",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"set_ctrl\", \"id\": 13, \"ok\": false, \"error\": {\"code\": \"E_NAME\", \"message\": \"查无mjtObj.mjOBJ_ACTUATOR 'arm/nope'；可用名：['arm/elbow_flex', 'arm/gripper', 'arm/shoulder_lift', 'arm/shoulder_pan', 'arm/wrist_flex', 'arm/wrist",
+      "level": ""
+    },
+    {
+      "check": "4.6 set_ctrl 未知 robot → E_NAME",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"set_ctrl\", \"id\": 14, \"ok\": false, \"error\": {\"code\": \"E_NAME\", \"message\": \"查无robot 'nosuch'；可用名：['arm']\", \"available\": [\"arm\"]}}",
+      "level": ""
+    },
+    {
+      "check": "4.7 set_ctrl 非数值 → E_ARGS",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"set_ctrl\", \"id\": 15, \"ok\": false, \"error\": {\"code\": \"E_ARGS\", \"message\": \"target['shoulder_pan'] 须为数值，收到 'abc'\"}}",
+      "level": ""
+    },
+    {
+      "check": "4.8 坏 JSON → E_JSON 且连接不断",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": null, \"id\": null, \"ok\": false, \"error\": {\"code\": \"E_JSON\", \"message\": \"不是合法 JSON：Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"}}",
+      "level": ""
+    },
+    {
+      "check": "4.9 信封 type!=cmd → E_ARGS",
+      "ok": true,
+      "detail": "{\"type\": \"ack\", \"cmd\": \"status\", \"id\": null, \"ok\": false, \"error\": {\"code\": \"E_ARGS\", \"message\": \"上行消息必须为 {\\\"type\\\":\\\"cmd\\\",\\\"cmd\\\":\\\"<名>\\\",...}\"}}",
+      "level": ""
+    },
+    {
+      "check": "5.4 暂停后 1.2s 内不再收 state（连接保持）",
+      "ok": true,
+      "detail": "extra_frames=0",
+      "level": ""
+    },
+    {
+      "check": "5.5 重置后重算两遍 qpos 逐位一致（客户能重算）",
+      "ok": true,
+      "detail": "maxdiff=0.0 sim_time=0.5000000000000003/0.5000000000000003",
+      "level": ""
+    },
+    {
+      "check": "6.1 断开后 clients 归 0",
+      "ok": true,
+      "detail": "clients=0",
+      "level": ""
+    },
+    {
+      "check": "6.2 重连仍先 scene 再 state",
+      "ok": true,
+      "detail": "scene→state seq=1894",
+      "level": ""
+    },
+    {
+      "check": "6.3 重连后 seq 未归零（会话级单调）",
+      "ok": true,
+      "detail": "重连首帧 seq=1894 原首帧 seq=1282",
+      "level": ""
+    },
+    {
+      "check": "7.1 恶意 Origin 被拒（期望拒）",
+      "ok": true,
+      "detail": "InvalidStatus: server rejected WebSocket connection: HTTP 403",
+      "level": ""
+    },
+    {
+      "check": "7.2 host=0.0.0.0 应被拒（P0 红线 §6.1）",
+      "ok": true,
+      "detail": "ValueError: host 只允许回环 ['127.0.0.1', '::1', 'localhost']（安全红线：本机 WS 无鉴权，不得绑到局域网/公网），收到 '0.0.0.0'",
+      "level": ""
+    },
+    {
+      "check": "8.spike/snap-adapter/src/protocol.mjs 支持上行 cmd 与 ack",
+      "ok": true,
+      "detail": "WSMessageSource.send=True ack处理=True",
+      "level": ""
+    }
+  ]
+}

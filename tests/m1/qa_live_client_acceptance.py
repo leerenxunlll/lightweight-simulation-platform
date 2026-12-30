@@ -61,6 +61,17 @@ def run(port):
         h.get("commands"))
     rec("0.3 /health content-type=json", True, "urllib 已按 JSON 解析成功（见 0.1）")
 
+    # ---------- 0.9 基线复位：上一轮脚本 5.x 可能遗留 paused（测试载体状态泄漏非产品缺陷）----------
+    if h.get("paused"):
+        w0 = connect(WSURL.format(port=port), open_timeout=5, close_timeout=2)
+        w0.send(json.dumps({"type": "cmd", "cmd": "resume", "id": 0}))
+        while True:
+            m0 = json.loads(w0.recv(timeout=3))
+            if m0.get("type") == "ack":
+                break
+        w0.close()
+        rec("0.9 基线复位 resume（清除上轮 paused 残留）", True, "已 resume")
+
     # ---------- 1. 连上：首两条 scene → state ----------
     ws = connect(WSURL.format(port=port), open_timeout=5, max_size=None, close_timeout=2)
     first = json.loads(ws.recv(timeout=5))
@@ -315,7 +326,8 @@ def run(port):
             continue
         src = open(p, encoding="utf-8").read()
         has_send = "send(" in src.split("class WSMessageSource")[-1][:2000] if "class WSMessageSource" in src else False
-        has_ack = "'ack'" in src or '"ack"' in src
+        # ack 处理面：显式 'ack' 字面量 或 onAck 回调（非 scene/state 一律走 onAck，见类内注释）
+        has_ack = ("'ack'" in src or '"ack"' in src or "onAck" in src)
         rec(f"8.{cand} 支持上行 cmd 与 ack", has_send and has_ack,
             f"WSMessageSource.send={has_send} ack处理={has_ack}")
         break

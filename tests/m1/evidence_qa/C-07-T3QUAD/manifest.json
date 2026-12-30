@@ -1,0 +1,10 @@
+{
+ "result_json": "result_json.json",
+ "commit_sha": "2c3007e8c933ec0b4deeb397072d5b3374f9b281",
+ "tested_commit": "033dbc5865b501fd188065fe12b5cbeea88f790a",
+ "criteria": "QA-M1-LIB-001 v1.7",
+ "solver_warning_count": 0,
+ "checks_passed": 15,
+ "checks_total": 15,
+ "solver_warning_events_file": "solver_warning_events.jsonl"
+}

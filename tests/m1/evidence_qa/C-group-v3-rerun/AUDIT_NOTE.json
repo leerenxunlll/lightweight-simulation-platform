@@ -1,0 +1,19 @@
+{
+ "audit_by": "yan-guoguan QA-M1-C-EVIDENCE-001 v1.7",
+ "scope": "C-02 only（独立重跑抽查，其余目录未拷属预期红非缺陷）",
+ "rerun_source": "lulu-wt-qaapi@54b7538 user-tests/m1/c_group_retest_v3.py C-02",
+ "tested_code_state": "qa-v1-verify @ c9f4ad6 (main)",
+ "audit_result_C02": "9/9 checks 全绿",
+ "values_match_yanapi_report": {
+  "mass_delta_kg": 0.06,
+  "qfrc": [
+   0.7147,
+   0.0,
+   0.7145
+  ],
+  "drift_on_mm": 0.0,
+  "drift_off_mm": 0.0
+ },
+ "semantic_note": "manifest/result commit_sha=54b7538 为 yan-api 脚本提交态（Ev 从工作区 HEAD 重写），被测代码态 c9f4ad6 在重跑中未保留——沿用 v2 已提示的语义偏差，v1.8 审计加'LULUSIM_ROOT 被测 SHA 必须落键'test_field",
+ "verdict": "C-02 lulusim 路径补证成立（虚挂已修，真带载+通道活性实证）；ON/OFF 双 0.00mm 判别力弱声明维持——区分度主口径仍以 showcase 臂 1.03/7.75mm 为准"
+}

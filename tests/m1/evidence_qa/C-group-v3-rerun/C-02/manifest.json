@@ -1,0 +1,9 @@
+{
+  "result_json": "result_json.json",
+  "commit_sha": "54b7538b85b92bd82fb15b3126785b12c72c8eed",
+  "palm_trajectory": "tcp_trajectory.jsonl",
+  "qfrc_gravcomp_sequence": "qfrc_gravcomp_sequence.jsonl",
+  "palm_steady_error_mm": 0.0,
+  "load_case_kp300_1200_60g": "so101 lulusim default ctrlrange kp300~1200, payload 60g/0.06kg via subbody+density (mass_delta=0.060000kg)",
+  "payload_mass_delta_kg": 0.06
+}
