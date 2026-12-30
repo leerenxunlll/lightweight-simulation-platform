@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lulusim"
-version = "0.1.0.dev0"
+version = "0.1.0b0"
 description = "噜噜轻量化竞赛仿真平台：pip 可安装的机器人仿真 Python 库（双内核：SimpleCore 运动学 + MuJoCo 接触动力学）"
 readme = "README.md"
 requires-python = ">=3.11"
