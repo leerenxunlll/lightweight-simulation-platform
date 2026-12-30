@@ -126,6 +126,38 @@ class Sim:
              "option_log": list(getattr(self._handle.impl, "option_log", []) or [])}
         return m
 
+    # ---- B11 / API-021a sanity 阈值（可配置可查询，三方会签承诺） ----
+    @property
+    def sanity_thresholds(self) -> dict:
+        """当前生效 sanity 阈值（程序化可读）：
+        `{"enabled","disp_m","speed_mps","bounds","bounds_explicit",
+           "bounds_margin_m","headroom_m"}`；`bounds` 已解析为
+        `[xmin,xmax,ymin,ymax,zmin,zmax]`（场景自动推导 + 外扩，或显式给定）。
+        """
+        fn = getattr(type(self._backend), "sanity_thresholds", None)
+        if fn is None:
+            return {}
+        return fn(self._backend, self._handle)
+
+    def set_sanity_thresholds(self, **changes) -> dict:
+        """运行时改 sanity 阈值（未知名 → NameNotFoundError 带可用键列表）。
+
+        可改键：enabled / disp_m / speed_mps / bounds / bounds_margin_m / headroom_m。
+        `bounds=None` 恢复「按场景声明自动推导」；返回新生效 dict（可断言）。
+        """
+        from .core import sanity as _sanity
+        impl = self._handle.impl
+        cur = getattr(impl, "sanity_thresh_obj", None) or self.scene.sanity
+        new_th = _sanity.apply_changes(cur, changes)
+        resolved = _sanity.effective_thresholds(self.scene, new_th)
+        impl.sanity_thresh_obj = new_th
+        fn = getattr(type(self._backend), "set_sanity_thresholds", None)
+        if fn is not None:
+            fn(self._backend, self._handle, resolved)
+        else:
+            impl.sanity = resolved
+        return resolved
+
     # ---- L5 机器人门面（M1b b1：场景放机器人后的控制/查询入口） ----
     def robot(self, name: str):
         """按场景名取机器人门面对象（B6/B8/B9/G2/G6）。

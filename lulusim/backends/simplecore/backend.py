@@ -14,11 +14,13 @@ noise_hook（b9 苏算子注入点，已批预留）：默认 None；None 路径
 """
 from __future__ import annotations
 
+import logging
 import math
 import time
 
 import numpy as np
 
+from ...core import sanity as _sanity
 from ...core.types import (
     CapabilityError, Command, NameNotFoundError, Scene, State,
 )
@@ -36,6 +38,8 @@ _CAPS = Capabilities(
     contact_dynamics=False, raycast=False, render_rgb=False,
     runtime_edit=False,                # M1a 声明 False（批复③：缺能力显式报错）
 )
+
+_LOG = logging.getLogger("lulusim.sanity")
 
 
 class _Session:
@@ -100,6 +104,7 @@ class _Session:
         self.seq = 0
         self.events: list[dict] = []
         self.noise_hook = None           # b9 注入点（苏算子会签后启用）
+        self.sanity: dict | None = None  # B11/API-021a 生效阈值（可查）
 
     # ---- 状态拼序 ----
     def qpos_layout(self) -> list[str]:
@@ -168,15 +173,48 @@ class SimpleCoreBackend:
     def load_scene(self, scene: Scene) -> Handle:
         self._sessions += 1
         sess = _Session(scene)
+        sess.sanity = _sanity.effective_thresholds(scene, scene.sanity)
         return Handle(backend=self.name, session_id=self._sessions,
                       revision=1, impl=sess)
 
+    # ---- B11 / API-021a sanity 阈值（与 MuJoCo 后端同接口） ----
+    def sanity_thresholds(self, h: Handle) -> dict:
+        h.check_valid()
+        return dict(h.impl.sanity or {})
+
+    def set_sanity_thresholds(self, h: Handle, thresholds: dict) -> None:
+        h.check_valid()
+        h.impl.sanity = dict(thresholds)
+
     def step(self, h: Handle, n: int = 1) -> None:
         h.check_valid()
-        t0 = time.perf_counter()
-        h.impl.world.step(n)
-        h.impl.tick_ms = (time.perf_counter() - t0) * 1000.0
-        h.impl.seq += 1
+        sess: _Session = h.impl
+        th = sess.sanity
+        if th is None:
+            th = _sanity.effective_thresholds(sess.scene, sess.scene.sanity)
+            sess.sanity = th
+        # B11 / API-021a：与 MuJoCo 后端同一判定（core.sanity），逐物理步监测
+        # 自由体（FreeBody）三类越界；seq 语义对齐 = 已执行物理步数（每步 +1）。
+        # 小车（运动学）不参与位移/速度 sanity（车速≈0.3m/s 量级，越界由 track
+        # out_of_bounds 判定）；仅当显式 bounds 给定时才检查其位置。
+        for _ in range(n):
+            prev = {name: (b.x, b.y, b.z) for name, b in sess.bodies.items()}
+            t0 = time.perf_counter()
+            sess.world.step(1)
+            sess.tick_ms = (time.perf_counter() - t0) * 1000.0
+            sess.seq += 1
+            for name, b in sess.bodies.items():
+                payload = _sanity.evaluate(
+                    body=name, pos=(b.x, b.y, b.z), prev_pos=prev[name],
+                    vel=(b.vx, b.vy, b.vz), thresholds=th)
+                if payload is not None:
+                    sess.events.append({
+                        "seq": sess.seq, "sim_time": float(sess.world.time),
+                        "kind": "solver_warning", "payload": payload,
+                    })
+                    _LOG.warning(_sanity.format_warning(
+                        seq=sess.seq, sim_time=float(sess.world.time),
+                        payload=payload))
 
     def read_state(self, h: Handle) -> State:
         h.check_valid()

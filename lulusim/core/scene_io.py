@@ -31,13 +31,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .types import Entity, GeomSpec, Pose, Scene, SensorSpec, SolverOptions
+from .types import (
+    Entity, GeomSpec, Pose, Scene, SensorSpec, SanityThresholds, SolverOptions,
+)
 
 SCENE_SCHEMA_VERSION = 1
 PROTOCOL_VERSION = 1                 # 快照协议 §2.1 约定代数（当前 v1）
 
 _OPTION_FIELDS = ("timestep", "integrator", "noslip_iterations", "impratio",
                   "cone", "iterations", "ls_iterations")
+_SANITY_FIELDS = ("enabled", "disp_m", "speed_mps", "bounds",
+                  "bounds_margin_m", "headroom_m")
 
 
 def _geom_to_dict(g: GeomSpec | None) -> dict | None:
@@ -69,12 +73,18 @@ def scene_to_dict(scene: Scene) -> dict:
         })
     sensors = [{"type": s.type, "name": s.name, "owner": s.owner,
                 "params": s.params} for s in scene.sensors]
+    sn = scene.sanity if scene.sanity is not None else SanityThresholds()
     return {
         "type": "lulusim.scene",
         "schema_version": SCENE_SCHEMA_VERSION,
         "protocol_version": PROTOCOL_VERSION,
         "name": scene.name,
         "options": opts,
+        "sanity": {"enabled": bool(sn.enabled), "disp_m": float(sn.disp_m),
+                   "speed_mps": float(sn.speed_mps),
+                   "bounds": None if sn.bounds is None else [float(v) for v in sn.bounds],
+                   "bounds_margin_m": float(sn.bounds_margin_m),
+                   "headroom_m": float(sn.headroom_m)},
         "entities": entities,
         "sensors": sensors,
     }
@@ -95,8 +105,17 @@ def scene_from_dict(doc: dict) -> Scene:
     unknown = set(opts_raw) - set(_OPTION_FIELDS)
     if unknown:
         raise ValueError(f"场景文件含未知求解参数键：{sorted(unknown)}")
+    sn_raw = doc.get("sanity")
+    sanity = None
+    if sn_raw is not None:
+        bad = set(sn_raw) - set(_SANITY_FIELDS)
+        if bad:
+            raise ValueError(f"场景文件含未知 sanity 阈值键：{sorted(bad)}")
+        sanity = SanityThresholds(**{k: sn_raw.get(k) for k in _SANITY_FIELDS
+                                     if k in sn_raw})
     scene = Scene(name=doc.get("name", "scene"),
-                  options=SolverOptions(**{k: opts_raw.get(k) for k in _OPTION_FIELDS}))
+                  options=SolverOptions(**{k: opts_raw.get(k) for k in _OPTION_FIELDS}),
+                  sanity=sanity)
     for ed in doc.get("entities", []):
         pose = ed.get("pose") or {}
         e = Entity(

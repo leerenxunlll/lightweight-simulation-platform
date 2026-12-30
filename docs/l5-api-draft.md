@@ -117,6 +117,8 @@ integrator implicitfast→euler → 默认必抛错且列全字段（`test_b1_sc
 | `sim.snapshot_with_diagnostics()` | dict | 含 `engine_tick_ms`（GUI 性能面板；不进确定性哈希） |
 | `sim.scene_message()` | dict | 协议 §2.1 scene 消息（**字段严格按 v1.0-frozen，不加非协议键**）；`revision` 初值 = 1（协议 v1.0.1 澄清，≥1 整数） |
 | `sim.scene_meta()` | dict | `.simrec` meta 扩展位：`effective_option` + `option_log`（G1 可校验落点） |
+| `sim.sanity_thresholds` | dict（**API-021a 已交付**） | 可查询：`{enabled, disp_m, speed_mps, bounds[6], bounds_explicit, bounds_margin_m, headroom_m}`（见 §2.11） |
+| `sim.set_sanity_thresholds(**changes)` | dict（API-021a） | 可配置运行时改阈值（未知键 → `NameNotFoundError` 带可用键）；`bounds=None` 恢复自动推导 |
 | `sim.engine_version` | str | 由 backend 暴露（L2–L5 零引擎 import，纪律单测校验） |
 | `sim.start_record(path, task_id=None) / stop_record()` | path 必须 `.simrec` | 首行 scene+meta |
 | `sim.run(seconds, record=None, hz=60.0)` | — | 物理步长与渲染节拍解耦；返回录制路径 |
@@ -228,6 +230,55 @@ LulusimError
 自动取景：`_frameScene` 剔除地面 plane（`userData.isGroundPlane`）再算包围盒，
 并按视锥反解距离；不改协议、不改 scene 消息。
 
+### 2.11 B11 / API-021a sanity 阈值与 `solver_warning` payload（**P1 硬门禁，已交付 b5**）
+
+契约 §2c 增补判据（三方会签生效）：**等价注入使任一 body 位置越场景界/高度超界
+（阈值可配置可查询）→ 必须收到 `solver_warning`**；对照 = 正常全流程 0 告警。
+会签承诺落地：**payload 增加 `threshold` 字段使双值可程序化读** + 触发时双值并排打印。
+
+**L2 新类型 `SanityThresholds`（`lulusim.SanityThresholds`，`Scene(sanity=...)`）**：
+
+| 字段 | 默认 | 含义 |
+|---|---|---|
+| `enabled` | `True` | 显式 `False` 才静默（默认开；静默失败违反总则②） |
+| `disp_m` | `1.0` | 单步自由体位移阈值 m（B11 原口径） |
+| `speed_mps` | `50.0` | 自由体速度阈值 m/s（B11 原口径） |
+| `bounds` | `None` | 场景物理合理界 `(xmin,xmax,ymin,ymax,zmin,zmax)` 世界系 m；**None=按场景声明自动推导**（仅声明几何面：地面视觉半宽/桌/障碍/物块 AABB ∪ 机器人基座 ±0.5m/高 0.6m） |
+| `bounds_margin_m` | `1.0` | 自动推导时 x/y/zmin 外扩 m |
+| `headroom_m` | `3.0` | 自动推导时 **zmax 外扩 m**（室内净空/飞行高度上限——防止正常 1m 悬停飞行被误判「高度超界」） |
+
+- **配置**：`Scene(sanity=SanityThresholds(...))`（场景级，随场景文件存盘 schema
+  `"sanity"` 字段，round-trip byte 一致）或 `sim.set_sanity_thresholds(**changes)` 运行时改；
+- **查询**：`sim.sanity_thresholds`（每次新 dict；`bounds` 为**解析后** 6 元，
+  `bounds_explicit` 标是否显式给定）；`bounds=None` 复原自动推导；
+  未知名 → `NameNotFoundError` 带 6 个可用键（B9 纪律）；非法值（bounds 形状/倒置、
+  disp/speed ≤0、margin/headroom <0）→ `ValueError`；
+- **判定**（`core/sanity.py::evaluate`，**双后端共用同一纯函数**，不写第二套）：
+  每物理步对每个 free 关节体算 `disp/speed` 与三轴位置越界，任一越界 → events
+  `kind="solver_warning"` + `logging`（`lulusim.sanity`，WARNING 级，行内**双值并排**：
+  `越界物理量 bounds.z 实测 8.000 m vs 阈值 3.000 m（超出 5.000 m）`）；
+- **payload 形状**（既有键全部保留 = 超集，旧消费者/旧断言不破）：
+
+```json
+{"body": "cube", "disp_m": 0.0, "speed_mps": 0.0, "position_m": [0.45, 0.35, 8.0],
+ "threshold": {"disp_m": 1.0, "speed_mps": 50.0, "bounds": [-6,6,-6,6,-1,22]},
+ "violations": [{"kind": "bounds", "axis": "z", "measured": 8.0, "threshold": 3.0, "excess": 5.0}],
+ "hint": "…API-021a…"}
+```
+
+  `violations[].kind ∈ {"disp","speed","bounds"}`（bounds 带 `axis`），逐条含
+  `measured` 与 `threshold` 两值 + `excess`；`threshold` 三键为当前生效阈值快照。
+- **seq 语义澄清（SimpleCore 对齐）**：SimpleCore `step(n)` 改逐物理步计 seq
+  （原一次 `step(n)` 只 +1）——与 MuJoCo「每物理步 +1」一致，事件 seq 语义跨引擎统一；
+  SimpleCore 仅对自由体（FreeBody）做位移/速度/bounds 判定（小车越界仍走 track
+  `out_of_bounds`，不重复定义）。
+- **实测**（`tests_lulusim/test_b5_api021a.py`，15 例）：越高度界注入 z=zmax+5 → 必报
+  且 `violations[0]={kind:"bounds",axis:"z",measured,threshold,excess}` 逐值对得上；
+  越 x 界必报；速度 >50m/s 旧路径仍带 threshold；正常臂 400 步 / 2m/s 场内滑行 60 步
+  0 告警；改阈值同注入判定翻转（报→不报→恢复自动推导再报）；日志双值并排
+  （caplog 断言实测值+阈值数字）；SimpleCore 同判定（含 enabled=False 关闭）；
+  场景文件 round-trip 带 sanity。
+
 ### 2.6 任务层原语（L4，M1b b5/b7，**草案不落码**）
 
 `robot.ik(target, frame="tcp"|"palm")`  默认 `"tcp"`（批复①e；`palm` 显式且
@@ -267,3 +318,6 @@ Handle 失效机制：`Handle.invalidated` + `check_valid()`（B14 负向用例�
 - v0.4（M1b 体验缺口交付）：新增 §2.10 scene.assets 出口（协议已有字段填值：
   name==geom.mesh 带前缀 / url=glb/短名.glb / triangles=mesh_facenum / license 就地判定 /
   出口覆盖防线）；取景判断落字（协议冻结不加字段，修消费端首帧取景剔除 plane）。
+- v0.5（b5 API-021a 交付）：新增 §2.11 `SanityThresholds`（可配置可查询）+ `solver_warning`
+  payload 增 `threshold`/`violations`/`position_m`（会签承诺）；SimpleCore seq 改逐物理步；
+  双后端共用 `core/sanity.py` 判定；场景文件 schema 增 `sanity` 字段。

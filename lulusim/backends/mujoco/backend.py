@@ -19,12 +19,14 @@ noise_hook（b9 注入点）：默认 None，None 路径零额外状态。
 """
 from __future__ import annotations
 
+import logging
 import time
 from pathlib import Path
 
 import mujoco
 import numpy as np
 
+from ...core import sanity as _sanity
 from ...core.types import (
     CapabilityError, Capabilities, Command, Entity, NameNotFoundError,
     OptionConflictError, Scene, SolverOptions, State,
@@ -67,9 +69,9 @@ _CONE = {
 _MERGE_FIELDS = ("noslip_iterations", "impratio", "cone", "integrator",
                  "iterations", "ls_iterations")
 
-# B11 sanity 阈值（契约 B11：>1m/步、>50m/s）
-_SANITY_DISP_M = 1.0
-_SANITY_SPEED_MPS = 50.0
+# B11 sanity 阈值定义/判定在 L2 `core/sanity.py`（双后端共用同一判定，不写第二套）；
+# 阈值可配置可查询：Scene(sanity=SanityThresholds(...)) / sim.set_sanity_thresholds。
+_LOG = logging.getLogger("lulusim.sanity")
 
 
 def _geom_size(shape: str, size) -> list[float]:
@@ -112,6 +114,7 @@ class _Session:
         self._prev_free: dict[int, np.ndarray] = {}
         self.renderer = None
         self.migration_report = None      # 最近一次 recompile 的按名迁移报告（B14）
+        self.sanity: dict | None = None   # B11/API-021a 生效阈值（可查；load_scene 填）
 
     def robot_view(self, name: str):
         """L5 Robot 门面的实现对象（`RobotView`，引擎细节全在 L1）。"""
@@ -376,14 +379,30 @@ class MuJoCoBackend:
         sess = _Session(scene, spec, model, data)
         sess.robot_prefix = prefixes
         sess.option_log = log
+        sess.sanity = _sanity.effective_thresholds(scene, scene.sanity)
         return Handle(backend=self.name, session_id=self._sessions,
                       revision=1, impl=sess)
+
+    # ---- B11 / API-021a sanity 阈值（可配置可查询） ----
+    def sanity_thresholds(self, h: Handle) -> dict:
+        h.check_valid()
+        return dict(h.impl.sanity or {})
+
+    def set_sanity_thresholds(self, h: Handle, thresholds: dict) -> None:
+        h.check_valid()
+        h.impl.sanity = dict(thresholds)
 
     # ---- 步进（B11 sanity 包装） ----
     def step(self, h: Handle, n: int = 1) -> None:
         h.check_valid()
         sess: _Session = h.impl
         m, d = sess.model, sess.data
+        th = sess.sanity
+        if th is None:
+            th = _sanity.effective_thresholds(sess.scene,
+                                              getattr(sess.scene, "sanity", None)
+                                              or _sanity.SanityThresholds())
+            sess.sanity = th
         # freejoint 表：(qpos_adr, dof_adr, body_id)
         # 注意方向：jnt_bodyid[joint]→body；body_jntadr 是反向映射（误用会
         # 把 joint 索引当 body 索引，B9 同族静默错指——实测踩过）
@@ -396,19 +415,20 @@ class MuJoCoBackend:
             mujoco.mj_step(m, d)
             sess.tick_ms = (time.perf_counter() - t0) * 1000.0
             sess.seq += 1
-            # B11：自由体单步位移/速度 sanity（API-017/API-021 同族覆盖）
+            # B11 / API-021a：自由体三类越界（单步位移 / 速度 / 越场景物理合理界）
+            # 判定在 L2 core.sanity（双后端同一判定）；不中断仿真，绝不静默。
             for qa, da, bid in frees:
-                disp = float(np.linalg.norm(d.qpos[qa:qa + 3] - prev[qa]))
-                speed = float(np.linalg.norm(d.qvel[da:da + 3]))
-                if disp > _SANITY_DISP_M or speed > _SANITY_SPEED_MPS:
-                    bname = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, bid) or f"body{bid}"
+                bname = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, bid) or f"body{bid}"
+                payload = _sanity.evaluate(
+                    body=bname, pos=d.qpos[qa:qa + 3], prev_pos=prev[qa],
+                    vel=d.qvel[da:da + 3], thresholds=th)
+                if payload is not None:
                     sess.events.append({
                         "seq": sess.seq, "sim_time": float(d.time),
-                        "kind": "solver_warning",
-                        "payload": {"body": bname, "disp_m": disp,
-                                    "speed_mps": speed,
-                                    "hint": "疑似接触穿透/数值爆炸：检查 TCP 偏置与初始位形（B6/B8）"},
+                        "kind": "solver_warning", "payload": payload,
                     })
+                    _LOG.warning(_sanity.format_warning(
+                        seq=sess.seq, sim_time=float(d.time), payload=payload))
         # 位置导出刷新（实测坑）：mj_step = step1（在 t 求值）+ step2（积分到 t+dt）
         # → 步后 d.xpos/site_xpos/geom_xpos 仍是 **上一步** 的值，与 d.qpos 错 1 帧
         # （so101 肩 0.5rad 下 get_tcp 滞后 1.4mm；2mm 级判据与协议 state 的

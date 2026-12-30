@@ -140,6 +140,56 @@ class SolverOptions:
     ls_iterations: int | None = None
 
 
+@dataclass
+class SanityThresholds:
+    """B11 / API-021a sanity 阈值（**可配置可查询**；`Scene(sanity=...)` 设定，
+    `sim.sanity_thresholds` 查询，`sim.set_sanity_thresholds(...)` 运行时可改）。
+
+    自由体（freejoint body）逐物理步监测三类越界：
+      - `disp_m`：单步位移 > 阈值（默认 1.0m，疑似接触穿透/数值爆炸）
+      - `speed_mps`：速度 > 阈值（默认 50.0m/s，同族）
+      - `bounds`：位置越出场景物理合理界（自由体位置超界/高度超界，API-021a）
+    触发 → events `kind="solver_warning"`（payload 带 `threshold` 双值可程序化读）
+    + 日志双值并排打印；不中断仿真（契约 B11：绝不静默，用户自行处理）。
+
+    场景界 `bounds = (xmin,xmax,ymin,ymax,zmin,zmax)`（世界系，m）：
+      None = **按场景声明自动推导**（地面视觉半宽/桌/障碍/物块/机器人基座 AABB
+      并集 → x/y/zmin 外扩 `bounds_margin_m`，zmax 外扩 `headroom_m`（室内层高/
+      飞行高度上限，默认 3.0m——防把正常 1m 悬停飞行误判为「高度超界」）；
+      见 `core/sanity.py::resolve_bounds`）。
+    """
+    enabled: bool = True
+    disp_m: float = 1.0
+    speed_mps: float = 50.0
+    bounds: tuple[float, float, float, float, float, float] | None = None
+    bounds_margin_m: float = 1.0
+    headroom_m: float = 3.0          # 自动推导 zmax 的外扩（室内净空 / 飞行高度上限）
+
+    def __post_init__(self):
+        if self.bounds is not None:
+            b = tuple(float(v) for v in self.bounds)
+            if len(b) != 6:
+                raise ValueError(
+                    "SanityThresholds.bounds 须为 (xmin,xmax,ymin,ymax,zmin,zmax) 6 元，"
+                    f"收到 {self.bounds!r}")
+            if not (b[0] < b[1] and b[2] < b[3] and b[4] < b[5]):
+                raise ValueError(f"SanityThresholds.bounds 上下界倒置/相等：{b}")
+            self.bounds = b
+        if not (self.disp_m > 0 and self.speed_mps > 0):
+            raise ValueError("SanityThresholds.disp_m / speed_mps 须为正")
+        if self.bounds_margin_m < 0:
+            raise ValueError("SanityThresholds.bounds_margin_m 须 ≥0")
+        if self.headroom_m < 0:
+            raise ValueError("SanityThresholds.headroom_m 须 ≥0")
+
+    def as_dict(self) -> dict:
+        return {"enabled": bool(self.enabled), "disp_m": float(self.disp_m),
+                "speed_mps": float(self.speed_mps),
+                "bounds": None if self.bounds is None else [float(v) for v in self.bounds],
+                "bounds_margin_m": float(self.bounds_margin_m),
+                "headroom_m": float(self.headroom_m)}
+
+
 class Scene:
     """平台统一场景模型（FR-23 建场地/放机器人/挂传感器/物件摆放）。
 
@@ -147,9 +197,11 @@ class Scene:
     序列化 save/load 在 M1a 后续提交落地（场景=可序列化文件，契约 §1 缺口③）。
     """
 
-    def __init__(self, name: str = "scene", options: SolverOptions | None = None):
+    def __init__(self, name: str = "scene", options: SolverOptions | None = None,
+                 sanity: SanityThresholds | None = None):
         self.name = name
         self.options = options or SolverOptions()
+        self.sanity = sanity or SanityThresholds()   # B11/API-021a 阈值（可查可调）
         self.entities: list[Entity] = []
         self.sensors: list[SensorSpec] = []
         self._next_id = 1                # id 0 保留给 world（协议 §0.5）

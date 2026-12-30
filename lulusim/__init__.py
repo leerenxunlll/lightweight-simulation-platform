@@ -17,7 +17,7 @@ assets=L3 / tasks=L4 / sensors=L3 / record=快照 / noise=非理想参数（M1b�
 本 __init__ 为 L5 门面 re-export（B1/API-006 导出面完整）。
 """
 from .core.types import (
-    Scene, Pose, SolverOptions, State, Command, Capabilities,
+    Scene, Pose, SolverOptions, SanityThresholds, State, Command, Capabilities,
     LulusimError, NameNotFoundError, CapabilityError, OptionConflictError,
 )
 from .sim import Sim, __version__
@@ -25,7 +25,7 @@ from .robot import Robot
 from .record import parse_simrec
 
 __all__ = [
-    "Sim", "Scene", "Pose", "SolverOptions", "State", "Command", "Capabilities",
-    "Robot", "LulusimError", "NameNotFoundError", "CapabilityError",
-    "OptionConflictError", "parse_simrec", "__version__",
+    "Sim", "Scene", "Pose", "SolverOptions", "SanityThresholds", "State",
+    "Command", "Capabilities", "Robot", "LulusimError", "NameNotFoundError",
+    "CapabilityError", "OptionConflictError", "parse_simrec", "__version__",
 ]
