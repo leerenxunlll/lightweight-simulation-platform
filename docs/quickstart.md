@@ -170,7 +170,7 @@ python examples/quad_hover.py
   qc.step((0.0, 0.0, pos[2] + 0.5))                 # 相对现值爬升 0.5m
   ```
 
-- **推力单位牛顿 N**：不想用 helper 也可直接 `sim.robot("drone").set_ctrl({"t1":2.0,"t2":2.0,"t3":2.0,"t4":2.0})`（每电机 0..6N，超限自动 clamp；悬停≈2.01N/电机，820g 机体）。
+- **推力单位牛顿 N**：不想用 helper 也可直接 `sim.robot("drone").set_ctrl({"t1":2.0,"t2":2.0,"t3":2.0,"t4":2.0})`（每电机 0..6N，超限静默 clamp 不发事件——终裁口径见契约 ARCH-RT-001 v0.1.4 §2.2，读 `state.ctrl`/`get_ctrl()` 回显生效值对账；悬停≈2.01N/电机，820g 机体）。
 - **姿态/位置可读**：`read_state()` 的 qpos 中 drone 段 7 维——命名从 `sim.scene_message()["qpos_layout"]` 读（`<joint>.x/y/z/qw/qx/qy/qz`），勿裸切下标。
 - **混控可查询**：`qc.verify_against()` 返回执行器名单 / 4×4 混控矩阵 / 参数 / 质量 / 悬停前馈——符号约定不用猜（V1 查询面即此，`get_mixer` 不承诺）。
 - **实时看飞行**：`python -m lulusim.live --preset quad`（8677），或直接用下面的 §4 一条命令——serve 缺省已含三选（so101/track/quad，main 6d743e7），页面选择器出 quad 选项。
