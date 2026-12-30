@@ -313,7 +313,32 @@ class RobotView:
                 "migration": rep.as_dict()}
 
     # ---- B8 自碰撞 / 穿透检查 ----
+    def _geom_mine(self, gid: int) -> bool:
+        """geom 是否属于本机器人——归因走 **body 名前缀**，不走 geom 名。
+
+        教训（API-031 落码实测）：MJCF 资产里大量碰撞 geom 无名，引擎自动命名
+        "geom32"——按 geom 名判前缀会把 arm/gripper 下的无名 geom 误归 scene。
+        body 才是命名空间单元（G1：prefix = robot 名 + "/"，子 body 逐级继承）。
+        """
+        bn = mujoco.mj_id2name(self._m, mujoco.mjtObj.mjOBJ_BODY,
+                               int(self._m.geom_bodyid[gid]))
+        if bn and bn.startswith(self.prefix):
+            return True
+        # 无名 body（引擎 "body-1" 类）兜底：父链上溯一级再判
+        bid = int(self._m.geom_bodyid[gid])
+        while bid > 0:
+            bn = mujoco.mj_id2name(self._m, mujoco.mjtObj.mjOBJ_BODY, bid)
+            if bn:
+                return bn.startswith(self.prefix)
+            bid = int(self._m.body_parentid[bid])
+        return False
+
     def contact_pairs(self, *, include_scene: bool = True) -> list[dict]:
+        """接触对（dist<0 = 穿透）。每条带 `scope` 归因（API-031 裁定）：
+        "robot"=本体↔本体 / "robot_scene"=本体↔场景 / "scene"=场景↔场景
+        （与本机器人无关——穿桌注入/reset 后残留的 table↔cube 类静止对）。
+        归因按 geom 所属 body 名前缀（无名 geom 的坑见 _geom_mine）。
+        include_scene=False 只返回机器人相关对（本体↔本体 + 本体↔场景）。"""
         out = []
         for i in range(self._d.ncon):
             c = self._d.contact[i]
@@ -321,19 +346,27 @@ class RobotView:
                                    int(c.geom1)) or f"geom{c.geom1}"
             g2 = mujoco.mj_id2name(self._m, mujoco.mjtObj.mjOBJ_GEOM,
                                    int(c.geom2)) or f"geom{c.geom2}"
-            if not include_scene and not (g1.startswith(self.prefix)
-                                          or g2.startswith(self.prefix)):
+            mine1 = self._geom_mine(int(c.geom1))
+            mine2 = self._geom_mine(int(c.geom2))
+            if not include_scene and not (mine1 or mine2):
                 continue
+            scope = ("robot" if (mine1 and mine2)
+                     else "robot_scene" if (mine1 or mine2) else "scene")
             out.append({"g1": g1, "g2": g2, "dist_m": float(c.dist),
-                        "penetration": bool(c.dist < 0)})
+                        "penetration": bool(c.dist < 0), "scope": scope})
         return out
 
-    def penetration_report(self) -> dict:
-        pairs = self.contact_pairs()
+    def penetration_report(self, *, include_scene: bool = True) -> dict:
+        """穿透报告（API-031）：默认口径不动（include_scene=True 全量对），但每
+        对带 scope 归因；顶层新增 `worst_robot_m`（只取机器人相关对的最深穿透，
+        无则 0.0）——外部判「机器人是否穿透」不再被场景静止对污染。"""
+        pairs = self.contact_pairs(include_scene=include_scene)
         peps = [p for p in pairs if p["penetration"]]
         worst = min((p["dist_m"] for p in peps), default=0.0)
+        worst_robot = min((p["dist_m"] for p in peps
+                           if p["scope"] != "scene"), default=0.0)
         return {"n_contacts": len(pairs), "n_penetrations": len(peps),
-                "worst_m": worst, "pairs": peps}
+                "worst_m": worst, "worst_robot_m": worst_robot, "pairs": peps}
 
     def check_self_collision(self, qpos: dict | None = None) -> dict:
         """B8：给定位形（默认当前）→ 设 qpos → mj_forward → 穿透报告。
@@ -504,8 +537,12 @@ class RobotView:
         """B10 safe_descend / A7 扫掠：关节空间线性插值 samples 点，逐点 FK +
         穿透检查（复用 showcase 61 采样方法）。读无副作用。
 
+        API-031 正解：只查**机器人相关**接触对（include_scene=False）——场景
+        静止对（table↔cube 微穿等）与本体的运动无关，混进来会让空旷目标也
+        blocked（架构师 main 实测：blocked_at=table↔cube）。
+
         返回 {"samples", "n_penetrations", "worst_m", "first_hit", "pairs"}；
-        first_hit = {"index": i, "t": 0..1, "g1","g2","dist_m"} | None。
+        first_hit = {"index": i, "t": 0..1, "g1","g2","dist_m","scope"} | None。
         """
         if samples < 2:
             raise ValueError("samples 须 ≥2（扫掠至少两点）")
@@ -524,7 +561,8 @@ class RobotView:
                 t = i / (samples - 1)
                 self._apply_joints({k: a[k] + t * (b[k] - a[k]) for k in keys})
                 mujoco.mj_forward(m, d)
-                rep = self.penetration_report()
+                # API-031：扫掠只看机器人相关接触（场景静止对不归因给运动）
+                rep = self.penetration_report(include_scene=False)
                 for pr in rep["pairs"]:
                     key = (pr["g1"], pr["g2"])
                     if key not in seen:

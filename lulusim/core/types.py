@@ -65,6 +65,14 @@ class Capabilities:
 
 
 # ---------------------------------------------------------------- 场景模型
+# 形状感知的 size 元素数（API-032 校验表；语义 = GeomSpec docstring，
+# 与 MuJoCo 引擎 size[3] 的映射由后端 _geom_size 封装）
+_SHAPE_SIZE_N = {"box": 3, "sphere": 1, "cylinder": 2, "capsule": 2, "plane": 2}
+_SHAPE_SIZE_HINT = {"box": "(hx,hy,hz) 半宽", "sphere": "(r,) 半径（也收标量 r）",
+                    "cylinder": "(r, half_height)", "capsule": "(r, half_length)",
+                    "plane": "(hx,hy) 视觉半宽"}
+
+
 @dataclass
 class GeomSpec:
     """参数化几何（G4：语义化构造器落到统一几何描述，用户不碰引擎枚举）。
@@ -75,11 +83,44 @@ class GeomSpec:
       cylinder: size=(r, half_height)
       capsule:  size=(r, half_length)
       plane:    size=(hx,hy) 视觉半宽（碰撞无限平面；仅地面用）
+    **构造即校验**（API-032）：shape 未知名 / size 元素数不符 / 非正值 →
+    ValueError（sphere 三元组=后两维会被引擎静默丢弃，比报错更危险，显式拒绝；
+    sphere 额外收标量 r——球体第一直觉写法）。
     """
     shape: Literal["box", "sphere", "cylinder", "capsule", "plane"]
     size: tuple[float, ...]
     rgba: tuple[float, float, float, float] = (0.7, 0.7, 0.7, 1.0)
     friction: tuple[float, float, float] = (0.8, 0.05, 0.01)
+
+    def __post_init__(self):
+        if self.shape not in _SHAPE_SIZE_N:
+            raise ValueError(f"未知 shape {self.shape!r}；可用："
+                             f"{sorted(_SHAPE_SIZE_N)}")
+        n = _SHAPE_SIZE_N[self.shape]
+        sz = self.size
+        if isinstance(sz, (int, float)) and not isinstance(sz, bool):
+            sz = (float(sz),) if n == 1 else None
+            if sz is None:
+                raise ValueError(f"{self.shape} size 须为 {n} 元 "
+                                 f"{_SHAPE_SIZE_HINT[self.shape]}，"
+                                 f"收到标量 {self.size!r}")
+        else:
+            try:
+                sz = tuple(float(v) for v in sz)
+            except (TypeError, ValueError):
+                raise ValueError(f"{self.shape} size 须为 {n} 元 "
+                                 f"{_SHAPE_SIZE_HINT[self.shape]}，"
+                                 f"收到 {self.size!r}") from None
+        if len(sz) != n:
+            extra = ("（sphere 只取 size[0]，后两维引擎静默丢弃——不会变椭球，"
+                     "故显式拒绝）" if self.shape == "sphere" and len(sz) > n
+                     else "")
+            raise ValueError(f"{self.shape} size 须为 {n} 元 "
+                             f"{_SHAPE_SIZE_HINT[self.shape]}，"
+                             f"收到 {self.size!r}{extra}")
+        if any(v <= 0 for v in sz):
+            raise ValueError(f"{self.shape} size 元素须 >0，收到 {self.size!r}")
+        self.size = sz
 
 
 @dataclass
@@ -280,6 +321,10 @@ class Scene:
             name = f"object_{k}"
         if pos is None:                       # API-029：裸 TypeError → 显式 ValueError
             raise ValueError("pos 不能为 None；省略该参数走默认放置，或传 [x,y,z]")
+        # API-032：sphere size 允许标量 r（第一直觉写法），归一为 (r,) 再入
+        # GeomSpec——其余形状的标量误用在 GeomSpec.__post_init__ 显式报错
+        if isinstance(size, (int, float)) and not isinstance(size, bool):
+            size = (float(size),)
         p = list(pos)
         if on is not None:
             target = self.get(on)

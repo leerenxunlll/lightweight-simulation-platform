@@ -95,8 +95,10 @@ class Robot:
     def contact_pairs(self, *, include_scene: bool = True) -> list[dict]:
         return self._view.contact_pairs(include_scene=include_scene)
 
-    def penetration_report(self) -> dict:
-        return self._view.penetration_report()
+    def penetration_report(self, *, include_scene: bool = True) -> dict:
+        """穿透报告（API-031）：pairs 每条带 scope 归因（robot/robot_scene/scene）；
+        顶层 `worst_robot_m` = 机器人相关对最深穿透（不被场景静止对污染）。"""
+        return self._view.penetration_report(include_scene=include_scene)
 
     def check_self_collision(self, qpos: dict[str, float] | None = None) -> dict:
         """B8：给定位形 → 穿透报告（读无副作用，恢复原状态）。"""
