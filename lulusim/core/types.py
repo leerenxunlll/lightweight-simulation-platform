@@ -278,6 +278,8 @@ class Scene:
             while f"object_{k}" in self._names:
                 k += 1
             name = f"object_{k}"
+        if pos is None:                       # API-029：裸 TypeError → 显式 ValueError
+            raise ValueError("pos 不能为 None；省略该参数走默认放置，或传 [x,y,z]")
         p = list(pos)
         if on is not None:
             target = self.get(on)
