@@ -47,13 +47,15 @@ physics_dt / reset / revision）。websockets 为可选依赖（pip install
 """
 from __future__ import annotations
 
+import errno
 import json
 import threading
 import time
 from typing import Iterable
 from urllib.parse import urlsplit
 
-__all__ = ["LiveServer", "preset_scene", "PRESETS", "COMMANDS"]
+__all__ = ["LiveServer", "preset_scene", "PRESETS", "COMMANDS",
+           "PortInUseError", "LOOPBACK_HOSTS"]
 
 # ---- 安全红线（ARCH-RT-001 v0.1.1-alpha §1 / §6；P0） ----
 # 只绑回环：host 只允许这三个值（不给 0.0.0.0 / 局域网地址留后门）。
@@ -86,6 +88,28 @@ _ERR_CODES = {
 
 class _BadArgs(Exception):
     """内部：参数非法（映射 ack E_ARGS）。"""
+
+
+class PortInUseError(OSError):
+    """启动时端口已被占用（POSIX EADDRINUSE 98 / Windows WSAEADDRINUSE 10048）。"""
+
+    def __init__(self, port: int, cause: OSError | None = None):
+        self.port = int(port)
+        self.cause = cause
+        super().__init__(
+            getattr(cause, "errno", None) or errno.EADDRINUSE,
+            f"端口 {self.port} 已被占用，请换 --port 其它端口，或先关闭占用该端口的进程")
+
+
+# 端口被占用的跨平台 errno 集合（POSIX 98 / Windows 10048）
+_EADDRINUSE_SET = {errno.EADDRINUSE, 10048}
+
+
+def _is_port_in_use(e: OSError) -> bool:
+    code = getattr(e, "errno", None)
+    if code is None:
+        code = getattr(e, "winerror", None)
+    return code in _EADDRINUSE_SET
 
 
 def _is_num(v) -> bool:
@@ -210,10 +234,15 @@ class LiveServer:
                 "lulusim.live 需要 websockets（pip install 'lulusim[realtime]'；"
                 "或 pip install websockets>=13）") from e
         self._ws_serve = _ws_serve
-        self._server = _ws_serve(
-            self._handler, self.host, self.port,
-            process_request=self._process_request,
-            ping_interval=20.0, ping_timeout=20.0)
+        try:
+            self._server = _ws_serve(
+                self._handler, self.host, self.port,
+                process_request=self._process_request,
+                ping_interval=20.0, ping_timeout=20.0)
+        except OSError as e:                          # 端口被占用 → 可读异常
+            if _is_port_in_use(e):
+                raise PortInUseError(self.port, e) from e
+            raise
         self.port = int(self._server.socket.getsockname()[1])
         t_srv = threading.Thread(target=self._server.serve_forever,
                                  name="lulusim-live-ws", daemon=True)
@@ -363,6 +392,7 @@ class LiveServer:
                 "revision": int(self.sim.revision),
                 "clients": len(self._clients),
                 "commands": list(COMMANDS),
+                "presets": list(PRESETS),   # 前端 preset 选择器读这里（不硬编码名单）
             }
 
     def _process_request(self, conn, request):
@@ -644,7 +674,15 @@ def main(argv: Iterable[str] | None = None) -> int:       # pragma: no cover
     sim = Sim(scene, engine=a.engine)
     srv = LiveServer(sim, host=a.host, port=a.port, hz=a.hz, rate=a.rate,
                      paused=a.paused, allow_origins=a.allow_origin)
-    srv.start()
+    try:
+        srv.start()
+    except PortInUseError as e:                       # 客户视角：不裸 traceback
+        print(f"[lulusim.live] 启动失败：{e}", flush=True)
+        return 3
+    except OSError as e:
+        print(f"[lulusim.live] 启动失败（网络）：{type(e).__name__}: {e}",
+              flush=True)
+        return 3
     print(f"[lulusim.live] WS   {srv.url}")
     print(f"[lulusim.live] HTTP {srv.health_url}")
     print(f"[lulusim.live] engine={sim.engine_name} {sim.engine_version} "

@@ -1,0 +1,414 @@
+{
+ "mode": "live_alpha_verify",
+ "generated_at": "2026-12-30T11:59:37.456Z",
+ "runs": [
+  {
+   "name": "mock",
+   "ws": "ws://127.0.0.1:16349/ws",
+   "health": {
+    "ok": true,
+    "engine": "mujoco",
+    "engine_version": "mock",
+    "pid": 34824,
+    "paused": false,
+    "rate": 1,
+    "hz": 60,
+    "seq": 0,
+    "sim_time": 0,
+    "revision": 1,
+    "clients": 0,
+    "mock": true,
+    "ws": "ws://127.0.0.1:16349/ws",
+    "slow": false,
+    "lagMs": 0,
+    "frames": 1080,
+    "dropped": 0
+   },
+   "snapshot": {
+    "loaded": true,
+    "sceneReady": true,
+    "states": 494,
+    "errors": [],
+    "connErrors": 0,
+    "warnings": 0,
+    "status": "open",
+    "statusLog": [
+     "idle",
+     "connecting",
+     "connecting",
+     "open",
+     "reconnecting",
+     "reconnecting",
+     "open"
+    ],
+    "acks": [
+     {
+      "type": "ack",
+      "cmd": "pause",
+      "id": 1,
+      "ok": true,
+      "paused": true
+     },
+     {
+      "type": "ack",
+      "cmd": "step",
+      "id": 2,
+      "ok": true,
+      "steps": 1,
+      "seq": 130
+     },
+     {
+      "type": "ack",
+      "cmd": "resume",
+      "id": 3,
+      "ok": true,
+      "paused": false
+     },
+     {
+      "type": "ack",
+      "cmd": "set_rate",
+      "id": 4,
+      "ok": true,
+      "rate": 2
+     },
+     {
+      "type": "ack",
+      "cmd": "set_rate",
+      "id": 5,
+      "ok": true,
+      "rate": 1
+     },
+     {
+      "type": "ack",
+      "cmd": "reset",
+      "id": 6,
+      "ok": true,
+      "scope": "scene",
+      "sim_time": 0,
+      "seq": 377
+     }
+    ],
+    "cmdErrors": [],
+    "hasScene": true,
+    "bodies": 11,
+    "rev": 1,
+    "connText": "已连接（实时）",
+    "connClass": "st-open",
+    "rtt": "12",
+    "hz": "85.9",
+    "tick": "0.4",
+    "seq": "494",
+    "seqStep": "1",
+    "slow": "否",
+    "slowBar": false,
+    "dropBar": false,
+    "dropTxt": "（第 1 次，0.0s 后重试）",
+    "maskHidden": true,
+    "errShown": false,
+    "errText": "",
+    "logLines": [
+     "ack · reset#6 · seq=377 · scope=scene",
+     "→ reset",
+     "ack · set_rate#5 · 1×",
+     "→ set_rate 1×",
+     "ack · set_rate#4 · 2×",
+     "→ set_rate 2×",
+     "ack · resume#3 · 已继续",
+     "→ resume",
+     "ack · step#2 · +1 步 · seq=130",
+     "→ step n=1"
+    ],
+    "btnPlay": {
+     "txt": "⏸ 暂停",
+     "disabled": false
+    },
+    "btnStepDisabled": false,
+    "btnResetDisabled": false,
+    "rateDisabled": false,
+    "ctlHint": "控制命令经 WS 发给仿真端（上行 cmd）",
+    "clk": "0.590",
+    "fps": "61",
+    "att": "1",
+    "reconnects": 1
+   }
+  },
+  {
+   "name": "mock_slow",
+   "ws": "ws://127.0.0.1:16350/ws",
+   "health": {
+    "ok": true,
+    "engine": "mujoco",
+    "engine_version": "mock",
+    "pid": 34324,
+    "paused": false,
+    "rate": 1,
+    "hz": 60,
+    "seq": 0,
+    "sim_time": 0,
+    "revision": 1,
+    "clients": 0,
+    "mock": true,
+    "ws": "ws://127.0.0.1:16350/ws",
+    "slow": true,
+    "lagMs": 0,
+    "frames": 1080,
+    "dropped": 0
+   },
+   "slow": "是",
+   "slowBar": true
+  },
+  {
+   "name": "mock_unreachable",
+   "status": "reconnecting",
+   "connText": "已断开 · 重连中…"
+  }
+ ],
+ "summary": {
+  "total": 23,
+  "pass": 23,
+  "fail": 0
+ },
+ "checks": [
+  {
+   "name": "连接建立前控制按钮为禁用（负向：不允许对未连接状态发命令）",
+   "pass": true,
+   "detail": {
+    "disabled": false,
+    "status": "open"
+   }
+  },
+  {
+   "name": "连接态：徽标「已连接（实时）」+ 状态 open + 连接遮罩消失",
+   "pass": true,
+   "detail": {
+    "status": "open",
+    "connText": "已连接（实时）",
+    "connClass": "st-open",
+    "maskHidden": true,
+    "log": [
+     "idle",
+     "connecting",
+     "connecting",
+     "open"
+    ]
+   }
+  },
+  {
+   "name": "连接态迁移序：idle → connecting → open（先「连接中」再「已连接」，不是一步到位）",
+   "pass": true,
+   "detail": [
+    "idle",
+    "connecting",
+    "connecting",
+    "open"
+   ]
+  },
+  {
+   "name": "scene 到达并构建：11 body / revision≥1 / 无协议错",
+   "pass": true,
+   "detail": {
+    "bodies": 11,
+    "rev": 1,
+    "errors": []
+   }
+  },
+  {
+   "name": "state 在流：states 持续增长且 engine_tick_ms 有读数",
+   "pass": true,
+   "detail": {
+    "states": 116,
+    "tick": "0.4"
+   }
+  },
+  {
+   "name": "RTT 有读数（心跳 = cmd status + ack id 回显算出）",
+   "pass": true,
+   "detail": {
+    "rtt": "1"
+   }
+  },
+  {
+   "name": "下行帧率有读数（≈60 帧/墙秒契约）",
+   "pass": true,
+   "detail": {
+    "hz": "60.8"
+   }
+  },
+  {
+   "name": "已连接后 4 个控制元素解除禁用",
+   "pass": true,
+   "detail": {
+    "btnPlay": false,
+    "step": false,
+    "reset": false,
+    "rate": false
+   }
+  },
+  {
+   "name": "⏸ 暂停：ack(paused:true) 到 + 按钮文案变「▶ 继续」+ 推帧停住（500ms 内 states 不增）",
+   "pass": true,
+   "detail": {
+    "pausedAck": {
+     "type": "ack",
+     "cmd": "pause",
+     "id": 1,
+     "ok": true,
+     "paused": true
+    },
+    "btnTxt": "▶ 继续",
+    "states": [
+     129,
+     129
+    ]
+   }
+  },
+  {
+   "name": "单步：ack(steps:1) 到，且恰好前进 1 帧（画面真的到位）",
+   "pass": true,
+   "detail": {
+    "stepAck": {
+     "type": "ack",
+     "cmd": "step",
+     "id": 2,
+     "ok": true,
+     "steps": 1,
+     "seq": 130
+    },
+    "statesBefore": 129,
+    "statesAfter": 130
+   }
+  },
+  {
+   "name": "▶ 继续：ack(paused:false) 到，推帧恢复、按钮文案回「⏸ 暂停」",
+   "pass": true,
+   "detail": {
+    "resumeAck": {
+     "type": "ack",
+     "cmd": "resume",
+     "id": 3,
+     "ok": true,
+     "paused": false
+    },
+    "btnTxt": "⏸ 暂停",
+    "states": [
+     130,
+     167
+    ]
+   }
+  },
+  {
+   "name": "倍速：ack(rate:2) 到，且下行帧率随之上升（> 1× 时的 60）",
+   "pass": true,
+   "detail": {
+    "rateAck": {
+     "type": "ack",
+     "cmd": "set_rate",
+     "id": 4,
+     "ok": true,
+     "rate": 2
+    },
+    "hz": "119.5"
+   }
+  },
+  {
+   "name": "⏮ 重置：ack(scope:scene, sim_time:0) 到 + sim_time 回 0 + seq 仍单调递增不归零",
+   "pass": true,
+   "detail": {
+    "resetAck": {
+     "type": "ack",
+     "cmd": "reset",
+     "id": 6,
+     "ok": true,
+     "scope": "scene",
+     "sim_time": 0,
+     "seq": 377
+    },
+    "clkBefore": "1.870",
+    "clkAfter": "0.155",
+    "seqBefore": "374",
+    "seqAfter": "407"
+   }
+  },
+  {
+   "name": "核对 reset 后无 E_SEQ_MONO / 协议错（视口接受新回合）",
+   "pass": true,
+   "detail": []
+  },
+  {
+   "name": "日志区有命令回执（ack 可见，含 id 回显）",
+   "pass": true,
+   "detail": [
+    "ack · reset#6 · seq=377 · scope=scene",
+    "→ reset",
+    "ack · set_rate#5 · 1×",
+    "→ set_rate 1×"
+   ]
+  },
+  {
+   "name": "状态条有 seq 步长读数（live 语义：seq=物理步数，不是丢帧）",
+   "pass": true,
+   "detail": {
+    "seqStep": "1"
+   }
+  },
+  {
+   "name": "断线：徽标进 reconnecting + 红条出现 + 按钮全部禁用（负向：断线时不能发命令）",
+   "pass": true,
+   "detail": {
+    "status": "reconnecting",
+    "connText": "已断开 · 重连中…",
+    "dropBar": true,
+    "dropTxt": "（第 1 次，0.5s 后重试）",
+    "disabled": true
+   }
+  },
+  {
+   "name": "自动重连成功：回 open、画面继续更新（states 增长）、重连计数 1、遮罩不在",
+   "pass": true,
+   "detail": {
+    "status": "open",
+    "states": [
+     407,
+     494
+    ],
+    "reconnects": 1,
+    "att": "1",
+    "maskHidden": true
+   }
+  },
+  {
+   "name": "重连后无 E_SEQ_MONO 报错（seq 跨重连仍递增，视口不拒绝）",
+   "pass": true,
+   "detail": []
+  },
+  {
+   "name": "全程无未捕获 JS 异常（pageerror = 0）",
+   "pass": true,
+   "detail": []
+  },
+  {
+   "name": "慢于实时：黄条出现 + 状态条「慢于实时 是」（engine_tick_ms=7.5 > 5ms 连续 ≥5 帧）",
+   "pass": true,
+   "detail": {
+    "slowBar": true,
+    "slow": "是",
+    "tick": "7.5"
+   }
+  },
+  {
+   "name": "负向：连不上时徽标是重连中（不是「已连接」）、按钮仍禁用、红条在",
+   "pass": true,
+   "detail": {
+    "status": "reconnecting",
+    "connText": "已断开 · 重连中…",
+    "disabled": true,
+    "dropBar": true
+   }
+  },
+  {
+   "name": "负向：连不上时控制命令发不出去（link.cmd 返回 false，不静默排队）",
+   "pass": true,
+   "detail": null
+  }
+ ]
+}

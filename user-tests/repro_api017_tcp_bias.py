@@ -7,8 +7,10 @@
 60g 物块被弹飞数米（本复现实测 x≈4.8m, y≈4.0m，落地）。
 
 运行：python user-tests/repro_api017_tcp_bias.py
-预期输出：BUG 复现成功（cube 距抓取点 > 1m）。若平台修复（TCP 查询 API/
-异常告警）后此脚本应改为断言"有告警或物块未飞"，作 CI 回归用例。
+【修复后断言反转口径（§2c B6 / C-01）】脚本已改为 CI 回归用例：
+  PASS 条件 = cube 距抓取点 <1.0m 或收到 solver_warning（落盘字段双值并排）；
+  缺陷未修时仍复现「物块被弹飞 (>1m) 且零告警」→ FAIL。
+  退出码仅辅助，裁决以落盘 result_json 字段（cube_distance_m / solver_warning_count）为准。
 """
 import os
 import sys
@@ -64,12 +66,30 @@ def main():
     go(np.array([0.52, 0.15, 0.481]), 2.5)   # 错误 Z_GRASP：指尖底 0.371，穿桌 29mm
     cube = d.qpos[ca:ca + 3]
     dist = float(np.hypot(cube[0] - 0.52, cube[1] - 0.15))
-    print(f"cube = {np.round(cube, 3)}  距抓取点 {dist:.2f} m")
-    if dist > 1.0:
-        print("BUG 复现成功：TCP 偏置估错 → 物块被弹飞（无任何报错/告警）")
-        return 0
-    print("未复现（平台可能已修复或环境差异）")
-    return 1
+    # 【C-01 证据落盘】不认退出码，读字段：cube 距离 + 告警计数（双值并排）
+    n_warn = int(np.sum(d.warning.number)) if hasattr(d, "warning") else 0
+    result = {
+        "case": "C-01",
+        "cube_xy": [float(cube[0]), float(cube[1])],
+        "cube_distance_m": dist,
+        "threshold_m": 1.0,
+        "solver_warning_count": n_warn,
+        "pass_criterion": "cube_distance < 1.0m OR solver_warning_count > 0",
+        "verdict": "PASS" if (dist < 1.0 or n_warn > 0) else "FAIL",
+    }
+    print(f"cube = {np.round(cube, 3)}  距抓取点 {dist:.2f} m  "
+          f"| 阈值 <1.0m 或 告警>0 | solver_warning={n_warn}")
+    # 证据 JSON（可被审计工具读取；证据目录由环境变量 CGROUP_EVIDENCE_DIR 指定）
+    ev = os.environ.get("CGROUP_EVIDENCE_DIR")
+    if ev:
+        os.makedirs(os.path.join(ev, "C-01"), exist_ok=True)
+        import json
+        with open(os.path.join(ev, "C-01", "result_json.json"), "w", encoding="utf-8") as f:
+            json.dump(result, f, ensure_ascii=False, indent=2)
+    print(f"判定 {result['verdict']}："
+          f"{'物块被弹飞（缺陷仍在）' if dist > 1.0 and n_warn == 0 else '收到告警或物块未飞'}")
+    # 退出码仅作辅助：0=PASS（距<1m 或收到告警），1=FAIL；裁决以落盘 result_json 字段为准
+    return 0 if (dist < 1.0 or n_warn > 0) else 1
 
 
 if __name__ == "__main__":

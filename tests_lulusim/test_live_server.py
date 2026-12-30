@@ -13,7 +13,7 @@ import urllib.request
 import pytest
 
 import lulusim
-from lulusim.live import LiveServer, preset_scene
+from lulusim.live import PRESETS, LiveServer, preset_scene
 
 ws_client = pytest.importorskip("websockets.sync.client")
 
@@ -355,6 +355,9 @@ def test_health_endpoint_returns_json(arm_server):
     assert doc["ok"] is True and doc["engine"] == "mujoco"
     assert doc["engine_version"]
     assert doc["paused"] is True and doc["revision"] == 1
+    # preset 注册表出口（钱端方 V1 选择器读这里，不硬编码）
+    assert doc["presets"] == list(PRESETS)
+    assert "so101" in doc["presets"] and "track" in doc["presets"]
 
 
 # ---------------------------------------------------------------- 11. SimpleCore 循迹
@@ -519,3 +522,34 @@ def test_allow_origin_extra_is_exact_match(arm_server):
         assert ei.value.response.status_code == 403
     finally:
         srv.stop()
+
+
+# ================================================================ 14. 端口占用友好提示
+def test_port_in_use_raises_readable_error_and_cli_exits_cleanly(capsys):
+    """客户视角：端口被占用时不裸 traceback——start() 抛 PortInUseError（可读
+    中文提示），CLI 打一行「启动失败：端口 N 已被占用…」并返回非 0 码。"""
+    import socket
+    from lulusim import live
+    from lulusim.live import PortInUseError
+
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    s.listen(1)
+    port = s.getsockname()[1]
+    try:
+        sim = lulusim.Sim(preset_scene("track"))
+        srv = LiveServer(sim, port=port, paused=True)
+        with pytest.raises(PortInUseError) as ei:
+            srv.start()
+        msg = str(ei.value)
+        assert "已被占用" in msg and str(port) in msg, msg
+        assert ei.value.port == port
+        assert isinstance(ei.value, OSError)
+
+        rc = live.main(["--preset", "track", "--port", str(port)])
+        out = capsys.readouterr().out
+        assert rc == 3, rc
+        assert "启动失败" in out and "已被占用" in out and str(port) in out
+        assert "Traceback" not in out
+    finally:
+        s.close()

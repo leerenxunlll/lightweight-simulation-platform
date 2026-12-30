@@ -1,15 +1,24 @@
 // ============================================================================
-// 演示静态服务（只监听 127.0.0.1，跑在本机给老板/评审看）
+// 演示静态服务（只监听 127.0.0.1，跑在本机给老板/评审/客户看）
 //
-//   node spike/demo/serve.mjs            # → http://127.0.0.1:8901/
-//   PORT=9000 node spike/demo/serve.mjs  # 换端口
+//   node spike/demo/serve.mjs                  # → http://127.0.0.1:8901/（回放页）
+//   node spike/demo/serve.mjs --with-live      # 同上一条命令 + 自动拉起实时服务
+//   PORT=9000 node spike/demo/serve.mjs --with-live
 //
-// 做三件事：
+// 做四件事：
 //   1. 正确 MIME（.mjs/.js/.glb/.simrec/.json）——ES module 与 GLB 都不能被当 octet-stream
 //   2. **/glb/* 路径映射**：从 spike/asset-convert/out_so101/glb/ 读（GLB 不入库，
 //      与 a4 同口径；可用 DEMO_GLB_DIR 指向别的资产输出目录）
 //   3. 启动预检 + 清晰报错：vendor（three）缺失时自动从 unpkg 取（sha256 固定校验），
 //      离线取不到 / GLB 缺失时**明确告诉你怎么补**，而不是让页面白屏
+//   4. `--with-live`：探测/拉起艾皮安的 lulusim.live 实时服务（每 preset 一进程一端口），
+//      并向页面提供 `/api/presets`（preset→端口 注册表，页面选择器读它，不硬编码）。
+//      · 默认拉起 LIVE_PRESETS（缺省 "so101=8675,track=8676"；quad 落地后加 "quad=8677"）
+//      · 端口已被占用且 /health 通 → 视为已在跑，不重复起
+//      · 解释器探测：LULUSIM_PYTHON → python → py -3，要求能在 LULUSIM_DIR 下
+//        `import lulusim.live`；找不到 → 明确报「未检测到 lulusim」并给手动起法，不崩
+//      · `--no-spawn`：只探测不拉起（你自己起服务时用）
+//      · **serve 退出时带走自己 spawn 的子进程**（不留孤儿占端口）
 //
 // 为什么不用 file:// 直接开：ES module + fetch 在 file:// 下被浏览器同源策略拦，
 // 所以必须走这个本地服务；它没有任何依赖，node 自带 http 即可。
@@ -18,6 +27,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +36,19 @@ const PORT = Number(process.env.PORT || 8901);
 const GLB_DIR = path.resolve(process.env.DEMO_GLB_DIR
   || path.join(REPO, 'spike', 'asset-convert', 'out_so101', 'glb'));
 const FIXTURES = path.join(HERE, 'fixtures');
+
+// ---- --with-live 相关配置（全部可 env 覆盖，方便 verify_live 用假后端跑同一条链路） ----
+const ARGS = process.argv.slice(2);
+const WITH_LIVE = ARGS.includes('--with-live');
+const NO_SPAWN = ARGS.includes('--no-spawn');
+const LIVE_PRESETS = (process.env.LIVE_PRESETS || 'so101=8675,track=8676')
+  .split(',').map((s) => s.trim()).filter(Boolean).map((kv) => {
+    const [preset, port] = kv.split('=');
+    return { preset: preset.trim(), port: Number(port) };
+  });
+// lulusim 包所在目录（艾皮安 worktree 根；也可指到任何 pip install -e 后的仓库根）
+const LULUSIM_DIR = path.resolve(process.env.LULUSIM_DIR
+  || path.resolve(REPO, '..', 'lulu-wt-ai'));
 
 // vendor：three 0.170.0（MIT）+ GLTFLoader/BufferGeometryUtils。不入库（仓库第三方 vendor 纪律），
 // 缺失时自动取；sha256 与仓库内已有副本一致（spike/snap-adapter/web/ 实测同值）
@@ -106,11 +129,102 @@ function sendJson(res, code, obj) {
 await ensureVendor();
 checkGlb();
 
+// ============================================================================
+// --with-live：探测 / 拉起 lulusim.live（每 preset 一进程一端口，官方 alpha 姿势）
+// ============================================================================
+const live = { enabled: WITH_LIVE, spawned: [], already: [], failed: [], py: null };
+
+/** 候选解释器探测：LULUSIM_PYTHON → python → py -3；要在 LULUSIM_DIR 下能 import lulusim.live */
+function findPython() {
+  const cands = [];
+  if (process.env.LULUSIM_PYTHON) cands.push({ exe: process.env.LULUSIM_PYTHON, args: [] });
+  cands.push({ exe: 'python', args: [] });
+  cands.push({ exe: 'py', args: ['-3'] });
+  for (const c of cands) {
+    try {
+      const r = spawnSync(c.exe, [...c.args, '-c', 'import lulusim.live'], {
+        cwd: LULUSIM_DIR, encoding: 'utf8', timeout: 20000, windowsHide: true,
+      });
+      if (r.status === 0) return { ...c, version: (r.stdout || '').trim() };
+    } catch { /* 这个候选不行，试下一个 */ }
+  }
+  return null;
+}
+
+async function healthOk(port) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/health`);
+    if (!r.ok) return false;
+    const j = await r.json();
+    return j.ok === true && typeof j.engine === 'string';
+  } catch { return false; }
+}
+
+async function waitHealth(port, ms = 20000) {
+  const t0 = Date.now();
+  for (;;) {
+    if (await healthOk(port)) return true;
+    if (Date.now() - t0 > ms) return false;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+}
+
+if (WITH_LIVE) {
+  live.py = findPython();
+  for (const { preset, port } of LIVE_PRESETS) {
+    if (await healthOk(port)) { live.already.push({ preset, port }); continue; }
+    if (!live.py) {
+      live.failed.push({ preset, port, why: NO_SPAWN ? '未运行且 --no-spawn（请手动起）' : '未检测到能 import lulusim 的 python' });
+      continue;
+    }
+    if (NO_SPAWN) { live.failed.push({ preset, port, why: '未运行且 --no-spawn' }); continue; }
+    const proc = spawn(live.py.exe, [...live.py.args, '-m', 'lulusim.live', '--preset', preset, '--port', String(port)], {
+      cwd: LULUSIM_DIR, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+    });
+    proc._out = '';
+    proc.stdout.on('data', (d) => { proc._out += d.toString(); });
+    proc.stderr.on('data', (d) => { proc._out += d.toString(); });
+    live.spawned.push({ preset, port, proc });
+    if (!(await waitHealth(port))) {
+      live.failed.push({ preset, port, why: '拉起后 /health 未就绪：' + proc._out.slice(-200) });
+      try { proc.kill(); } catch { /* 已退出 */ }
+    }
+  }
+}
+
+// 退出时带走自己 spawn 的子进程（不留孤儿占端口）——SIGINT/SIGTERM/正常退出都盖
+function killLive() {
+  for (const { proc } of live.spawned) { try { proc.kill(); } catch { /* ignore */ } }
+}
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { killLive(); process.exit(0); });
+process.on('exit', killLive);
+
 http.createServer((req, res) => {
   const urlPath = decodeURIComponent(req.url.split('?')[0]);
   const rel = urlPath.replace(/^\/+/, '');
 
   if (rel === 'api/preflight') return sendJson(res, 200, preflight);
+
+  // 优雅收尾（只监听 127.0.0.1，用途：脚本/客户一键关页 + 带走 lulusim.live 子进程）。
+  // Windows 上 taskkill/kill() 不触发信号 handler，孤儿清理只能靠这条路，故必须显式提供。
+  if (rel === 'api/shutdown') {
+    sendJson(res, 200, { ok: true, stopping: live.spawned.map((s) => `${s.preset}:${s.port}`) });
+    setTimeout(() => { killLive(); process.exit(0); }, 80);
+    return;
+  }
+
+  // preset 注册表：页面选择器读这里（不硬编码名单）。running = /health 当前可达
+  if (rel === 'api/presets') {
+    Promise.all(LIVE_PRESETS.map(async ({ preset, port }) => {
+      const running = await healthOk(port);
+      return { preset, port, ws: `ws://127.0.0.1:${port}/ws`, running,
+        by: live.spawned.find((s) => s.preset === preset) ? 'serve' : live.already.find((a) => a.preset === preset) ? 'external' : null };
+    })).then((list) => sendJson(res, 200, {
+      with_live: WITH_LIVE, python: live.py ? live.py.exe : null,
+      lulusim_dir: LULUSIM_DIR, presets: list, failed: live.failed,
+    }));
+    return;
+  }
 
   // /glb/* → GLB_DIR（GLB 不入库，路径映射到资产管线产物目录）
   if (rel.startsWith('glb/')) {
@@ -160,5 +274,21 @@ http.createServer((req, res) => {
     console.log('  ⚠ vendor 缺失：' + bad.map(([k, v]) => `${k}（${v}）`).join('；'));
     console.log('    → 手动补齐：把 three@0.170.0 的 three.module.min.js / examples/jsm/loaders/GLTFLoader.js');
     console.log('      / examples/jsm/utils/BufferGeometryUtils.js 放到 spike/demo/vendor/ 对应位置');
+  }
+  if (WITH_LIVE) {
+    console.log(`  实时服务（--with-live）：解释器 ${live.py ? live.py.exe : '未检测到'} · lulusim ${LULUSIM_DIR}`);
+    for (const { preset, port } of LIVE_PRESETS) {
+      const sp = live.spawned.find((s) => s.preset === preset);
+      const ex = live.already.find((a) => a.preset === preset);
+      const fail = live.failed.find((f) => f.preset === preset);
+      console.log(sp ? `    ✔ ${preset} → 已拉起 ws://127.0.0.1:${port}/ws`
+        : ex ? `    ✔ ${preset} → 端口 ${port} 已在运行（外部进程，不重复起）`
+        : `    ✗ ${preset} → ${fail?.why || '未就绪'}`);
+    }
+    if (!live.py && live.failed.length) {
+      console.log('    ⚠ 未检测到 lulusim：pip install -e 后用 LULUSIM_PYTHON=<解释器> / LULUSIM_DIR=<仓库根> 指定，');
+      console.log('      或手动起：python -m lulusim.live --preset so101 --port 8675');
+    }
+    console.log(`  实时页：http://127.0.0.1:${PORT}/live.html`);
   }
 });

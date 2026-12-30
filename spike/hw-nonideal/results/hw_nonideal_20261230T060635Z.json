@@ -1,0 +1,195 @@
+{
+  "prototype": "HW-NONIDEAL-001",
+  "criteria": "PRD FR-27（技术路线待老板批）",
+  "created_utc": "2026-12-30T06:06:35+00:00",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "numpy": "2.6.0"
+  },
+  "model": {
+    "joint": "hinge + position servo kp=300",
+    "arm_len_m": 0.25,
+    "sim_seconds": 8.0,
+    "target_rad": 0.6
+  },
+  "cases": [
+    {
+      "case": "E1_ideal_no_pid",
+      "hw": {
+        "zero_offset_rad": 0.0,
+        "deadzone_rad": 0.0,
+        "backlash_rad": 0.0,
+        "encoder_bits": 0,
+        "encoder_mount": "joint",
+        "noise_std_rad": 0.0,
+        "delay_steps": 0,
+        "seed": 42
+      },
+      "use_pid": false,
+      "target_rad": 0.6,
+      "e_ss_true_rad": 0.001685,
+      "e_ss_true_mm_tip": 0.421,
+      "e_ss_meas_rad": 0.001685,
+      "ripple_rad": 0.0,
+      "ripple_mm_tip": 0.0,
+      "sha256": "c13cba209d4510c41a9018fa568c12c4ffcef9309a69e3b69406ddaeb137aa10",
+      "deterministic_repeat": true
+    },
+    {
+      "case": "E2_zero_offset_no_pid",
+      "hw": {
+        "zero_offset_rad": 0.02,
+        "deadzone_rad": 0.0,
+        "backlash_rad": 0.0,
+        "encoder_bits": 0,
+        "encoder_mount": "joint",
+        "noise_std_rad": 0.0,
+        "delay_steps": 0,
+        "seed": 42
+      },
+      "use_pid": false,
+      "target_rad": 0.6,
+      "e_ss_true_rad": 0.021661,
+      "e_ss_true_mm_tip": 5.415,
+      "e_ss_meas_rad": 0.021661,
+      "ripple_rad": 0.0,
+      "ripple_mm_tip": 0.0,
+      "sha256": "0a96c29f9b80cd78a8f800118684b880766a7b6aa81cf924a054bfd5c6d0224f",
+      "deterministic_repeat": true
+    },
+    {
+      "case": "E3_pid_ideal",
+      "hw": {
+        "zero_offset_rad": 0.0,
+        "deadzone_rad": 0.0,
+        "backlash_rad": 0.0,
+        "encoder_bits": 0,
+        "encoder_mount": "joint",
+        "noise_std_rad": 0.0,
+        "delay_steps": 0,
+        "seed": 42
+      },
+      "use_pid": true,
+      "target_rad": 0.6,
+      "e_ss_true_rad": 0.0,
+      "e_ss_true_mm_tip": 0.0,
+      "e_ss_meas_rad": 0.0,
+      "ripple_rad": 0.0,
+      "ripple_mm_tip": 0.0,
+      "sha256": "9cd05c91d92f229e58945c53b550368082b8954d9e4f95ebb59a856a09ae028d",
+      "deterministic_repeat": true
+    },
+    {
+      "case": "E4_pid_zero_offset_joint_enc",
+      "hw": {
+        "zero_offset_rad": 0.02,
+        "deadzone_rad": 0.0,
+        "backlash_rad": 0.0,
+        "encoder_bits": 0,
+        "encoder_mount": "joint",
+        "noise_std_rad": 0.0,
+        "delay_steps": 0,
+        "seed": 42
+      },
+      "use_pid": true,
+      "target_rad": 0.6,
+      "e_ss_true_rad": 0.0,
+      "e_ss_true_mm_tip": 0.0,
+      "e_ss_meas_rad": 0.0,
+      "ripple_rad": 0.0,
+      "ripple_mm_tip": 0.0,
+      "sha256": "c37ad36c6bed0328807a674829afff560454ff8f3b44d977efe9d4bbaf691406",
+      "deterministic_repeat": true
+    },
+    {
+      "case": "E5_pid_zero_offset_motor_enc",
+      "hw": {
+        "zero_offset_rad": 0.02,
+        "deadzone_rad": 0.0,
+        "backlash_rad": 0.0,
+        "encoder_bits": 0,
+        "encoder_mount": "motor",
+        "noise_std_rad": 0.0,
+        "delay_steps": 0,
+        "seed": 42
+      },
+      "use_pid": true,
+      "target_rad": 0.6,
+      "e_ss_true_rad": 0.02,
+      "e_ss_true_mm_tip": 5.0,
+      "e_ss_meas_rad": 0.0,
+      "ripple_rad": 0.0,
+      "ripple_mm_tip": 0.0,
+      "sha256": "5e1f1ef7408b06fce482ec221bdf0316c3a3c5c44b088ef5b5386dff772e0d09",
+      "deterministic_repeat": true
+    },
+    {
+      "case": "E6_pid_encoder_12bit",
+      "hw": {
+        "zero_offset_rad": 0.0,
+        "deadzone_rad": 0.0,
+        "backlash_rad": 0.0,
+        "encoder_bits": 12,
+        "encoder_mount": "joint",
+        "noise_std_rad": 0.0,
+        "delay_steps": 0,
+        "seed": 42
+      },
+      "use_pid": true,
+      "target_rad": 0.6,
+      "e_ss_true_rad": 0.000502,
+      "e_ss_true_mm_tip": 0.126,
+      "e_ss_meas_rad": -0.0,
+      "ripple_rad": 0.000144,
+      "ripple_mm_tip": 0.036,
+      "sha256": "7359ec62a4ec26aafbe42556286bfcb74b3cfc453d50740b744a913bbede81de",
+      "deterministic_repeat": true
+    },
+    {
+      "case": "E7_pid_zero_offset_motor_enc_12bit",
+      "hw": {
+        "zero_offset_rad": 0.02,
+        "deadzone_rad": 0.0,
+        "backlash_rad": 0.0,
+        "encoder_bits": 12,
+        "encoder_mount": "motor",
+        "noise_std_rad": 0.0,
+        "delay_steps": 0,
+        "seed": 42
+      },
+      "use_pid": true,
+      "target_rad": 0.6,
+      "e_ss_true_rad": 0.020502,
+      "e_ss_true_mm_tip": 5.126,
+      "e_ss_meas_rad": 1e-06,
+      "ripple_rad": 0.000144,
+      "ripple_mm_tip": 0.036,
+      "sha256": "2e81e2213dab45e8209efffe871467a77f53f6d508d5a6c3fee8d6daa7916c4f",
+      "deterministic_repeat": true
+    },
+    {
+      "case": "E8_pid_deadzone_backlash",
+      "hw": {
+        "zero_offset_rad": 0.0,
+        "deadzone_rad": 0.002,
+        "backlash_rad": 0.01,
+        "encoder_bits": 0,
+        "encoder_mount": "joint",
+        "noise_std_rad": 0.0,
+        "delay_steps": 0,
+        "seed": 42
+      },
+      "use_pid": true,
+      "target_rad": 0.6,
+      "e_ss_true_rad": 0.000138,
+      "e_ss_true_mm_tip": 0.035,
+      "e_ss_meas_rad": 0.000138,
+      "ripple_rad": 0.0,
+      "ripple_mm_tip": 0.0,
+      "sha256": "1c21c2ca414141d9e4ab33e4ed9930c1e0666edbdab62f5553a21c12f68bbe1c",
+      "deterministic_repeat": true
+    }
+  ],
+  "negative_all_off_bitwise_equal": true
+}

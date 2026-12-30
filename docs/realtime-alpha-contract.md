@@ -1,12 +1,22 @@
-# 实时交互通道契约（ARCH-RT-001 v0.1.2-alpha）
+# 实时交互通道契约（ARCH-RT-001 v0.1.3-alpha）
 
 - 编制：研发与架构部 · 高见远（总架构师）
-- 日期：2026-12-30（v0.1.2 修订同日）
+- 日期：2026-12-30（v0.1.3 修订同日）
 - 状态：**alpha（契约先于实现）**——艾皮安（`lulusim/live.py`）与钱端方（前端 WS 消费面）
   按本同一份文件实现；**技术路线（是否入 M1 出口）待老板拍板**
 - 依据：ARCH-SNAP-001 v1.0-frozen（scene/state 消息）、ARCH-M1-001 §5/§4 决策 4
   （WS 开发期 / pywebview 桥打包期，传输抽象层）、艾皮安交付 `fc83741`（A1 推帧 + A2 控制上行）
   / `93d72ad`（两条 P0 安全红线）、钱端方 `52faf7b`（前端 WS 消费面 alpha）
+- **v0.1.3 变更（paused/rate 作用域裁决 + 客户端状态校准义务，钱端方 `1619a4e` 联调发现提案）**：
+  ①新增 **§5.1**：`paused` / `rate` 定死为**服务进程级全局态**（跨连接、跨会话保留；连接断开/新建
+  不改变；无客户端时保留且 `/health` 如实回显）——采纳钱端方 A 案（实现零改动，物理只有一个 Sim）；
+  B 案（每连接独立暂停）判为语义含混且成本高，**留 v0.2 再议，alpha 不做**；
+  ②新增客户端 MUST：新连接**不得假定「已连接=运行中」**，必须以 `status` ack 或 `/health` 回显的
+  `paused`/`rate` 校准 UI（钱端方 `1619a4e` 已就位：`LiveLink.serverPaused/serverRate` + UI 校准）；
+  ③C 款**并入②**：paused 期间服务端**不推 state 帧**维持原状（§5「paused 态不发 state」不变），
+  客户端靠心跳 `status` ack 显示即可，**禁止把「无 state 流」渲染成断线/故障**；不引入服务端
+  「暂停期 1Hz 帧」（多客户端下是观感噪声，且与「不发 state」既有锚点冲突）；
+  ④§7 补 G 组锚点（serve `--with-live` 一条命令 + preset 注册表 + 暂停残留校准，钱端方 31 项实测）。
 - **v0.1.2 变更（P0 关闭 + 上行 schema 定稿 + revision 口径裁决）**：
   ①两条 P0 安全红线由 `93d72ad` 实现并实测通过，§1/§6/§7 状态由「须改」改为「已过」；
   ②新增 **§3.1 上行 schema 定稿**——`cmd`→`ack` 的线上形态（wire-level）正式入契约并冻结，
@@ -233,6 +243,24 @@
   改有界发送队列 + 满则丢最旧 state 帧（`scene` 与 `ack` 永不丢）、被丢帧的 events 合并进下一帧。
 - 丢帧造成的 `seq` 跳号是**合法 gap**（协议 §1.3：允许跳号不允许回退）。
 
+### 5.1 `paused` / `rate` 作用域（v0.1.3 裁决）
+
+1. **全局态（MUST）**：`paused` 与 `rate` 是**服务进程级全局状态**，跨连接、跨会话保留：
+   任意连接的 `pause`/`resume`/`set_rate` 影响**所有**连接（含后来者）；连接断开**不隐式
+   resume**、新连接**不重置** rate；无客户端时状态保留且 `/health` / `status` ack 如实回显
+   （实测：`{"paused":true,…,"clients":0}`）。依据：服务端物理只有一个 `Sim`，「无客户端不推进」
+   「多客户端同帧广播」本就是全局态设计的一部分；每连接独立暂停在单实例下只有「每连接不推帧」
+   一种实现，是观感隔离不是控制隔离，语义含混——**拒绝（B 案留 v0.2 再议）**。
+2. **客户端校准义务（MUST）**：客户端**不得假定「新连接 = 运行中」**。连接建立后必须以
+   `status` ack（或 `/health`）回显的 `paused`/`rate` 为准校准 UI 文案与按钮态；UI 呈现
+   「已连接」+ 画面静止 + 服务端 `paused=true` 时**不得**渲染为断线/故障。心跳周期发
+   `status`（契约 §3 现成命令）即持续获得真值。
+3. **paused 期间推流口径（不变 + 补句）**：服务端 paused 时**不发 `state` 帧**（§5 原条款维持）；
+   不引入「暂停期低频心跳帧」（多客户端下为观感噪声，与 §7 锚点 2「paused 时靠 step 单步出帧」
+   的组合语义冲突）。客户端展示暂停态靠第 2 条的 `status` ack 即可。
+4. `step{n}` 在 paused 下照常单步出帧（v0.1.1 ④不变）；`reset` 不清 `paused`、不清 `rate`
+   （只复位物理态——如实现与此不符按缺陷报，当前 fc83741 口径一致）。
+
 ## 6. 安全红线
 
 1. **只绑回环**（P0）——**已过（`93d72ad`）**：host 仅 `127.0.0.1` / `::1` / `localhost`，
@@ -269,6 +297,16 @@
 | A | `Origin: http://evil.example.com` 必须被拒（403/1008） | ✅ 已过：`test_bad_origin_rejected_with_403`（4 个坏 Origin → InvalidStatus 403、`clients` 仍 0）；`test_loopback_origin_accepted` / `test_no_origin_client_allowed` / `test_allow_origin_extra_is_exact_match` |
 | B | `host="0.0.0.0"` 必须启动报错 | ✅ 已过：`test_non_loopback_host_rejected_at_construction` / `test_non_loopback_host_rejected_at_start_even_if_mutated` / `test_loopback_hosts_accepted` / `test_cli_rejects_non_loopback_host`（返回码 2） |
 | C | 单测总量 | ✅ `tests_lulusim/test_live_server.py` 18 → **26** 例；全量 **129 passed** |
+
+**G 组锚点（v0.1.3，§5.1 全局态 + 一条命令体验，钱端方 `1619a4e`）**：
+
+| # | 锚点 | 结果 |
+|---|---|---|
+| G1 | `node serve.mjs --with-live` 一条命令：`/api/presets` 返回注册表（running、by=serve，不硬编码名单） | ✅ 钱端方实测（REAL_WS 31 项）；高见远复核见下 |
+| G2 | `preset=so101` 页面连上、有可见几何、0 协议错 | ✅ 同上 |
+| G3 | `preset=track` 无可见几何 → 占位 + 传感器灰度面板，不复流不误报断线 | ✅ 同上 |
+| G4 | 全局暂停残留：页 A pause 后关闭，页 B 新连接 UI 按 status ack 校准显示「继续」而非假「运行中」 | ✅ 钱端方实测；实现见 `live-link.js serverPaused/serverRate` |
+| G5 | serve 退出（SIGINT/SIGTERM/`/api/shutdown`）带走自拉子进程，无孤儿占端口 | ✅ 同上 |
 
 **前端侧锚点（钱端方 `52faf7b`，已合 main `df46145`）**：
 
