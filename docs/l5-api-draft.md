@@ -171,9 +171,32 @@ LulusimError
 | `contact_pairs(include_scene=True)` | 当前接触对 `[{g1,g2,dist_m,penetration}]` |
 | `penetration_report()` | `{n_contacts, n_penetrations, worst_m, pairs}`（B8 判据读数） |
 | `check_self_collision(qpos=None)` | 设 qpos→mj_forward→报告→**恢复原 qpos**（读无副作用） |
+| `body_names` / `get_gravcomp()` | body 短名全集 / 当前 body 级 gravcomp 读回值（**必要非充分**：生效看 `qfrc_gravcomp`） |
+| `set_gravcomp(enabled=True, bodies=None)` | B7：**spec 声明 + recompile + 按名状态迁移**（与 B14 同一路径 `_Session.recompile`）；返回 `{"applied","path":"spec_recompile","gravcomp","bodies","migration":{…}}`；`path="model_array"` 显式 `CapabilityError`（ARCH-GRAV-001：编译后改数组静默无效） |
 
 `Robot` 在 L5（`lulusim/robot.py`）只做转发，引擎实现为 L1
 `lulusim/backends/mujoco/robot.py::RobotView`（层纪律单测校验：backends 之外零引擎 import）。
+
+### 2.8 运行时 recompile 与按名状态迁移（b3/b6 共用唯一路径，`backends/mujoco/migrate.py`）
+
+架构师批复「set_gravcomp 的 recompile 复用 B14 同一套按名状态迁移路径，不要写第二条迁移逻辑」
+→ 落地为 `_Session.recompile(what=...)`：`capture_state`（按 joint/actuator 名抓 qpos/qvel/ctrl/time）
+→ `spec.compile()` → 新 `MjData` → `apply_state`（按名回写；新 ctrlrange 收紧时 clamp）
+→ 返回 `MigrationReport`（`qpos_migrated/ctrl_migrated/dropped_*/new_*/dim_mismatch`）。
+丢名不静默（`dropped_joints` 列名）；同名但维度/类型变化的进 `dim_mismatch` 不硬搬。
+
+### 2.9 两条实测事实（b3 落码期发现，报架构师；G7 候选）
+
+1. **`mj_step` 后位置导出滞后 1 帧**：`mj_step` = step1（在 t 求值）+ step2（积分到 t+dt），
+   步后 `d.xpos/site_xpos/geom_xpos` 仍反映 **t 时刻**（实测 so101 肩 0.5rad 下
+   `get_tcp()` 偏 1.4mm，2mm 级判据与协议 state 位姿都受影响）。平台 `step` 末尾补一次
+   `mj_fwdPosition` 刷新位置导出；实测只重算位置量、不改 qpos/qvel/time/qacc_warmstart
+   → 120 步后 qpos **逐比特相等**、两次录制 state 流一致（确定性不破）。
+2. **gravcomp 数组可改性是单向的**：编译期 gravcomp=0 → 之后写数组=1 **静默无效**
+   （读回 1 / `qfrc_gravcomp` 0，即 ARCH-GRAV-001 路径②）；但编译期 gravcomp=1 →
+   之后写数组 0 / 0.5 **会生效**（qfrc 随之为 0 / 0.5×）。不对称 → 平台口径统一走
+   spec（`set_gravcomp` 不提供数组路径，`path="model_array"` 显式拒绝），
+   不得依赖数组可改性（G7「model 数组可变性分级表」的实测输入）。
 
 ### 2.6 任务层原语（L4，M1b b5/b7，**草案不落码**）
 
@@ -209,3 +232,5 @@ Handle 失效机制：`Handle.invalidated` + `check_valid()`（B14 负向用例�
 - v0.1（a711a94 / 3715936 / 4fb382a）：初稿 + G1 meta 落点 + §2.6 reset 语义（API-025 实证）。
 - v0.2（b1/b2/b4 交付时）：批准状态回填（v1.7）；新增 §2.7 `Robot` 门面（b1/b2/b4）；
   `Scene.save/load` 交付细节；G1「显式值不得被默认吞噬」口径；revision 初值=1。
+- v0.3（b3 交付时）：`set_gravcomp` 走 spec+recompile；新增 §2.8 按名迁移路径（b3/b6 共用）、
+  §2.9 两条实测事实（step 后位置刷新、gravcomp 数组单向可改性，G7 输入）。

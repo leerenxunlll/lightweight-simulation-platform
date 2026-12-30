@@ -18,7 +18,7 @@ from __future__ import annotations
 import mujoco
 import numpy as np
 
-from ...core.types import NameNotFoundError
+from ...core.types import CapabilityError, NameNotFoundError
 
 
 class RobotView:
@@ -26,14 +26,21 @@ class RobotView:
 
     def __init__(self, sess, name: str):
         self._sess = sess
-        self._m = sess.model
-        self._d = sess.data
         self.name = name
         self.prefix = sess.robot_prefix.get(name)
         if self.prefix is None:
             raise NameNotFoundError("robot", name, sorted(sess.robot_prefix))
         self.asset_id = next((e.asset_id for e in sess.scene.entities
                               if e.kind == "robot" and e.name == name), None)
+
+    # ---- 模型/数据引用（动态取：recompile 后 session 换新 model/data） ----
+    @property
+    def _m(self):
+        return self._sess.model
+
+    @property
+    def _d(self):
+        return self._sess.data
 
     # ---- 名字表（按 prefix 归属本机器人） ----
     def _prefixed(self, objtype, n: int) -> list[str]:
@@ -201,6 +208,56 @@ class RobotView:
                                     self.prefix + jn)
             out[jn] = float(self._d.qpos[int(self._m.jnt_qposadr[jid])])
         return out
+
+    # ---- B7：set_gravcomp（走 spec+recompile+按名状态迁移，ARCH-GRAV-001） ----
+    @property
+    def body_names(self) -> list[str]:
+        """本机器人全部 body 短名（前缀过滤；gravcomp 可选项全集）。"""
+        return self._prefixed(mujoco.mjtObj.mjOBJ_BODY, self._m.nbody)
+
+    def get_gravcomp(self) -> dict:
+        """当前 body 级 gravcomp 读回值（**必要非充分**——生效必须看物理量
+        qfrc_gravcomp / 沉降，ARCH-GRAV-001）。"""
+        out = {}
+        for bn in self.body_names:
+            bid = mujoco.mj_name2id(self._m, mujoco.mjtObj.mjOBJ_BODY,
+                                    self.prefix + bn)
+            out[bn] = float(self._m.body_gravcomp[bid])
+        return out
+
+    def set_gravcomp(self, enabled: bool = True, *, bodies: list[str] | None = None,
+                     path: str = "spec") -> dict:
+        """B7：运行时开关重力补偿 —— **必须走 spec 声明 + recompile**（ARCH-GRAV-001）。
+
+        编译后直改 `m.body_gravcomp` 数组静默无效（读回正常但 qfrc_gravcomp 恒 0）
+        → 本方法拒绝该路径：改 MjSpec body.gravcomp 值 → spec.compile() →
+        按名状态迁移（与 B14 同一套 `_Session.recompile`）。
+
+        bodies: 短名列表（默认=本机器人全部 body）。
+        path: 仅 "spec"（默认，唯一生效路径）。传 "model_array"（编译后直改
+        m.body_gravcomp 数组）→ **显式 CapabilityError 拒绝**（ARCH-GRAV-001：
+        该路径读回正常但 qfrc_gravcomp 恒 0，静默无效即 FAIL）。
+
+        返回 {"applied": bool, "path": "spec_recompile", "bodies": [...],
+              "migration": MigrationReport.as_dict()}
+        """
+        if path != "spec":
+            raise CapabilityError(
+                f"set_gravcomp(path={path!r}) 被拒绝：编译后直改 m.body_gravcomp 数组"
+                "静默无效（ARCH-GRAV-001 四路径实测：读回=1 但 qfrc_gravcomp 恒 0）；"
+                "唯一生效路径是 spec 声明 + compile —— 请用默认 path='spec'")
+        names = list(bodies) if bodies is not None else self.body_names
+        missing = [n for n in names if n not in set(self.body_names)]
+        if missing:
+            raise NameNotFoundError("body", missing[0], self.body_names)
+        spec = self._sess.spec
+        for bn in names:
+            b = spec.body(self.prefix + bn)     # 按名寻址（recompile 前 spec 仍有效）
+            b.gravcomp = 1.0 if enabled else 0.0
+        rep = self._sess.recompile(what="set_gravcomp")
+        return {"applied": True, "path": "spec_recompile",
+                "gravcomp": 1.0 if enabled else 0.0, "bodies": names,
+                "migration": rep.as_dict()}
 
     # ---- B8 自碰撞 / 穿透检查 ----
     def contact_pairs(self, *, include_scene: bool = True) -> list[dict]:

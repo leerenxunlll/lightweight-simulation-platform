@@ -101,6 +101,26 @@ class Robot:
         """B8：给定位形 → 穿透报告（读无副作用，恢复原状态）。"""
         return self._view.check_self_collision(qpos)
 
+    # ---- B7 重力补偿（ARCH-GRAV-001：必须走 spec+recompile，拒绝改数组路径） ----
+    @property
+    def body_names(self) -> list[str]:
+        """本机器人全部 body 短名（prefix 过滤；gravcomp 可选项全集）。"""
+        return self._view.body_names
+
+    def get_gravcomp(self) -> dict[str, float]:
+        """body 级 gravcomp 读回值（必要非充分：生效须看 qfrc_gravcomp/沉降）。"""
+        return self._view.get_gravcomp()
+
+    def set_gravcomp(self, enabled: bool = True, *,
+                     bodies: list[str] | None = None, path: str = "spec") -> dict:
+        """运行时开关重力补偿 —— spec 声明 + recompile + 按名状态迁移
+        （B14 同一路径；编译后改 m.body_gravcomp 数组静默无效，禁止）。
+
+        返回 {"applied", "path": "spec_recompile", "gravcomp", "bodies",
+              "migration": {...}}。
+        """
+        return self._view.set_gravcomp(enabled, bodies=bodies, path=path)
+
     # ---- G6 控制 ----
     def set_ctrl(self, values: dict[str, float]) -> None:
         """按语义名寻址 + ctrlrange 自动 clamp（不裸切 ctrl 数组）。"""

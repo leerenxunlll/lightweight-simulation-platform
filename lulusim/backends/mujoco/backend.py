@@ -111,11 +111,35 @@ class _Session:
         self.robot_prefix: dict[str, str] = {}
         self._prev_free: dict[int, np.ndarray] = {}
         self.renderer = None
+        self.migration_report = None      # 最近一次 recompile 的按名迁移报告（B14）
 
     def robot_view(self, name: str):
         """L5 Robot 门面的实现对象（`RobotView`，引擎细节全在 L1）。"""
         from .robot import RobotView
         return RobotView(self, name)
+
+    # ---- recompile + 按名状态迁移（B14 / B7 set_gravcomp 唯一共用路径） ----
+    def recompile(self, *, what: str = "edit"):
+        """spec → compile → 新 data → 按名迁移 qpos/qvel/ctrl/time。
+
+        返回 MigrationReport。B14 场景编辑与 B7 set_gravcomp 都调本方法
+        （架构师批复：「不要写第二条迁移逻辑」）。
+        """
+        from . import migrate
+        old_model, old_data = self.model, self.data
+        captured = migrate.capture_state(old_model, old_data)
+        new_model = self.spec.compile()
+        new_data = mujoco.MjData(new_model)
+        rep = migrate.apply_state(new_model, new_data, captured)
+        mujoco.mj_forward(new_model, new_data)
+        self.model, self.data = new_model, new_data
+        self.effective_option = _opt_view(new_model.opt)
+        self.renderer = None              # 渲染器绑定旧 model → 重建
+        self.migration_report = rep
+        self.option_log.append(
+            f"recompile({what}): 按名迁移 qpos={len(rep.qpos_migrated)} "
+            f"ctrl={len(rep.ctrl_migrated)} dropped={rep.dropped_joints}")
+        return rep
 
     # ---- 命名寻址（B9：显式报错带可用名列表） ----
     def obj_id(self, objtype, name: str) -> int:
@@ -385,6 +409,12 @@ class MuJoCoBackend:
                                     "speed_mps": speed,
                                     "hint": "疑似接触穿透/数值爆炸：检查 TCP 偏置与初始位形（B6/B8）"},
                     })
+        # 位置导出刷新（实测坑）：mj_step = step1（在 t 求值）+ step2（积分到 t+dt）
+        # → 步后 d.xpos/site_xpos/geom_xpos 仍是 **上一步** 的值，与 d.qpos 错 1 帧
+        # （so101 肩 0.5rad 下 get_tcp 滞后 1.4mm；2mm 级判据与协议 state 的
+        # t 时刻位姿都要它准）。补一次正运动学刷新：只重算位置相关量，不改
+        # qpos/qvel/time/qacc_warmstart——实测 120 步后 qpos 逐比特相等（确定性不破）。
+        mujoco.mj_fwdPosition(m, d)
 
     def read_state(self, h: Handle) -> State:
         h.check_valid()
