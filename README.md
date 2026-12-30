@@ -52,19 +52,16 @@ engine: mujoco | t = 10.0 s
 ### 第 3 步 · 开实时 3D 页面（浏览器渲染，核显可跑）
 
 ```bash
-python -m lulusim.live --preset so101 --port 8675
-# 启动后打印 WS 地址；服务只监听 127.0.0.1（安全红线，不对外网）
+# 一条命令（需本机有 node；前端线 #42 能力：探测/自动拉起 lulusim.live，退出时带走子进程）
+node spike/demo/serve.mjs --with-live
+# 浏览器打开 http://127.0.0.1:8901/live.html
 ```
 
-再开页面（当前 alpha 阶段页面服务未合入库内，需第二步；正式版收敛为一条命令，见 RELEASE-NOTES 开放项）：
+> 【回填位 · #42 合入 main 后由产品部复验删除本注】`--with-live` 目前在前端分支（dev/qian-duanfang 1619a4e），
+> **合入 main 前请用两步**：终端 1 `python -m lulusim.live --preset so101 --port 8675`，终端 2 `node spike/demo/serve.mjs`，
+> 页面开 `http://127.0.0.1:8901/live.html?ws=ws://127.0.0.1:8675/ws`。
 
-```bash
-# 终端 2（需要本机有 node；页面/转换器等前端线产物就绪后此步并入 lulusim live）
-node spike/demo/serve.mjs
-# 浏览器打开 http://127.0.0.1:8901/live.html?ws=ws://127.0.0.1:8675/ws
-```
-
-页面上可以：旋转/缩放/平移视角、暂停/单步/倍速/重置、给机械臂发关节指令、给小车发轮速指令——
+服务只监听 127.0.0.1（安全红线，不对外网）。页面上可以：旋转/缩放/平移视角、暂停/单步/倍速/重置、给机械臂发关节指令、给小车发轮速指令——
 全部经 WebSocket 回传仿真内核，**视口为示意渲染，物理以引擎为准**。
 
 ---

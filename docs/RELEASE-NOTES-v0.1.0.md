@@ -1,0 +1,98 @@
+# Release Notes · lulusim v0.1.0
+
+- **发布**：噜噜创新创业有限公司 · 产品与项目部整理（许清楚），依据研发与测试线 main 真实合入记录（提交号随文标注）
+- **日期**：2026-12-30（首版草稿——**正式版随 M1 出口发布，本版为文档面初稿**）
+- **包名 / 导入名**：`lulusim`（PyPI 上架前通过 wheel 分发，见「分发状态」）
+- **诚实纪律**：本 notes 只列**已合入 main 且测试线有执行凭证**的能力；未落地的一律写「未包含/进行中」；性能数字**一律引用研发线原始文件，产品部不加工**。
+
+---
+
+## 0. 分发状态（重要，先读）
+
+| 项 | 状态 |
+|---|---|
+| PyPI 上架 `pip install lulusim` | **未上架**（V1 正式版交付动作，M1 出口前不对外） |
+| wheel 直装 | 可安装：仓库根 `python scripts/build_wheel.py` → `pip install dist/lulusim-0.1.0.dev0-py3-none-any.whl`（**干净 venv 冒烟 PASS**，scripts/smoke_install.py 全程：装包→site-packages 加载→双内核步进→.simrec 产出，本机 2026-12-30 实测） |
+| wheel 体积 | ≈ **20.1 MB**（压缩后，含 4 款真实臂资产 71.7MB 原始数据；依赖 mujoco/numpy 另计） |
+| 版本号 | `0.1.0.dev0`（`lulusim.__version__`）；正式版切 `0.1.0` 随发布动作 |
+
+---
+
+## 1. v0.1.0 能力清单（已合入 main，有执行凭证）
+
+### 1.1 核心工作流（四步：搭场景 → 放机器人 → 写算法 → 跑验证）
+
+| 能力 | API | 凭证 |
+|---|---|---|
+| 引擎无关场景模型与纯 API 搭建 | `Scene()`：`add_ground/add_table/add_object/add_track/add_car/add_quad(进行中#37)/place_robot/mount_sensor` + `save`/`load_scene`（JSON） | `tests_lulusim/test_b1_scene.py`；FR-23 |
+| 双内核自动路由（能力缺失显式报错） | `Sim(scene)`，`engine="auto"/"mujoco"/"simplecore"`，查 `sim.engine_name/capabilities` | `test_a2_mujoco.py` / `test_a2_simplecore.py` |
+| 统一状态读取/指令下发 | `read_state()/read_sensor()/command()/step()` | 同上；`NameNotFoundError` 带可用名清单（B9） |
+| 录制与回放 | `sim.run(t, record="x.simrec")` → `lulusim.parse_simrec()` | `test_a3_record.py`；快照协议 v1.0-frozen |
+| 确定性可复现 | 同机同版本同内核同种子 → 状态逐位一致（SHA-256 比对） | `tests/determinism/REPORT.md`（DET-REG-001，**16 黄金场景跨进程全一致，测试线已独立复跑签收**；QA-M1-LIB-001 D-01/D-05 签收） |
+
+### 1.2 任务层原语（B10，学生不用全自写）
+
+- `robot.fk() / ik()`（限位感知 + SVD 截断 + 限速）、`servo_to_pose()`（闭环到位 2mm）、`safe_descend()`（61 采样扫掠碰撞检查，被挡自动回退）、`wait_until_reached()`。
+- 凭证：`tests_lulusim/test_b5_primitives.py`（合入 4bd15e9）；产品部 quickstart arm 路径**逐字实测抓起方块**（cube 0.42→0.559m，2026-12-30）。
+
+### 1.3 安全与告警（B11/B11 扩展）
+
+- 求解器数值异常不再静默：穿透注入必发 `solver_warning` 事件（带 threshold 双值）；**状态量超物理合理界告警（API-021a，P1 硬门禁）已合入**（0e6806b，`test_b5_api021a.py`）。
+- 阈值可配可查：`sim.sanity_thresholds() / set_sanity_thresholds()`。
+
+### 1.4 资产开箱即用
+
+- 随包 4 款真实臂：**SO-101 / UR5e / xArm7 / rebot DevArm**（vendor 原样 + 各自 LICENSE + manifest 登记；A4 规格：MJCF 必带命名 home keyframe）。
+- 重力稳态补偿：`robot.set_gravcomp()`（B7 对策，`test_b3_gravcomp.py`）。
+
+### 1.5 实时可视化（alpha）
+
+- `python -m lulusim.live --preset so101|track --port 8675`：WS 推帧（scene/state）+ 8 条控制上行命令（pause/resume/step/reset/set_rate/set_ctrl/set_wheels/status），每条命令必回 `ack`。
+- 安全红线已过测试线复核：**只绑 127.0.0.1（非回环启动即拒）+ WS 握手 Origin 白名单（403 E_ORIGIN）**（93d72ad，QA 实测）；`/health` 可探活；端口占用友好报错（280a696）。
+- 浏览器 3D 页面（three.js 直渲）：`node spike/demo/serve.mjs`；**一条命令版 `--with-live`（自动拉起实时服务）在前端线 #42 交付中**，合入后 README 第 3 步收敛为一条命令。
+- 口径：**视口为示意渲染，物理以引擎为准**。
+
+### 1.6 性能（引用制，产品部不加工）
+
+- 主口径：**实时交互 1.0× 倍速稳定可跑**（60Hz 推帧）。
+- 原始数字（RTF / engine_tick_ms p50/p95 / 冷启动 / 各 preset）：统一以研发线 `output/v1-perf-numbers.md`（任务 #41，苏算子）为准，**该文件交付后本节回填引用链接与表格，notes 正文不另写数字**。参考机型为本项目开发机，低配设备会低于该值——低配数字在 NFR-02 补测前不对外承诺。
+
+---
+
+## 2. 明确不支持（V1 不做，写死在文档面）
+
+| 项 | V1 口径 |
+|---|---|
+| **桌面 GUI 软件** | 不做。双击即开的桌面形态 = M2/M3 交付（PRD FR-25）；V1 只有 Python 库 + 浏览器实时页面 |
+| **积木/图形化编程** | 已拍板移除（Out of Scope，不复活）。唯一编程入口：Python API |
+| **sim2real / 真机部署** | 不做。不承诺与特定真机一致、不提供烧录代码；不仿 MCU/电路/电磁（PRD 诚实边界三条） |
+| **SimpleCore 接触动力学** | 不做。抓取/码垛必须 MuJoCoCore，缺能力显式报错，绝不静默假结果 |
+| **双引擎结果一致性** | 不承诺。可复现口径 =「同机同版本同内核」，评分只在同内核内比较 |
+| **多用户/云服务** | 不做。实时服务仅本机回环，无账号、无联网 |
+
+## 3. 已知限制（诚实列表，汇总各线报告）
+
+1. **无人机库内 API 未落地**：`--preset` 当前仅 `so101/track`；`Scene.add_quad / command("drone","thrusts") / --preset quad` 由 #37 实施中，合入前 quickstart §3 为占位（M0 实证：悬停 ±2.5cm 见 spike/showcase）。
+2. **硬件非理想参数包（FR-27）未交付**：噪声注入点已预留（`noise_hook`，默认 None，与基线比特级一致），参数包本体在 b9/b10（M1b/M1c）。
+3. **圈数/完赛判定 API 未落地**（B3）：需按弧长自解缠绕，参考 `spike/simplecore/demo_line_follow.py` 圈数逻辑。
+4. **B14 运行时场景编辑不完整**：backend 层 `edit_scene` 已起步，Sim 门面与 set_option 在 b6（进行中）；GUI 拖拽依赖它。
+5. **实时服务为 alpha**：单进程多客户端、无鉴权（靠回环+Origin 兜底）；页面需 node 起静态服务（--with-live 收敛前是两步）；GLB 需先跑一次转换器（serve.mjs 预检会明确提示补法）。
+6. **URDF 导入为 spike 形态**：`spike/asset-convert`（mjcf_convert）已工程化验证，但**产品化导入向导 = FR-24（M2）**；V1 用户拿到的是包内预置资产 + Scene JSON。
+7. **曲线/回放工具面窄（B5）**：V1 有 `.simrec` 逐帧读 API，无内置绘图；曲线面板属 M2 GUI。
+8. **四旋翼混控符号/坐标系（B13）**：verify_mixer 已存在，符号约定文档化与 T3 复测在测试线进行中（QA-M1-LIB-001 C 组）。
+9. **确定性不跨机**：不同 CPU/OS/库版本结果不保证逐位一致（口径见 §1.1，PRD NFR-09 诚实条款）。
+10. **低配核显未实测**：渲染实证数据来自 780M 核显开发机（59.8FPS 满帧）；更低配设备待 M1c 性能门禁补测（PRD H2 假设）。
+11. **文档面为 V1 初稿**：本 notes、README、quickstart 的每段预期输出须在 M1c 出口由测试线跑「文档示例逐条可运行」判据（QA-M1-LIB-001 F-01）后定稿。
+
+## 4. 变更与升级注意
+
+- v0.1.0 为首版，无历史兼容负担；此后 API 变更守 **SemVer**（NFR-09）：0.x 期内每轮破坏性变更须在版本记录与本文「破坏性变更」节显式列出。
+- 快照协议 scene/state 消息冻结在 **v1.0-frozen**；revision 从 **1** 起（契约 v0.1.2 §9 裁决，前端 `>=0` 表述已改回 `>=1`）。
+
+## 5. 致谢与归属
+
+研发与架构部（内核/API/资产管线）、测试与交付部（QA-M1-LIB-001 36 判据 + DET-REG-001 确定性 + 外部视角用户测试）、前端线（视口/实时页面）、性能线（苏算子）——本文引用处均注提交号/文件路径，可回溯。
+
+---
+
+*维护：产品与项目部。更新触发：#37 quad 合入、#41 性能数字交付、#42 --with-live 合入、M1 出口发布。*
