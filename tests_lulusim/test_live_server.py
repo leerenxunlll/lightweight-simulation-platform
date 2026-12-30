@@ -13,7 +13,7 @@ import urllib.request
 import pytest
 
 import lulusim
-from lulusim.live import LiveServer, preset_scene
+from lulusim.live import PRESETS, LiveServer, preset_scene
 
 ws_client = pytest.importorskip("websockets.sync.client")
 
@@ -355,6 +355,9 @@ def test_health_endpoint_returns_json(arm_server):
     assert doc["ok"] is True and doc["engine"] == "mujoco"
     assert doc["engine_version"]
     assert doc["paused"] is True and doc["revision"] == 1
+    # preset 注册表出口（钱端方 V1 选择器读这里，不硬编码）
+    assert doc["presets"] == list(PRESETS)
+    assert "so101" in doc["presets"] and "track" in doc["presets"]
 
 
 # ---------------------------------------------------------------- 11. SimpleCore 循迹

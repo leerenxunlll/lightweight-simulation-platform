@@ -392,6 +392,7 @@ class LiveServer:
                 "revision": int(self.sim.revision),
                 "clients": len(self._clients),
                 "commands": list(COMMANDS),
+                "presets": list(PRESETS),   # 前端 preset 选择器读这里（不硬编码名单）
             }
 
     def _process_request(self, conn, request):
