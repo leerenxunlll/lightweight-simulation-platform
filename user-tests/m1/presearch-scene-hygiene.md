@@ -42,3 +42,12 @@
   **三元组静默丢弃后两维**，比报错更危险（用户以为椭球，实际还是球）。
   建议：shape 感知的 size 校验（sphere 收标量或单元素，box 恰三元组，否则 ValueError）。
 
+
+## 附2：C-02 虚挂教训入册（v1.7 终裁，与 31mm 污染并列两大反面教材）
+
+向**已有显式 mass/inertial 的 body** `add_geom(mass=…)`：MuJoCo 质量聚合直接
+忽略 geom mass（SO-101 gripper inertial=0.087 实测），总质量差=0 → 负载不进
+动力学，"带载通过"全假。**挂载后必验 `m.body_mass.sum()` 挂前/挂后差 == 标称
+负载**，双值落证据（v1.8 审计已自动卡）。正确挂法：无显式 mass 子 body +
+`density = m/(8·sx·sy·sz)`（box 体积注意 8 倍半棱长式，v3 实证差=0.060000）。
+连带纪律（口径⑦）：recompile 类 API 替换 model/data 对象，读物理量前重取句柄。
