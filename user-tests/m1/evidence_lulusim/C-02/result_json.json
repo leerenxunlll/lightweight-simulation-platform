@@ -5,11 +5,12 @@
     "os": "Windows-11-10.0.26300-SP0",
     "python": "3.13.14",
     "cpu": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
-    "time_utc": "2026-12-30T12:36:34Z",
+    "time_utc": "2026-12-30T12:56:42Z",
     "numpy": "2.6.0",
     "mujoco": "4.2.0"
   },
   "criteria": "QA-M1-LIB-001 v1.7",
+  "tested_commit": "c9f4ad63e977745cf22a94a8d03faac0ea1f2db0",
   "payload_mass_before_kg": 84.70545,
   "payload_mass_after_kg": 84.76545,
   "payload_mass_delta_kg": 0.06,
