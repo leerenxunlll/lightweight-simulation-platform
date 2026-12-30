@@ -185,26 +185,29 @@ test('version/revision 语义：version=1 revision=5 合法（不得拿 version 
   validateScene(sc);
   assert.equal(sc.version, PROTOCOL_VERSION);
 });
-test('revision 起点：未编辑场景 revision=0 合法（a3 真样例口径）', () => {
-  // 依据：协议 §2.1 只说 revision 单调递增（每次编辑 +1），未规定初值；
-  // a3 序列化面 M1a 无运行时编辑时 revision=0 恒定，三份真 .simrec 实测均为 0。
-  const sc = fixtureScene(0);
+test('revision 起点负向：revision=0 → E_REVISION（协议 v1.0.1 §2.1：初值 1、恒 ≥1，坏样本不得放行）', () => {
+  // 协议 v1.0.1（修订 882917e）裁决：revision 初值=1、取值恒为 ≥1 整数。
+  // 早先「revision=0 合法」那版已作废（放宽会让 revision=0 的旧产物被静默放行）。
+  expectCode(() => validateScene(fixtureScene(0)), 'E_REVISION');
+});
+test('revision=1 是最小合法起点（未编辑场景）', () => {
+  const sc = fixtureScene(1);
   validateScene(sc);
-  assert.equal(sc.revision, 0);
+  assert.equal(sc.revision, 1);
 });
 test('revision 负向：负数 / 非整数 / 字符串 → E_REVISION', () => {
   expectCode(() => validateScene(fixtureScene(-1)), 'E_REVISION');
   expectCode(() => validateScene(fixtureScene(1.5)), 'E_REVISION');
   expectCode(() => validateScene(fixtureScene('1')), 'E_REVISION');
 });
-test('revision=0 起步后编辑：0 → 1 递增合法；0 → 0 重发仍报 E_REVISION_MONO', () => {
-  const text = [JSON.stringify(fixtureScene(0)), JSON.stringify(fixtureState(0, 0)),
-    JSON.stringify(fixtureScene(1)), JSON.stringify(fixtureState(1, 0.1))].join('\n');
+test('revision 起点=1 后编辑：1 → 2 递增合法；1 → 1 重发仍报 E_REVISION_MONO（旧 0→1 写法已废弃）', () => {
+  const text = [JSON.stringify(fixtureScene(1)), JSON.stringify(fixtureState(0, 0)),
+    JSON.stringify(fixtureScene(2)), JSON.stringify(fixtureState(1, 0.1))].join('\n');
   const rec = parseSimrec(text);
-  assert.equal(rec.scene.revision, 0);
-  assert.equal(rec.lastScene.revision, 1);
-  const dup = [JSON.stringify(fixtureScene(0)), JSON.stringify(fixtureState(0, 0)),
-    JSON.stringify(fixtureScene(0)), JSON.stringify(fixtureState(1, 0.1))].join('\n');
+  assert.equal(rec.scene.revision, 1);
+  assert.equal(rec.lastScene.revision, 2);
+  const dup = [JSON.stringify(fixtureScene(1)), JSON.stringify(fixtureState(0, 0)),
+    JSON.stringify(fixtureScene(1)), JSON.stringify(fixtureState(1, 0.1))].join('\n');
   expectCode(() => parseSimrec(dup), 'E_REVISION_MONO');
 });
 

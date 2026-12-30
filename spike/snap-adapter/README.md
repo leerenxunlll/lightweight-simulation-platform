@@ -16,8 +16,8 @@ src/viewport.mjs      three.js 消费端：xfrc 直摆唯一路径（零 FK）�
 python/snapshot_protocol.py   Python 侧序列化/反序列化（与 JS 校验口径逐条对齐：
                       容差/错误码一致；write_simrec 写前全量校验，坏数据不落盘；
                       build_xfrc 在序列化出口强制 world 槽位）
-python/test_snapshot_protocol.py  Python 单测 38 例（与 JS 同锚点）
-test/protocol.test.mjs        JS 单测 37 例（node --test，无第三方依赖）
+python/test_snapshot_protocol.py  Python 单测 39 例（与 JS 同锚点）
+test/protocol.test.mjs        JS 单测 38 例（node --test，无第三方依赖）
 test/make_fixtures.py         e2e 夹具生成（真实 UR5e 转换产物 → .simrec 正/负向）
 test/e2e.mjs                  浏览器 e2e（playwright-core + Edge 无头，ANGLE→D3D11）
 web/index.html                回放演示页（双击需经本地服务，见下）
@@ -26,16 +26,24 @@ web/index.html                回放演示页（双击需经本地服务，见�
 ## 运行
 
 ```bash
-# 单测（双端）
-node --test test/protocol.test.mjs          # 37 例
-python python/test_snapshot_protocol.py     # 38 例
+# 单测（双端，零前置——不需要 node_modules / GLB / vendor，任何人 clone 下来就能跑）
+node --test test/protocol.test.mjs          # 38 例
+python python/test_snapshot_protocol.py     # 39 例
 
-# e2e（前置：asset-convert 的 out_ur5e 产物 + web/glb GLB 副本 + three vendor 副本）
-python test/make_fixtures.py                # 生成 web/fixtures/*.simrec
+# ---- 以下两项有前置（生成物不入库，需本地补齐；不补会直接报错/跳过，不会伪装通过）----
+# e2e 前置：
+#   1) playwright-core：cd spike/asset-convert/test && npm i   （或设 NODE_PATH 指向已有的 playwright-core）
+#   2) three 0.170.0 副本：spike/snap-adapter/web/vendor/{three.module.min.js,loaders/GLTFLoader.js,utils/BufferGeometryUtils.js}
+#      —— 与 spike/demo/vendor 同三个文件、sha256 同值；最省事：cd spike/demo && node serve.mjs 跑一次，
+#         它会把 vendor 自动取到 spike/demo/vendor/，拷到 spike/snap-adapter/web/vendor/ 即可
+#   3) 本机 Edge：默认 C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe（e2e.mjs 内写死）
+python test/make_fixtures.py                # 生成 web/fixtures/*.simrec（需 asset-convert 的 out_ur5e 产物）
 node test/e2e.mjs                           # 12 项检查，结果落 results_e2e/e2e_check.json
 
-# a3（艾皮安）真实 .simrec 样例对接回归（样例不入库，缺样例时 SKIP 退出）
-node test/verify_a3_samples.mjs             # 31 项，结果落 results_a3_samples/a3_samples_check.json
+# a3（艾皮安）真实 .simrec 样例对接回归（样例不入库，缺样例时 SKIP 退出；
+#   **样例须为 revision≥1 的新产物**——协议 v1.0.1 §2.1；旧 rev=0 样例会被明确 FAIL）
+A3_SAMPLES_DIR=C:/Users/XUN/WorkBuddy/lulu-wt-ai/out/m1a_simrec_samples \
+  node test/verify_a3_samples.mjs           # 结果落 results_a3_samples/a3_samples_check.json
 ```
 
 ## 四条单测锚点（协议 §5）落点
@@ -66,11 +74,13 @@ e2e 四个负向夹具逐一断言错误码；META 自校准 2 例验证测试 h
    矩阵待构建完成补摆最新帧——e2e 实测抓出并修复。
 5. **相机本地对象**：仅首次构建自动取景；revision 重建不重置用户视角（协议 §2.1 约定，
    e2e 断言 camMoved=false）。
-6. **revision 初值口径**（a3 真样例实测后修正）：协议 §2.1 只规定「单调递增（每次编辑 +1）」，
-   **未规定初值**。a3 序列化面（艾皮安）M1a 无运行时编辑时 `revision=0` 恒定，三份真样例实测均为 0。
-   本适配层原实现要求 `≥1` → 三份真样例全被 `E_REVISION` 拒收 → 已两侧（JS `protocol.mjs` +
-   Python `snapshot_protocol.py`）放宽为「≥0 整数」，并保留「编辑后重发 scene 必须严格 > 前值」。
-   依据：协议原文无初值约束；0 = 0 次编辑语义自洽；a3 是上游权威序列化面。
+6. **revision 初值口径（已由协议 v1.0.1 §2.1 裁决：初值 = 1、恒 ≥1）**：早先 a4 看到 a3 的
+   M1a 真样例是 `revision=0`，按「协议只写单调递增、没说初值」放宽成了 ≥0 整数——这条已作废
+   （高见远-3 复核 882917e：放宽会让 revision=0 的旧产物被静默放行，与锚点相反）。
+   现行：`validateScene` 要求 `revision ≥ 1`（JS `protocol.mjs` + Python `snapshot_protocol.py` 同口径），
+   编辑后重发 scene 仍须严格 > 前值。a3 序列化面已统一产 revision=1（艾皮安 dd3622b 起），
+   旧的三份 a3 样例（revision=0）**需用 main 代码重出**——重出前 `test/verify_a3_samples.mjs`
+   会明确 FAIL「样例须为 revision≥1 的新产物」，不静默放行。
 
 ## 实现期抓出的自身缺陷（诚实记录，测试代码也要被测试）
 
@@ -82,8 +92,8 @@ e2e 四个负向夹具逐一断言错误码；META 自校准 2 例验证测试 h
 | 4 | 视口 scene 重建窗口竞态（旧 scene 校验新 xfrc） | e2e E_XFRC_LEN 误报 | sceneMsg 同步预挂 + _building 窗口补摆 |
 | 5 | seek 跨越中途 scene 不补发 | 同上根因之二 | parseSimrec 记 sceneEvents，seek 按序补发 |
 | 6 | revision 重建重置相机 | e2e camMoved=true | 仅首次自动取景 |
-| 7 | **revision 校验过严（要求 ≥1）→ 拒收 a3 全部真样例** | 用 a4 适配层直接 parse 艾皮安三份真 `.simrec`，全部 `E_REVISION` | 回查协议 §2.1 无初值约束 → 放宽为 ≥0 整数（JS+Python 双端）；补 JS 3 例 / Python 3 例单测；新增 `test/verify_a3_samples.mjs`（31 项）固化为回归 |
-| 8 | **自动取景被 10m 地面 plane 拉到 11m 外 / 且在首帧 state 摆位前取景**（so101 演示页实测） | 演示页首屏机械臂只占画面 13%×28%：`_frameScene` 把 MuJoCo plane（size=0 → 渲染 10m）× 纳入包围盒；且 `_build()` 里取景时所有 body 节点还在原点，框球心算成 `[0,-0.004,0]` 而非 `[0,0.4246,0]` | ① `_makeGeom('plane')` 打 `userData.isGroundPlane`，`_frameScene` 跳过；② 取景延后到第一帧 `onState` 的 `_applyXfrc` 之后（`_frameOnFirstState` → `_frameAndLock()`），新增 `opts.onFrame({center,radius,distance})` 回调给外层轨道相机接管；③ 距离改「包围盒 8 角点视锥反解 ×1.15」（框球内切会把 0.2m 宽机械臂压扁）；④ 新增可选 `opts.frameBodyFilter(body)` 让调用方指定取景主体（演示页排除 table/ground → 机械臂占屏 ~30%×65%，默认不过滤 = 原行为）。改后 e2e 12 项 / 单测 37+38 / a3 31 项全部复跑 PASS |
+| 7 | **revision 校验一度被放宽到 ≥0**（`71609ca`，误读协议「未规定初值」）→ 会让 revision=0 的坏样本静默放行；协议 v1.0.1（882917e）已裁决初值=1 恒≥1 | 高见远-3 复核（2026-12-30）：与协议文本冲突 | **改回 ≥1**（JS+Python 双端）；`revision=0` 改为负向用例 `E_REVISION`；`verify_a3_samples.mjs` EXPECT 全改 revision=1，旧样例（rev=0）明确 FAIL 不再崩；新增 `test/verify_a3_samples.mjs` 作为回归 |
+| 8 | **自动取景被 10m 地面 plane 拉到 11m 外 / 且在首帧 state 摆位前取景**（so101 演示页实测） | 演示页首屏机械臂只占画面 13%×28%：`_frameScene` 把 MuJoCo plane（size=0 → 渲染 10m）× 纳入包围盒；且 `_build()` 里取景时所有 body 节点还在原点，框球心算成 `[0,-0.004,0]` 而非 `[0,0.4246,0]` | ① `_makeGeom('plane')` 打 `userData.isGroundPlane`，`_frameScene` 跳过；② 取景延后到第一帧 `onState` 的 `_applyXfrc` 之后（`_frameOnFirstState` → `_frameAndLock()`），新增 `opts.onFrame({center,radius,distance})` 回调给外层轨道相机接管；③ 距离改「包围盒 8 角点视锥反解 ×1.15」（框球内切会把 0.2m 宽机械臂压扁）；④ 新增可选 `opts.frameBodyFilter(body)` 让调用方指定取景主体（演示页排除 table/ground → 机械臂占屏 ~30%×65%，默认不过滤 = 原行为）。改后 e2e 12 项 / 单测 38+39 全部复跑 PASS；a3 样例（rev≥1 重出后）31 项 PASS |
 
 ## 凭证纪律（方案 B 制度化）
 
@@ -97,7 +107,9 @@ e2e 四个负向夹具逐一断言错误码；META 自校准 2 例验证测试 h
   asset-convert 的 MuJoCo 对照链路（FE-CONVERT-001 两级判据）
 - 锚点 4 的 simplecore 侧 e2e 目前仍是同 schema 替身夹具；**真实 a3 录制件已在解析层通过**：
   `test/verify_a3_samples.mjs` 用 a4 适配层 parse 艾皮安三份真 `.simrec`（mujoco_clean 34 state /
-  mujoco_solver_warning 2 state 12 条 solver_warning / simplecore_track 27 state），31 项全 PASS；
+  mujoco_solver_warning 2 state 12 条 solver_warning / simplecore_track 27 state）；
+  ⚠ 协议 v1.0.1（882917e）把 revision 初值定为 1 后，旧的 revision=0 三份样例会被 `E_REVISION` 拒收，
+  需艾皮安用 main 代码重出后该脚本才回 31 项全 PASS（现在会明确 FAIL，不静默放行）；
   浏览器侧「同视口双引擎交叉回放」待 b10 数据面接入后补
 - a3 真样例的 `seq` 是**降采样跳号**（mujoco_clean 步进 3），适配层报 32 条 `W_SEQ_GAP` **警告**
   不报错（丢帧是警告）；`mujoco_solver_warning.simrec` 的 solver_warning 内嵌在 state.events 里，

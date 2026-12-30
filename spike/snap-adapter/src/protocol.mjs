@@ -36,11 +36,11 @@ export function validateScene(scene) {
   require_(scene.type === 'scene', 'E_SCENE_TYPE', `type 应为 "scene"，实际 "${scene.type}"`);
   require_(scene.version === PROTOCOL_VERSION, 'E_VERSION',
     `schema version=${scene.version} 不受支持（本适配层实现 v${PROTOCOL_VERSION}；协议冻结纪律：版本升级须前端消费面复核）`);
-  // revision = 场景内容版本（每次编辑 +1）。协议 §2.1 只规定「单调递增」，未规定初值：
-  // 首个未编辑场景为 0（= 0 次编辑）合法——a3 序列化面（艾皮安）M1a 无运行时编辑时 revision=0 恒定，
-  // 实测三份 .simrec 真样例即 0。此处收紧「非负整数」，编辑后重发 scene 仍须严格 > 前值。
-  require_(Number.isInteger(scene.revision) && scene.revision >= 0, 'E_REVISION',
-    `revision 必须为 ≥0 的整数（场景内容版本，每次编辑 +1；初始未编辑为 0），实际 ${scene.revision}`);
+  // revision = 场景内容版本（每次编辑 +1）。协议 v1.0.1（docs/state-snapshot-protocol.md §2.1，
+  // 修订记录 882917e）已裁决：**初值 = 1、取值恒 ≥1 整数**，故消费端校验 revision ≥ 1。
+  // （早先按「协议未规定初值」放宽到 ≥0 的那版已作废：会让 revision=0 的坏样本被静默放行。）
+  require_(Number.isInteger(scene.revision) && scene.revision >= 1, 'E_REVISION',
+    `revision 必须为 ≥1 的整数（场景内容版本，初值 1），实际 ${scene.revision}`);
   require_(typeof scene.scene_id === 'string' && scene.scene_id.length > 0, 'E_SCENE_ID', 'scene_id 缺失');
   require_(scene.engine === 'simplecore' || scene.engine === 'mujoco', 'E_ENGINE',
     `engine 应为 simplecore|mujoco，实际 "${scene.engine}"`);
