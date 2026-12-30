@@ -921,10 +921,30 @@ def main() -> int:
                 osrc = {k: old.get("source_credential", "unknown(pre-merge)")
                         for k in (old.get("measures") or {})}
             for k, v in (old.get("measures") or {}).items():
-                if k in this_run or k == "crossrun":
-                    continue             # 本次已重测的项以本次为准
-                merged_measures[k] = v
-                merged_sources.setdefault(k, osrc.get(k, "unknown(pre-merge)"))
+                if k == "crossrun":
+                    continue             # 纯聚合，每次重建
+                if k not in this_run:
+                    merged_measures[k] = v
+                    merged_sources.setdefault(
+                        k, osrc.get(k, "unknown(pre-merge)"))
+                    continue
+                # **preset 级合并**：本次只测了部分 preset（例如 quad 补测只跑
+                # --presets quad）时，整项替换会把 so101/track 的旧结果抹掉，
+                # 而快照是产品部直接引用的对外产物——抹掉等于悄悄删数字。
+                # 合并粒度必须和数据的自然粒度（preset）一致。
+                new_sub = (this_run[k] or {}).get("presets")
+                old_sub = (v or {}).get("presets")
+                if not isinstance(new_sub, dict) or not isinstance(old_sub, dict):
+                    continue             # 非 preset 结构（如 wheel），本次为准
+                for pk, pv in old_sub.items():
+                    if pk in new_sub:
+                        continue         # 本次重测到的 preset 以本次为准
+                    merged_measures[k] = {**this_run[k],
+                                          "presets": {**old_sub, **new_sub}}
+                    merged_sources[k] = (
+                        f"merged: {cred.name}(本次) + "
+                        f"{osrc.get(k, '旧凭证')}({','.join(
+                            x for x in old_sub if x not in new_sub)} 保留)")
         except Exception:                # pragma: no cover
             pass                         # 旧快照损坏则以本次为准，不阻断
     merged_measures["crossrun"] = cross
