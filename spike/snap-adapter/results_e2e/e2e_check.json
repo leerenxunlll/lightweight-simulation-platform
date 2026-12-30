@@ -1,6 +1,6 @@
 {
  "mode": "verify",
- "generated_at": "2026-12-30T06:44:38.021Z",
+ "generated_at": "2026-12-30T07:38:25.398Z",
  "checks": [
   {
    "name": "正向：scene 构建（8 body 含 world）",
@@ -25,8 +25,8 @@
    "name": "实时回放 2s：seq 推进且零协议错误",
    "pass": true,
    "detail": {
-    "seq": 120,
-    "sim_time": 2,
+    "seq": 119,
+    "sim_time": 1.983333,
     "errors": [],
     "gaps": 0
    }
@@ -41,10 +41,16 @@
    }
   },
   {
-   "name": "拾取选中返回 body name",
+   "name": "拾取选中返回 body name（按 body 投影点，命中非 world）",
    "pass": true,
    "detail": {
-    "picked": "shoulder_link"
+    "ok": "base",
+    "tried": [
+     {
+      "body": "base",
+      "hit": "base"
+     }
+    ]
    }
   },
   {

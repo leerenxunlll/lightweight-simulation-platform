@@ -32,7 +32,7 @@ python python/test_snapshot_protocol.py     # 38 例
 
 # e2e（前置：asset-convert 的 out_ur5e 产物 + web/glb GLB 副本 + three vendor 副本）
 python test/make_fixtures.py                # 生成 web/fixtures/*.simrec
-node test/e2e.mjs                           # 15 项检查，结果落 results_e2e/e2e_check.json
+node test/e2e.mjs                           # 12 项检查，结果落 results_e2e/e2e_check.json
 
 # a3（艾皮安）真实 .simrec 样例对接回归（样例不入库，缺样例时 SKIP 退出）
 node test/verify_a3_samples.mjs             # 31 项，结果落 results_a3_samples/a3_samples_check.json
@@ -83,6 +83,7 @@ e2e 四个负向夹具逐一断言错误码；META 自校准 2 例验证测试 h
 | 5 | seek 跨越中途 scene 不补发 | 同上根因之二 | parseSimrec 记 sceneEvents，seek 按序补发 |
 | 6 | revision 重建重置相机 | e2e camMoved=true | 仅首次自动取景 |
 | 7 | **revision 校验过严（要求 ≥1）→ 拒收 a3 全部真样例** | 用 a4 适配层直接 parse 艾皮安三份真 `.simrec`，全部 `E_REVISION` | 回查协议 §2.1 无初值约束 → 放宽为 ≥0 整数（JS+Python 双端）；补 JS 3 例 / Python 3 例单测；新增 `test/verify_a3_samples.mjs`（31 项）固化为回归 |
+| 8 | **自动取景被 10m 地面 plane 拉到 11m 外 / 且在首帧 state 摆位前取景**（so101 演示页实测） | 演示页首屏机械臂只占画面 13%×28%：`_frameScene` 把 MuJoCo plane（size=0 → 渲染 10m）× 纳入包围盒；且 `_build()` 里取景时所有 body 节点还在原点，框球心算成 `[0,-0.004,0]` 而非 `[0,0.4246,0]` | ① `_makeGeom('plane')` 打 `userData.isGroundPlane`，`_frameScene` 跳过；② 取景延后到第一帧 `onState` 的 `_applyXfrc` 之后（`_frameOnFirstState` → `_frameAndLock()`），新增 `opts.onFrame({center,radius,distance})` 回调给外层轨道相机接管；③ 距离改「包围盒 8 角点视锥反解 ×1.15」（框球内切会把 0.2m 宽机械臂压扁）；④ 新增可选 `opts.frameBodyFilter(body)` 让调用方指定取景主体（演示页排除 table/ground → 机械臂占屏 ~30%×65%，默认不过滤 = 原行为）。改后 e2e 12 项 / 单测 37+38 / a3 31 项全部复跑 PASS |
 
 ## 凭证纪律（方案 B 制度化）
 
@@ -104,3 +105,6 @@ e2e 四个负向夹具逐一断言错误码；META 自校准 2 例验证测试 h
 - a3 真样例 `scene` 里带了 `effective_option`（艾皮安已说明：M1a 版仍在 scene，后续挪 meta）；
   a4 `validateScene` **逐字段 require 不遍历白名单**，未知键原样保留不拒绝 → 扩展键可放心放 meta
 - WSMessageSource 未做真实 WS 服务端联调（M1 开发期载体，接口与 File 源同一消费面已单测）
+- 自动取景范围是**整场景非地面网格**（默认）；想只框某个主体用 `opts.frameBodyFilter`。取景完成后 `onFrame`
+  回调只发一次（revision 重建不再取景，与「相机本地对象」口径一致）；`frameInfo` 里的 `distance` 是视锥反解
+  结果，不等于最终相机距（外层可自行接管，如演示页的 OrbitRig）

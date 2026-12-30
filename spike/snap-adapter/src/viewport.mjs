@@ -18,7 +18,7 @@ import { validateScene, validateState, checkIdStability, ProtocolError } from '.
 export class SnapshotViewport {
   /**
    * @param {HTMLElement} container 视口容器
-   * @param {object} opts { shadows=true, pixelRatioCap=2, onWarning, onStats, assetBaseUrl }
+   * @param {object} opts { shadows=true, pixelRatioCap=2, onWarning, onStats, onEvent, onFrame, assetBaseUrl, frameBodyFilter }
    */
   constructor(container, opts = {}) {
     this.opts = opts;
@@ -68,6 +68,11 @@ export class SnapshotViewport {
     this._resize();
     this._banner = null;
     this._anim = null;
+    this._framedOnce = false;        // 首次取景是否已完成（revision 重建不再取景）
+    this._frameOnFirstState = false; // 首次取景延后到第一帧 state 摆好位置之后
+    this._pendingState = null;
+    this.lastState = null;
+    this.frameInfo = null;           // {center, radius, distance}（供外层轨道相机接管）
     this._startLoop();
   }
 
@@ -189,9 +194,21 @@ export class SnapshotViewport {
       this._applyXfrc(st);
     }
     // 相机是前端本地对象（协议 §2.1）：仅首次构建自动取景，
-    // revision 重建不得重置用户视角（e2e 实测抓出过重建重置缺陷）
-    if (!this._framedOnce) { this._frameScene(); this._framedOnce = true; }
+    // revision 重建不得重置用户视角（e2e 实测抓出过重建重置缺陷）。
+    // 取景要等第一帧 state 摆好位置再算——否则所有 body 节点都在原点，
+    // 包围盒算出来是「场景原点附近的空中」，机械臂偏在画面一角（so101 演示页实测抓出）。
+    if (!this._framedOnce) {
+      if (this._pendingState === null && this.lastState) this._frameAndLock();
+      else this._frameOnFirstState = true;
+    }
     this.opts.onStats?.(this.stats, msg);
+  }
+
+  _frameAndLock() {
+    if (this._framedOnce) return;
+    this._frameScene();
+    this._framedOnce = true;
+    this.opts.onFrame?.({ ...(this.frameInfo || {}) });
   }
 
   _applyXfrc(msg) {
@@ -238,6 +255,7 @@ export class SnapshotViewport {
         const w = g.size[0] > 0 ? g.size[0] * 2 : 10, h = g.size[1] > 0 ? g.size[1] * 2 : 10;
         inst = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
         inst.receiveShadow = true;
+        inst.userData.isGroundPlane = true;   // 取景剔除标记（见 _frameScene）
         break;
       }
       default: return null;
@@ -248,17 +266,64 @@ export class SnapshotViewport {
     return inst;
   }
 
-  /** 首帧自动取景（相机本地对象；用户交互后不再自动） */
+  /** 首帧自动取景（相机本地对象；用户交互后不再自动）。
+   *  返回框取范围 {center, radius, distance}（供演示页轨道相机无缝接管）。
+   *
+   *  两处实测教训（都改在源头，不给调用方留补丁）：
+   *  ① 取景必须排除地面 plane：MuJoCo plane 的 size=0 表示「无限大」，渲染取 10m 示意
+   *     （见 _makeGeom plane 分支）。纳入包围盒则相机被拉到 11m 外，0.5m 高的机械臂缩成一点。
+   *  ② 距离按「包围盒 8 角点投影进视锥刚好塞满」反解，而不是框球内切——框球半径取最长轴
+   *     （台面 0.7m 宽 → r≈0.51m），会把 0.2m 宽的机械臂压成画面里的一小条。
+   *  ③ 可选 opts.frameBodyFilter(body) → boolean：只按指定 body 取景（演示页用来把主体
+   *     从「机械臂 + 0.7m 宽台面」收敛到「机械臂 + 方块」，台面仍在场景里只是不参与取景）。
+   *     未传 / 过滤后无网格时退回全部非地面网格，默认行为与 a4 回归口径完全一致。 */
   _frameScene() {
-    const box = new THREE.Box3().setFromObject(this.zupRoot);
-    if (box.isEmpty()) return;
+    const box = new THREE.Box3();
+    this.zupRoot.updateMatrixWorld(true);
+    const filter = typeof this.opts.frameBodyFilter === 'function' ? this.opts.frameBodyFilter : null;
+    const expand = (skipFilter) => {
+      for (const [id, node] of this.bodyNodes) {
+        if (skipFilter && filter) {
+          const b = this.sceneMsg?.bodies?.find(x => x.id === id);
+          if (!b || !filter(b)) continue;
+        }
+        node.traverse(o => { if (o.isMesh && !o.userData.isGroundPlane) box.expandByObject(o); });
+      }
+    };
+    expand(true);
+    if (box.isEmpty()) expand(false);                    // 过滤后无网格 → 退回全部非地面网格
+    if (box.isEmpty()) box.setFromObject(this.zupRoot);   // 退化情形（全是 plane）：退回整体包围盒
+    if (box.isEmpty()) return null;
+
     const c = box.getCenter(new THREE.Vector3());
-    const r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.3);
-    this.camera.position.set(c.x + r * 1.6, c.y + r * 1.2, c.z + r * 1.6);
+    const r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.05);
+    // 视角方向（右前上方，y-up 世界系）——同时是相机 z 轴（相机在 c + dir*d 看向 c）
+    const dir = new THREE.Vector3(0.62, 0.5, 0.8).normalize();
+    const xAxis = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize();
+    const yAxis = new THREE.Vector3().crossVectors(dir, xAxis).normalize();
+
+    const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
+    const tanH = tanV * Math.max(this.camera.aspect, 0.2);
+    // 对 8 个角点求「刚好进视锥」所需的最小距离：dist ≥ |x|/tanH + z 且 dist ≥ |y|/tanV + z
+    // （x/y 为角点在相机横/纵轴的投影，z 为沿视线方向相对中心的偏移；与 dist 无关）
+    let dist = 0;
+    const p = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z)
+        .sub(c);
+      const z = p.dot(dir);
+      dist = Math.max(dist, Math.abs(p.dot(xAxis)) / tanH + z, Math.abs(p.dot(yAxis)) / tanV + z);
+    }
+    dist *= 1.15;                                   // 15% 余量：物体不贴边
+    dist = Math.max(dist, r * 0.6, 0.05);
+
+    this.camera.position.copy(c).addScaledVector(dir, dist);
     this.camera.lookAt(c);
-    this.camera.near = Math.max(r / 100, 0.005);
-    this.camera.far = r * 100;
+    this.camera.near = Math.max(dist / 200, 0.005);
+    this.camera.far = Math.max(dist * 40, r * 40);
     this.camera.updateProjectionMatrix();
+    this.frameInfo = { center: c.toArray(), radius: r, distance: dist };
+    return this.frameInfo;
   }
 
   // -------------------------------------------------------------------------
@@ -279,6 +344,8 @@ export class SnapshotViewport {
       this._pendingState = msg;
     } else {
       this._applyXfrc(msg);
+      // 首次取景延后到第一帧 state 摆好位置之后（_build 时节点都还在原点）
+      if (this._frameOnFirstState) { this._frameOnFirstState = false; this._frameAndLock(); }
     }
     this.lastState = msg;
     for (const e of msg.events ?? []) this._dispatchEvent(e);

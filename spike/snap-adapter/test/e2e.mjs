@@ -124,12 +124,28 @@ async function loadPage(page, fixture, autoplay = false) {
     seq: window.__lastState.seq, sim_time: window.__lastState.sim_time, errors: window.__errors.length }));
   check('4× 变速播完：末帧 seq=179 / sim_time≈2.983', endInfo.seq === 179 && endInfo.errors === 0, endInfo);
 
-  // 拾取选中（视口中心附近点击机器人）
+  // 拾取选中（按 body 投影点点击；不点「视口正中」——取景收紧后正中可能落在机械臂间隙，
+  // 射线打到世界地面 plane 会返回 'world'，断言会空过）
   const picked = await page.evaluate(() => {
-    const r = window.__vp.renderer.domElement.getBoundingClientRect();
-    return window.__vp.pick(r.left + r.width / 2, r.top + r.height / 2);
+    const vp = window.__vp;
+    const r = vp.renderer.domElement.getBoundingClientRect();
+    const V = vp.camera.position.constructor;
+    const tried = [];
+    for (const b of vp.sceneMsg.bodies) {
+      if (b.name === 'world') continue;
+      const pose = vp.debugBodyPose(b.name);
+      if (!pose) continue;
+      const p = new V(...pose.pos_yup).project(vp.camera);
+      const x = r.left + (p.x + 1) / 2 * r.width;
+      const y = r.top + (1 - p.y) / 2 * r.height;
+      const hit = vp.pick(x, y);
+      tried.push({ body: b.name, hit });
+      if (hit && hit !== 'world') return { ok: hit, tried };
+    }
+    return { ok: null, tried };
   });
-  check('拾取选中返回 body name', typeof picked === 'string' && picked.length > 0, { picked });
+  check('拾取选中返回 body name（按 body 投影点，命中非 world）',
+    typeof picked.ok === 'string' && picked.ok.length > 0 && picked.ok !== 'world', picked);
 
   // ---------- 2. solver_warning UI（B11：显著提示不得静默） ----------
   await loadPage(page, 'ur5e_warning.simrec');
