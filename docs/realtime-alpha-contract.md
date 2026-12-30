@@ -1,7 +1,7 @@
-# 实时交互通道契约（ARCH-RT-001 v0.1.3-alpha）
+# 实时交互通道契约（ARCH-RT-001 v0.1.4-alpha）
 
 - 编制：研发与架构部 · 高见远（总架构师）
-- 日期：2026-12-30（v0.1.3 修订同日）
+- 日期：2026-12-30（v0.1.3 修订同日；v0.1.4 修订 2026-12-31）
 - 状态：**alpha（契约先于实现）**——艾皮安（`lulusim/live.py`）与钱端方（前端 WS 消费面）
   按本同一份文件实现；**技术路线（是否入 M1 出口）待老板拍板**
 - 依据：ARCH-SNAP-001 v1.0-frozen（scene/state 消息）、ARCH-M1-001 §5/§4 决策 4
@@ -17,6 +17,12 @@
   客户端靠心跳 `status` ack 显示即可，**禁止把「无 state 流」渲染成断线/故障**；不引入服务端
   「暂停期 1Hz 帧」（多客户端下是观感噪声，且与「不发 state」既有锚点冲突）；
   ④§7 补 G 组锚点（serve `--with-live` 一条命令 + preset 注册表 + 暂停残留校准，钱端方 31 项实测）。
+- **v0.1.4 变更（API-033 终裁① 落契约，艾皮安执行文档义务）**：
+  §2.2 `set_ctrl` ack 行新增 **ctrl clamp 显式例外**——超域截断不产生 event（与
+  gravcomp 例外并列的第二条契约级静默口径），可观测证据 = ack 生效值 vs 请求值差值
+  + `state.ctrl`/`get_ctrl()` 双端读回；服务端禁止加逐帧 clamp 告警（事件洪水风险），
+  统一 `ctrl_clamped` warning 记 V1.1。实现侧锚点：`test_quad_thrust_clamp_observable`
+  （ai-pian 7b98dd5，超程步进 events 恒 0 + 活通道反证）。
 - **v0.1.2 变更（P0 关闭 + 上行 schema 定稿 + revision 口径裁决）**：
   ①两条 P0 安全红线由 `93d72ad` 实现并实测通过，§1/§6/§7 状态由「须改」改为「已过」；
   ②新增 **§3.1 上行 schema 定稿**——`cmd`→`ack` 的线上形态（wire-level）正式入契约并冻结，
@@ -115,6 +121,14 @@
   - `reset` → `{"scope": "scene", "seq": …, "sim_time": 0.0, "note": …}` ← **前端据此清曲线/断轴**
   - `set_rate` → `{"rate": r}`
   - `set_ctrl` → `{"robot", "applied": [名字...], "ctrl": {执行器: 生效值}}`
+    - **ctrl clamp 显式例外（API-033 终裁①）**：`ctrlrange` 超域请求被引擎静默截断，
+      **不产生 event、不升协议 version**——与 gravcomp 例外（ARCH-GRAV-001）并列的
+      第二条契约级静默口径。可观测证据 = ack `ctrl` 回显**生效值**与请求值的差值
+      （客户端对账用 `state.ctrl` / `get_ctrl()` 读回，双端一致为硬要求）；
+      服务端不得为 clamp 加逐帧告警（外环 125Hz × 饱和执行器 = 事件洪水，
+      bounds 1500+ 条实证同型；quad 单测 `test_quad_thrust_clamp_observable`
+      已锁死「超程步进 events 恒 0」+ 活通道反证）。统一 `ctrl_clamped` warning
+      评估记 V1.1。
   - `set_wheels` → `{"car", "wl", "wr"}`
   - `status` → 同 `/health`（去掉 `ok`）
 - `error.code` 稳定枚举（**客户端按 code 分支，不解析 message**）：
