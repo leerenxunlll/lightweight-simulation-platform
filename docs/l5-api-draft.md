@@ -279,12 +279,56 @@ LulusimError
   （caplog 断言实测值+阈值数字）；SimpleCore 同判定（含 enabled=False 关闭）；
   场景文件 round-trip 带 sanity。
 
-### 2.6 任务层原语（L4，M1b b5/b7，**草案不落码**）
+### 2.6 任务层原语（L4 `lulusim/tasks/primitives.py`，B10 已交付；车/无人机相关见 §2.13「b7」）
 
-`robot.ik(target, frame="tcp"|"palm")`  默认 `"tcp"`（批复①e；`palm` 显式且
-文档写清 palm−指尖差值 = B6 教训）
-`robot.fk(qpos)/servo_to_pose(target, tol=2mm, timeout=3s)/wait_until_reached()/
-safe_descend()`（61 采样扫掠）；`lap_count()/is_finished()/lap_times()`。
+层纪律：L4 **零引擎 import**（只 numpy + Robot 门面 / L1 RobotView duck-typing
+查询面）；引擎面支撑方法在 L1 `backends/mujoco/robot.py::RobotView`（全部读无副作用：
+`qpos.copy()` → try … finally 恢复 + `mj_forward`）。
+
+**L5 门面（`lulusim/robot.py`，透传 L4）**
+
+| 方法 | 说明 |
+|---|---|
+| `robot.fk(qpos=None, *, frame="tcp")` | 正运动学：位形（关节短名→rad；None=当前）→ `{"pos","quat"[qw,qx,qy,qz],"mat"(4×4),"frame","joints"}`；非法 frame → `ValueError` |
+| `robot.ik(target, *, frame="tcp", quat=None, q0=None, max_iters=100, pos_tol=1e-4, rot_tol=1e-3, damping=0.05, max_step=0.25)` | 数值 IK（**限位感知**：box 投影 `np.clip(q, lo, hi)`；**奇异处理**：SVD 截断阻尼伪逆 `sinv=S/(S²+damping²)` 仅 `S>1e-3`；**限速**：单步 ‖Δq‖∞ ≤ `max_step`）；返回 `{"q","pos","quat","error_m","rot_error_rad","iterations","converged","at_limit","frame","joints"}`；**不抛异常做控制流**（收敛与否是可断言结果）；`at_limit` 列出顶到限位的关节短名 |
+| `robot.servo_to_pose(target, *, frame="tcp", tol=0.002, timeout=3.0, quat=None, max_iters=None, damping=0.05, max_step=0.25, step_every=1)` | 闭环到位：读关节 → IK → 只对链上关节 `set_ctrl`（夹爪保持当前值不被破坏）→ `sim.step(step_every)` → 量实际 TCP 误差；到 tol / 仿真时间超 timeout / `max_iters`（默认 None=由 timeout 控）停。返回 `{"reached","error_m","sim_time","iters","q","tol","timeout"}` |
+| `robot.wait_until_reached(target=None, *, frame="tcp", tol=0.01, timeout=3.0, measure=None, poll=1)` | 到位判定（API-016，**臂/车/无人机共用**）：`measure` 回调优先（任意可量测；无 target 时 err=‖val‖）；默认 measure=`robot.get_tcp()`（frame≠tcp 用 `fk(palm)["pos"]`）；**只 `sim.step(poll)` 不写控制**；返回 `{"reached","error_m","sim_time","steps"}`；`measure` 与 `robot+target` 都缺 → `ValueError` |
+| `robot.safe_descend(target, *, frame="tcp", samples=61, max_iters=40, pos_tol=2e-3)` | 安全下探（API-015，**内置 61 采样扫掠碰撞检查**）：IK 解 `q_goal` → `view.sweep_penetration(当前, q_goal, samples=61)`；无碰撞 → `blocked=False` 返回 goal；有碰撞 → 在当前→目标间 18 次二分取**最深无碰撞位形**并返回之；返回 `{"safe","blocked","target_reached","q","pos","blocked_at","samples","n_penetrations","worst_m","pairs","error_m","frame"}`；`blocked_at` = 首次碰撞 `{index,t,g1,g2,dist_m}`（`safe=True` 恒为「返回位形的路径无碰撞、可直接 set_ctrl 过去」，`blocked=True` 表示目标被挡） |
+
+**L4 模块函数同名导出**（`lulusim/tasks/__init__.py`）：`fk, ik, servo_to_pose,
+wait_until_reached, safe_descend`（`robot.fk/ik/...` 是门面转发，签名一致；
+`servo_to_pose` 两处默认 `max_iters=None`）。
+
+**帧约定（批复①e）**：`frame="tcp"` 默认（指尖夹持中心 = 资产显式 tcp site）；
+`"palm"` 显式（末端 body 原点）。B6 教训落字：so101 上 ‖tcp − palm‖ = **101.9mm**
+（`test_fk_matches_live_tcp_and_palm_offset_documented` 断言 95–110mm 区间），
+按 palm 当指尖用会插桌 30mm —— 所以 IK/servo/safe_descend 默认一律 tcp。
+
+**L1 支撑方法（`RobotView`，读无副作用）**：
+`chain_joint_names`（tcp site 所属 body 祖先链上的关节短名，排除夹爪指；
+so101 = `shoulder_pan/shoulder_lift/elbow_flex/wrist_flex/wrist_roll`）；
+`joint_limits(names=None) -> {jn: {"lo","hi","limited"}}`（无限位 → ±inf，
+`limited=False`；未知名 `NameNotFoundError`）；
+`tcp_jacobian(qpos=None, *, frame="tcp") -> {"pos","jac"(3×k),"jac_rot"(3×k),
+"mat"(3×3),"quat","joints","frame"}`（`mj_jacSite` / `mj_jac` 于 body 原点）；
+`sweep_penetration(q_from, q_to, *, samples=61) -> {"samples","n_penetrations",
+"worst_m","first_hit":{index,t,g1,g2,dist_m}|None,"pairs"}`（关节空间线性插值
+逐点 `mj_forward` + `penetration_report()`；`samples<2` → `ValueError`）；
+`fk(...)` / `_apply_joints(qpos)` / `_joints_at(d)`。
+
+**实测**（`tests_lulusim/test_b5_primitives.py`，11 例；so101 home 起）：
+`fk("tcp") == get_tcp()`（逐位相等）、`palm` 距 101.9mm；
+`ik([0.30,0.10,0.30])` → `converged=True, error_m=9.18e-5, iterations=11`；
+不可达 `[-0.30,-0.30,0.30]` → `converged=False, at_limit=['shoulder_pan'],
+error_m=0.227`；`max_step=0.05` 单步 ‖Δq‖∞ ≤ 0.05、奇异处无 NaN；
+`servo_to_pose([0.30,0.10,0.30])` → `reached=True, error_m=0.00117 (1.2mm),
+sim_time=0.275, iters=55`（墙上 0.12s）；不可达 `[0.9,0.9,0.9]`（timeout=0.15）
+→ `reached=False`；带桌场景 `safe_descend([0.05,0.15,0.10])` → `blocked=True`
+（首撞 `index=16, t=0.267, g1='desk_geom', g2='geom32', dist_m=-0.0042`，
+`worst_m=-0.1102`）且 `target_reached=False`；`safe_descend([0.30,0.10,0.30])`
+→ `blocked=False, target_reached=True`。
+
+`lap_count()/is_finished()/lap_times()` 属 b7 循迹模板（§2.13 待写）。
 
 ---
 
@@ -321,3 +365,6 @@ Handle 失效机制：`Handle.invalidated` + `check_valid()`（B14 负向用例�
 - v0.5（b5 API-021a 交付）：新增 §2.11 `SanityThresholds`（可配置可查询）+ `solver_warning`
   payload 增 `threshold`/`violations`/`position_m`（会签承诺）；SimpleCore seq 改逐物理步；
   双后端共用 `core/sanity.py` 判定；场景文件 schema 增 `sanity` 字段。
+- v0.6（b5 B10 原语集交付）：§2.6 由「草案不落码」改为已交付表（`robot.fk/ik/
+  servo_to_pose/wait_until_reached/safe_descend` 签名、返回键、默认 `frame="tcp"`、
+  `safe_descend` 被挡回退语义、L1 `RobotView` 支撑方法、实测数字 11 例）。

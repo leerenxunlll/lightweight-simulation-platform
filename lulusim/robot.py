@@ -42,6 +42,7 @@ class Robot:
         if view is None:
             raise NameNotFoundError("robot", name, [])
         self._view = view(name)            # L1 侧查无名抛 NameNotFoundError
+        self._sim = sim
         self.name = self._view.name
         self.asset_id = self._view.asset_id
         self.prefix = self._view.prefix
@@ -131,3 +132,49 @@ class Robot:
 
     def get_joint_positions(self) -> dict[str, float]:
         return self._view.get_joint_positions()
+
+    # ---- B10 任务层原语（L4 tasks/primitives.py；本类只做门面转发） ----
+    def fk(self, qpos: dict | None = None, *, frame: str = "tcp") -> dict:
+        """B10 正运动学（默认 frame="tcp" 指尖夹持中心；"palm" 显式）。"""
+        from .tasks.primitives import fk
+        return fk(self, qpos, frame=frame)
+
+    def ik(self, target, *, frame: str = "tcp", quat: list | None = None,
+           q0: dict | None = None, max_iters: int = 100,
+           pos_tol: float = 1e-4, rot_tol: float = 1e-3,
+           damping: float = 0.05, max_step: float = 0.25) -> dict:
+        """B10 数值 IK（限位感知 + SVD 截断 + 限速；默认 frame="tcp"）。"""
+        from .tasks.primitives import ik
+        return ik(self, target, frame=frame, quat=quat, q0=q0,
+                  max_iters=max_iters, pos_tol=pos_tol, rot_tol=rot_tol,
+                  damping=damping, max_step=max_step)
+
+    def servo_to_pose(self, target, *, frame: str = "tcp", tol: float = 0.002,
+                      timeout: float = 3.0, quat: list | None = None,
+                      max_iters: int | None = None, damping: float = 0.05,
+                      max_step: float = 0.25, step_every: int = 1) -> dict:
+        """B10 闭环到位（tol=2mm / timeout=3s 默认）。"""
+        from .tasks.primitives import servo_to_pose
+        return servo_to_pose(self._sim, self, target, frame=frame, tol=tol,
+                             timeout=timeout, quat=quat, max_iters=max_iters,
+                             damping=damping, max_step=max_step,
+                             step_every=step_every)
+
+    def safe_descend(self, target, *, frame: str = "tcp", samples: int = 61,
+                     max_iters: int = 40, pos_tol: float = 2e-3) -> dict:
+        """B10 安全下探（内置 61 采样扫掠碰撞检查；被挡时回退到最深无碰撞位形）。"""
+        from .tasks.primitives import safe_descend
+        return safe_descend(self, target, frame=frame, samples=samples,
+                            max_iters=max_iters, pos_tol=pos_tol)
+
+    def wait_until_reached(self, target=None, *, frame: str = "tcp",
+                           tol: float = 0.01, timeout: float = 3.0,
+                           measure=None, poll: int = 1) -> dict:
+        """B10 到位判定（API-016）：轮询到 TCP 距 target ≤ tol 或超时。
+
+        measure 给定则对任意量测（臂/车/无人机共用）。
+        """
+        from .tasks.primitives import wait_until_reached
+        return wait_until_reached(self._sim, target, robot=self, frame=frame,
+                                  tol=tol, timeout=timeout, measure=measure,
+                                  poll=poll)

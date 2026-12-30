@@ -304,3 +304,185 @@ class RobotView:
             d.qpos[:] = saved
             mujoco.mj_forward(m, d)
         return rep
+
+    # ---- B10 原语支撑（L1 引擎面，读无副作用；算法在 L4 tasks/primitives.py） ----
+    @property
+    def chain_joint_names(self) -> list[str]:
+        """tcp 所属 body 祖先链上的关节短名（IK 可动关节=链上关节，排除夹爪指）。"""
+        m = self._m
+        b = int(m.site_bodyid[self._tcp_sid()])
+        bodies = set()
+        while b != 0:
+            bodies.add(b)
+            b = int(m.body_parentid[b])
+        out = []
+        for j in range(m.njnt):
+            if int(m.jnt_bodyid[j]) in bodies:
+                nm = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j)
+                if nm and nm.startswith(self.prefix):
+                    out.append(nm[len(self.prefix):])
+        return out
+
+    def joint_limits(self, names: list[str] | None = None) -> dict:
+        """关节限位（rad；无限位关节 limited=False 记 ±inf 之外显式标记）。"""
+        names = list(names) if names is not None else self.joint_names
+        out = {}
+        for jn in names:
+            jid = mujoco.mj_name2id(self._m, mujoco.mjtObj.mjOBJ_JOINT,
+                                    self.prefix + jn)
+            if jid < 0:
+                raise NameNotFoundError("joint", jn, self.joint_names)
+            lim = bool(self._m.jnt_limited[jid])
+            lo, hi = (float(self._m.jnt_range[jid][0]),
+                      float(self._m.jnt_range[jid][1])) if lim else (-float("inf"),
+                                                                      float("inf"))
+            out[jn] = {"lo": lo, "hi": hi, "limited": lim}
+        return out
+
+    def _apply_joints(self, qpos: dict) -> bool:
+        """临时写 qpos（调用方负责保存/恢复 + mj_forward）。未知名 → NameNotFoundError。"""
+        for jn, v in qpos.items():
+            jid = mujoco.mj_name2id(self._m, mujoco.mjtObj.mjOBJ_JOINT,
+                                    self.prefix + jn)
+            if jid < 0:
+                raise NameNotFoundError("joint", jn, self.joint_names)
+            self._d.qpos[int(self._m.jnt_qposadr[jid])] = float(v)
+        return True
+
+    def fk(self, qpos: dict | None = None, *, frame: str = "tcp") -> dict:
+        """B10 FK：给定位形（关节短名→rad；None=当前）→ 末端世界位姿。
+
+        frame="tcp"（默认，指尖夹持中心，B6）/ "palm"（末端 body 原点，显式且
+        文档写清 palm−tcp 差值——B6 教训）。读无副作用（恢复原 qpos）。
+        返回 {"pos":[x,y,z], "quat":[qw,qx,qy,qz], "mat":4x4 嵌套 list,
+             "frame": "tcp"|"palm", "joints": {短名: rad}}。
+        """
+        if frame not in ("tcp", "palm"):
+            raise ValueError(f"frame 须 'tcp'|'palm'，收到 {frame!r}（B6：默认 tcp）")
+        m, d = self._m, self._d
+        saved = d.qpos.copy()
+        try:
+            if qpos:
+                self._apply_joints(qpos)
+            mujoco.mj_forward(m, d)
+            sid = self._tcp_sid()
+            if frame == "tcp":
+                pos = d.site_xpos[sid].copy()
+                R = d.site_xmat[sid].reshape(3, 3).copy()
+            else:
+                bid = int(m.site_bodyid[sid])
+                pos = d.xpos[bid].copy()
+                R = d.xmat[bid].reshape(3, 3).copy()
+            q = np.zeros(4)
+            mujoco.mju_mat2Quat(q, R.ravel())
+            T = np.eye(4)
+            T[:3, :3] = R
+            T[:3, 3] = pos
+            joints = {jn: float(v) for jn, v in
+                      self._joints_at(d).items()}
+            return {"pos": [float(x) for x in pos],
+                    "quat": [float(x) for x in q],
+                    "mat": T.tolist(), "frame": frame, "joints": joints}
+        finally:
+            d.qpos[:] = saved
+            mujoco.mj_forward(m, d)
+
+    def _joints_at(self, d) -> dict:
+        out = {}
+        for jn in self.joint_names:
+            jid = mujoco.mj_name2id(self._m, mujoco.mjtObj.mjOBJ_JOINT,
+                                    self.prefix + jn)
+            out[jn] = float(d.qpos[int(self._m.jnt_qposadr[jid])])
+        return out
+
+    def tcp_jacobian(self, qpos: dict | None = None, *,
+                     frame: str = "tcp") -> dict:
+        """B10 IK 支撑：末端位置雅可比（世界系 3×k，列序 = chain_joint_names）。
+
+        返回 {"pos":[3], "jac": [[…]×3], "joints": [短名…], "frame": …}；
+        读无副作用。
+        """
+        if frame not in ("tcp", "palm"):
+            raise ValueError(f"frame 须 'tcp'|'palm'，收到 {frame!r}")
+        m, d = self._m, self._d
+        saved = d.qpos.copy()
+        try:
+            if qpos:
+                self._apply_joints(qpos)
+            mujoco.mj_forward(m, d)
+            sid = self._tcp_sid()
+            jp = np.zeros((3, m.nv))
+            jr = np.zeros((3, m.nv))
+            if frame == "tcp":
+                mujoco.mj_jacSite(m, d, jp, jr, sid)
+                pos = d.site_xpos[sid].copy()
+            else:
+                bid = int(m.site_bodyid[sid])
+                mujoco.mj_jac(m, d, jp, jr, d.xpos[bid], bid)
+                pos = d.xpos[bid].copy()
+            names, cols = [], []
+            for jn in self.chain_joint_names:
+                jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT,
+                                        self.prefix + jn)
+                if int(m.jnt_type[jid]) not in (
+                        int(mujoco.mjtJoint.mjJNT_HINGE),
+                        int(mujoco.mjtJoint.mjJNT_SLIDE)):
+                    continue
+                names.append(jn)
+                cols.append(int(m.jnt_dofadr[jid]))
+            J = jp[:, cols] if cols else np.zeros((3, 0))
+            Jr = jr[:, cols] if cols else np.zeros((3, 0))
+            if frame == "tcp":
+                R = d.site_xmat[sid].reshape(3, 3).copy()
+            else:
+                R = d.xmat[int(m.site_bodyid[sid])].reshape(3, 3).copy()
+            q = np.zeros(4)
+            mujoco.mju_mat2Quat(q, R.ravel())
+            return {"pos": [float(x) for x in pos], "jac": J.tolist(),
+                    "jac_rot": Jr.tolist(), "mat": R.tolist(),
+                    "quat": [float(x) for x in q],
+                    "joints": names, "frame": frame}
+        finally:
+            d.qpos[:] = saved
+            mujoco.mj_forward(m, d)
+
+    def sweep_penetration(self, q_from: dict, q_to: dict, *,
+                          samples: int = 61) -> dict:
+        """B10 safe_descend / A7 扫掠：关节空间线性插值 samples 点，逐点 FK +
+        穿透检查（复用 showcase 61 采样方法）。读无副作用。
+
+        返回 {"samples", "n_penetrations", "worst_m", "first_hit", "pairs"}；
+        first_hit = {"index": i, "t": 0..1, "g1","g2","dist_m"} | None。
+        """
+        if samples < 2:
+            raise ValueError("samples 须 ≥2（扫掠至少两点）")
+        cur = self.get_joint_positions()
+        a = {**cur, **{k: float(v) for k, v in q_from.items()}}
+        b = {**cur, **{k: float(v) for k, v in q_to.items()}}
+        keys = sorted(set(a) | set(b))
+        m, d = self._m, self._d
+        saved = d.qpos.copy()
+        worst = 0.0
+        first = None
+        hit_pairs: list[dict] = []
+        seen = set()
+        try:
+            for i in range(samples):
+                t = i / (samples - 1)
+                self._apply_joints({k: a[k] + t * (b[k] - a[k]) for k in keys})
+                mujoco.mj_forward(m, d)
+                rep = self.penetration_report()
+                for pr in rep["pairs"]:
+                    key = (pr["g1"], pr["g2"])
+                    if key not in seen:
+                        seen.add(key)
+                        hit_pairs.append(pr)
+                    worst = min(worst, pr["dist_m"])
+                    if first is None:
+                        first = {"index": i, "t": t, **pr}
+        finally:
+            d.qpos[:] = saved
+            mujoco.mj_forward(m, d)
+        return {"samples": int(samples), "n_penetrations": len(hit_pairs),
+                "worst_m": float(worst), "first_hit": first,
+                "pairs": hit_pairs}
