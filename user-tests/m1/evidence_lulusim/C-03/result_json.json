@@ -1,15 +1,15 @@
 {
   "case": "C-03",
-  "commit_sha": "7d35ba25023b78b5bfe8dc58872da0345bd044c0",
+  "commit_sha": "c9f4ad63e977745cf22a94a8d03faac0ea1f2db0",
   "env": {
     "os": "Windows-11-10.0.26300-SP0",
     "python": "3.13.14",
     "cpu": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
-    "time_utc": "2026-12-30T11:48:23Z",
+    "time_utc": "2026-12-30T12:36:35Z",
     "numpy": "2.6.0",
     "mujoco": "4.2.0"
   },
-  "criteria": "QA-M1-LIB-001 v1.6",
+  "criteria": "QA-M1-LIB-001 v1.7",
   "rejected": true,
   "error_message": "set_gravcomp(path='model_array') 被拒绝：编译后直改 m.body_gravcomp 数组静默无效（ARCH-GRAV-001 四路径实测：读回=1 但 qfrc_gravcomp 恒 0）；唯一生效路径是 ",
   "qfrc_nonzero_dof": 5,

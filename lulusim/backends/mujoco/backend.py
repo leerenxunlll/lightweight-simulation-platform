@@ -283,9 +283,12 @@ def _build_spec(scene: Scene) -> tuple:
             _merge_child_option(s, child, e.name,
                                 e.params.get("option_policy", "error"), log,
                                 explicit)
-            # B7：臂链默认 gravcomp=1（MjSpec 声明路径，ARCH-GRAV-001）
-            for body in child.bodies:
-                body.gravcomp = 1.0
+            # B7：臂链默认 gravcomp=1（MjSpec 声明路径，ARCH-GRAV-001）。
+            # 例外：params.gravcomp=False（quad——无人机必须受重力，推力承担
+            # mg；套臂链补偿=悬停物理失真，Scene.add_quad 已显式关闭）
+            if e.params.get("gravcomp", True):
+                for body in child.bodies:
+                    body.gravcomp = 1.0
             prefix = e.name + "/"
             frame = s.worldbody.add_frame(pos=list(e.pose.pos),
                                           quat=list(e.pose.quat))

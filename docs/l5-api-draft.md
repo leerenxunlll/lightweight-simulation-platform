@@ -75,6 +75,7 @@ sim.run(1.0, record="demo.simrec")                # 录制 + 统一入口（G5�
 | `add_object(name=None, shape="box", size=(hx,hy,hz), pos=…, mass=0.06, on=None, rgba=…, friction=…)` | `on`=ground/table/obstacle 名 → 自动贴面 | Entity（`entity.pose` 可查询实际位姿，批复①d） | name 省略自动 `object_N`；**auto 路由见到 object → mujoco**（R1） |
 | `place_robot(asset_id, name, pose=(0,0,0) \| Pose, option_policy="error")` | `option_policy` ∈ error\|parent\|child | Entity | name 即 prefix 命名空间（= name+"/"），不得含 "/" |
 | `add_car(name="car", x, y, yaw, params=None)` | — | Entity | SimpleCore 差速车（MuJoCo 侧小车 M1b） |
+| `add_quad(name="drone", pos=(0,0,0), option_policy="parent")` | MuJoCo 真动力学四旋翼（V1 D2） | Entity（kind=robot、asset_id=quad、params.gravcomp=False） | 推力 `sim.robot(name).set_ctrl({"t1".."t4": N})`（ctrlrange 0..6 clamp=G6，悬停≈mg/4≈2.01N）；姿态可读 `get_pose()/get_twist()`（quat [qw,qx,qy,qz]）+ `mass` 属性；**必须受重力**（gravcomp 例外，勿直接 `place_robot("quad")`——默认 gravcomp=1 物理失真）；闭环 helper=`lulusim.tasks.QuadController`（混控可查询 `verify_against()`）；纯 primitive geom（scene.assets=[]） |
 | `add_track(name="track", **track_params)` | 透传 `Track` 字段 | Entity | SimpleCore 地面图案 |
 | `mount_sensor(type, name, *, owner=None, **params)` | type ∈ camera\|touch\|framepos\|gray | SensorSpec | owner 显式校验存在（B9） |
 | `save(path) / Scene.load(path)` | **b1 已交付**（`core/scene_io.py`） | Path / Scene | JSON 文档带 `schema_version=1` + `protocol_version=1`；quat `[qw,qx,qy,qz]`、SI、无欧拉角（协议 §0）；实体 id 读盘还原不重排（§0.5）；save→load→save byte 级一致；schema_version 不支持显式 ValueError |
@@ -110,7 +111,7 @@ integrator implicitfast→euler → 默认必抛错且列全字段（`test_b1_sc
 | `sim.capabilities` | Capabilities | 能力声明（含 `runtime_edit`） |
 | `sim.seed / sim.time / sim.effective_option` | — | 可查属性 |
 | `sim.step(n=1)` | — | 物理步进；录制中自动写帧 |
-| `sim.read_state() -> State` | — | 统一状态（qpos/qvel/xfrc/ctrl/sensors/events） |
+| `sim.read_state() -> State` | — | 统一状态（qpos/qvel/xfrc/ctrl/sensors/events）。**events 为排空式通道**：后端 `read_state` 取一次即清空（`snapshot/run(record)/live 广播帧` 内部同样消费）——要收全流程告警必须**循环读**（每步/每帧 step 后即读并累积），只在末尾读一次判「0 告警」是假 0（QA 口径写死，严过关 C-07 会签） |
 | `sim.read_sensor(name)` | — | 查无 sensor → `NameNotFoundError` 带可用名 |
 | `sim.command(target, kind, **values)` | kind ∈ ctrl\|wheels | `ctrl` 值按语义名寻址 + ctrlrange 自动 clamp |
 | `sim.snapshot()` | dict | 协议 §2.2 state 消息（确定性流：剔除 `engine_tick_ms`） |
@@ -123,7 +124,7 @@ integrator implicitfast→euler → 默认必抛错且列全字段（`test_b1_sc
 | `sim.start_record(path, task_id=None) / stop_record()` | path 必须 `.simrec` | 首行 scene+meta |
 | `sim.run(seconds, record=None, hz=60.0)` | — | 物理步长与渲染节拍解耦；返回录制路径 |
 | `sim.render_rgb(camera)` | **M1b** | MuJoCo 已实现，L5 暴露待 B4 |
-| `sim.robot(name) -> Robot` | **b1/b2/b4 已交付** | 机器人门面：`get_tcp()/get_ee_pose()/get_ee_envelope()/reset("home")/set_ctrl(dict)/get_ctrl()/get_joint_positions()/contact_pairs()/penetration_report()/check_self_collision(qpos)/qpos_slice/dof_slice/ctrl_slice/joint_names/actuator_names/tcp_site`（见 §2.7） |
+| `sim.robot(name) -> Robot` | **b1/b2/b4 已交付** | 机器人门面：`get_tcp()/get_ee_pose()/get_ee_envelope()/get_pose()/get_twist()/mass/reset("home")/set_ctrl(dict)/get_ctrl()/get_joint_positions()/contact_pairs()/penetration_report()/check_self_collision(qpos)/qpos_slice/dof_slice/ctrl_slice/joint_names/actuator_names/tcp_site`（见 §2.7；`get_pose/get_twist/mass` = V1 quad「姿态可读」公开面） |
 
 ### 2.4 异常层次
 
@@ -167,6 +168,9 @@ LulusimError
 | `get_tcp() -> ndarray(3)` | TCP（指尖夹持中心）世界位置；与 framepos site 传感器同源（差 <1e-9） |
 | `get_ee_pose() -> ndarray(4,4)` | tcp site 世界系 SE3（xpos+xmat） |
 | `get_ee_envelope() -> {"lo","hi","in_tcp_frame":True}` | 末端可碰撞 geom（owner body + 直接子 body）顶点→tcp 局部系 AABB；安全下探用 |
+| `get_pose() -> {"pos","quat"[qw,qx,qy,qz]}` | **V1 quad**：本体（freejoint 段）世界位姿——「姿态可读」公开面（臂类返回 base 位姿） |
+| `get_twist() -> {"lin","ang"}` | **V1 quad**：本体速度（freejoint 段 qvel 前 6 维；臂类恒 0 显式可查） |
+| `robot.mass -> float` | **V1 quad**：本体总质量 kg（悬停前馈 mg/4 数据源；quad=0.82） |
 | `reset(key="home")` | **只复位本机器人 qpos/ctrl 关节段**（API-025 裁定，§2.6） |
 | `set_ctrl(dict)` / `get_ctrl()` | G6：语义名寻址 + ctrlrange 自动 clamp；未知名 → NameNotFoundError 带可用名 |
 | `get_joint_positions()` | `{关节短名: rad}` |
@@ -299,6 +303,18 @@ LulusimError
 wait_until_reached, safe_descend`（`robot.fk/ik/...` 是门面转发，签名一致；
 `servo_to_pose` 两处默认 `max_iters=None`）。
 
+**V1 quad 闭环 helper（`lulusim/tasks/quad.py`，零引擎 import）**：
+`QuadController(robot, params=None)`——级联 PID（位置 PD → 期望加速度 → 期望姿态
+小角度 → 姿态 PD → X 混控解 4 电机推力，符号沿用 showcase③ MuJoCo
+qfrc_actuator 实证口径）；`step(target, yaw=0, *, record_hover=False)` 每外环
+一次（demo 步幅=每 4 物理步=125Hz）；`verify_against()` 返回混控矩阵/参数/
+执行器名/质量/悬停前馈（yan-api 总则一「可查询」最小面——外部可按文档公式复算）。
+`QuadParams` 默认值 = `assets/quad_platform.xml` 资产值（arm 0.17 / k_yaw 0.016 /
+max_thrust 6N），增益整定（kp_pos 2.0 / kd_pos 1.5 / kp_att 0.10 / kd_att 0.02…）
+**写死在单测与 demo 同一来源**：悬停 5s 最大偏差实测 **2.42cm**（AC-H1 ±5cm），
+矩形 3 航点误差 ≤0.50cm，全流程 solver_warning=0（`examples/quad_hover.py` 2026-12-31
+实测输出；`test_quad.py` 12 例含负向）。
+
 **帧约定（批复①e）**：`frame="tcp"` 默认（指尖夹持中心 = 资产显式 tcp site）；
 `"palm"` 显式（末端 body 原点）。B6 教训落字：so101 上 ‖tcp − palm‖ = **101.9mm**
 （`test_fk_matches_live_tcp_and_palm_offset_documented` 断言 95–110mm 区间），
@@ -334,7 +350,7 @@ sim_time=0.275, iters=55`（墙上 0.12s）；不可达 `[0.9,0.9,0.9]`（timeou
 
 - 落点：**L5 新模块 `lulusim/live.py`**（零引擎 import；只消费 `Sim` 公共面）。
   CLI：`python -m lulusim.live --preset so101 --port 8675`
-  （`--preset so101|track`、`--scene xxx.json`、`--hz`、`--rate`、`--paused`、`--engine`、
+  （`--preset so101|track|quad`、`--scene xxx.json`、`--hz`、`--rate`、`--paused`、`--engine`、
   `--allow-origin ORIGIN`（可重复，追加 Origin 白名单））。
 - 依赖：`websockets>=13`（**可选** `pip install 'lulusim[realtime]'`；`start()` 才惰性
   import，缺失时显式 `ImportError` 指明安装方式，不静默降级）。
@@ -406,7 +422,8 @@ sim_time=0.275, iters=55`（墙上 0.12s）；不可达 `[0.9,0.9,0.9]`（timeou
 5. 多客户端：**同一帧（同一 seq，同一份 JSON 文本）广播**给所有连接，不各自步进。
 6. `ack` **先于**该命令触发的帧广播到达客户端（客户端读顺序：ack → state）。
 7. `--preset so101` = 地面+桌(top 0.4)+so101(home)+块(0.42，TCP 正下方)；`--preset track` =
-   SimpleCore 赛道+小车+灰度 5 路。
+   SimpleCore 赛道+小车+灰度 5 路；`--preset quad` = 地面+四旋翼(drone)+起降坪+3 航点柱
+   （MuJoCo，dt=0.002；/health `presets` 注册表出口含 quad，前端选择器不硬编码名单）。
 8. 未做（诚实声明）：鉴权（仅绑 loopback，无 token）；TLS；二进制帧；`run_script`；
    `set_option`（属 b6 B14 同路径，届时随 runtime edit 一起）。
 
@@ -479,3 +496,10 @@ Handle 失效机制：`Handle.invalidated` + `check_valid()`（B14 负向用例�
   （回环源任意端口放行 / 无 Origin 放行 / 其它 403 + `E_ORIGIN` / `allow_origins`
   与 `--allow-origin` 精确追加）+ 端口占用友好提示（`PortInUseError`，CLI 返回码 3，
   不裸 traceback）；实测 27 例（+8 安全红线 +1 端口占用）。
+- v0.9（V1 D2 quad preset 交付，§5-R1 CTO 判据）：`Scene.add_quad`（MuJoCo 真动力学
+  资产 `quad_platform.xml`，gravcomp 显式关闭例外）+ `PRESETS+=quad` + live 零新命令
+  （set_ctrl t1..t4 单位 N）+ `Robot.get_pose()/get_twist()/mass` 姿态可读公开面 +
+  `lulusim.tasks.QuadController` 闭环 helper（混控 `verify_against()` 可查询）+
+  `examples/quad_hover.py`；events **排空式**读取口径写死（§2 表）；API-029
+  `add_object(pos=None)` 显式 ValueError 同批已交（a28e62f）；实测 quad 12 例
+  （悬停 2.42cm / 航点 ≤0.50cm / 自由落体负向 / clamp 可观测 / 存读往返 / live 集成）。

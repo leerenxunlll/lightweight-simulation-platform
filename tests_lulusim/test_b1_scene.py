@@ -175,3 +175,14 @@ def test_revision_starts_at_one():
     s2.add_car("c")
     sim2 = lulusim.Sim(s2)
     assert sim2.scene_message()["revision"] == 1
+
+
+def test_api029_add_object_pos_none_explicit_valueerror():
+    """API-029（CTO 裁定 V1 必修）：pos=None 裸 TypeError → 显式 ValueError。"""
+    s = lulusim.Scene()
+    s.add_ground()
+    with pytest.raises(ValueError, match="pos 不能为 None"):
+        s.add_object("cube", pos=None)
+    # 省略 pos 走默认 (0,0,0) 不回归
+    e = s.add_object("cube2")
+    assert e.pose.pos == (0.0, 0.0, 0.0)

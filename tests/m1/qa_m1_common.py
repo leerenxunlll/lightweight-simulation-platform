@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""M1 库验收公共骨架（QA-M1-LIB-001 v1.5）。
+"""M1 库验收公共骨架（QA-M1-LIB-001 v1.7）。
 
 契约未冻结（依赖 D4），本模块提供：
   - 结果记录（JSON，机器可读，含环境指纹与判据版本号）
@@ -18,7 +18,7 @@ import platform
 import sys
 import time
 
-CRITERIA_VERSION = "QA-M1-LIB-001 v1.5"
+CRITERIA_VERSION = "QA-M1-LIB-001 v1.7"
 PASS, FAIL, BLOCKED = "通过", "不通过", "待验证"
 
 # ---- 契约候选面（来源：ARCH-M1-001 v1.6 §1/§1b/§2 对策文字，非冻结签名）----
@@ -35,9 +35,10 @@ CANDIDATES = {
     "reset_home": (["robot.reset"], "B8 reset('home')"),
     "servo_to_pose": (["robot.servo_to_pose", "arm.servo_to_pose"], "B7 任务层原语"),
     "lap_api": (["task.lap_count", "task.is_finished", "world.lap_count"], "B3"),
-    "sim_run": (["sim.run", "world.run"], "G5 统一入口 record=/viewer="),
+    "sim_run": (["lulusim.sim.Sim.run", "sim.run", "world.run"], "G5 统一入口 record=/viewer="),
     "save_load": (["sim.save", "sim.load", "world.save", "world.load"], "快照协议（D-02 阶段二）"),
-    "events": (["sim.events", "data.events"], "B11 solver_warning 通道"),
+    "events": (["lulusim.sim.Sim.read_state", "sim.events", "data.events"],
+               "B11 solver_warning 通道（b5 实测交付面=read_state().events，排空式）"),
     # ---- v1.2 G 组承接（WBS b6/b9/快照协议）----
     "runtime_edit": (["scene.add_object", "world.add_object"], "B14 运行时编辑+状态迁移"),
     "noise_pkg": (["lulusim.noise"], "FR-27 硬件非理想参数包（默认关闭）"),

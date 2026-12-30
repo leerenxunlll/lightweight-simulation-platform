@@ -1,0 +1,168 @@
+{
+  "case": "M1L-C-07-RERUN",
+  "criteria": "QA-M1-LIB-001 v1.6",
+  "env": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.14",
+    "cpu": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "time_utc": "2026-12-30T12:00:29Z",
+    "numpy": "2.6.0",
+    "mujoco": "4.2.0"
+  },
+  "checks": [
+    {
+      "name": "contract:package",
+      "ok": true,
+      "detail": "lulusim"
+    },
+    {
+      "name": "contract:events",
+      "ok": true,
+      "detail": "lulusim.sim.Sim.read_state"
+    },
+    {
+      "name": "contract:sim_run",
+      "ok": true,
+      "detail": "lulusim.sim.Sim.run"
+    },
+    {
+      "name": "contract_api:sanity_thresholds",
+      "ok": true,
+      "detail": "{'enabled': True, 'disp_m': 1.0, 'speed_mps': 50.0, 'bounds': [-6.0, 6.0, -6.0, 6.0, -1.0, 3.8], 'bounds_explicit': Fals"
+    },
+    {
+      "name": "contract_api:set_sanity_thresholds",
+      "ok": true,
+      "detail": "<bound method Sim.set_sanity_thresholds of <lulusim.sim.Sim object at 0x000001A04F935BE0>>"
+    },
+    {
+      "name": "contract_api:SanityThresholds_exported",
+      "ok": true,
+      "detail": "L5 门面导出面（B1/API-006）"
+    },
+    {
+      "name": "query:bounds_resolved_6",
+      "ok": true,
+      "detail": "[-6.0, 6.0, -6.0, 6.0, -1.0, 3.8]"
+    },
+    {
+      "name": "query:bounds_explicit_false",
+      "ok": true,
+      "detail": "{'enabled': True, 'disp_m': 1.0, 'speed_mps': 50.0, 'bounds': [-6.0, 6.0, -6.0, 6.0, -1.0, 3.8], 'bounds_explicit': False, 'bounds_margin_m': 1.0, 'headroom_m': 3.0}"
+    },
+    {
+      "name": "query:defaults",
+      "ok": true,
+      "detail": "{'enabled': True, 'disp_m': 1.0, 'speed_mps': 50.0, 'bounds': [-6.0, 6.0, -6.0, 6.0, -1.0, 3.8], 'bounds_explicit': False, 'bounds_margin_m': 1.0, 'headroom_m': 3.0}"
+    },
+    {
+      "name": "A1:injection_triggers_solver_warning",
+      "ok": true,
+      "detail": "注入 z=8.800（界外 5.0m）→ 事件数=1"
+    },
+    {
+      "name": "payload:threshold",
+      "ok": true,
+      "detail": "payload 键集=['body', 'disp_m', 'hint', 'position_m', 'speed_mps', 'threshold', 'violations']"
+    },
+    {
+      "name": "payload:violations",
+      "ok": true,
+      "detail": "payload 键集=['body', 'disp_m', 'hint', 'position_m', 'speed_mps', 'threshold', 'violations']"
+    },
+    {
+      "name": "payload:position_m",
+      "ok": true,
+      "detail": "payload 键集=['body', 'disp_m', 'hint', 'position_m', 'speed_mps', 'threshold', 'violations']"
+    },
+    {
+      "name": "payload:threshold.bounds",
+      "ok": true,
+      "detail": "[-6.0, 6.0, -6.0, 6.0, -1.0, 3.8]"
+    },
+    {
+      "name": "violations:bounds_axis_z",
+      "ok": true,
+      "detail": "[{'kind': 'bounds', 'axis': 'z', 'measured': 8.79975475, 'threshold': 3.8, 'excess': 4.99975475}]"
+    },
+    {
+      "name": "violations:dual_values",
+      "ok": true,
+      "detail": "{'kind': 'bounds', 'axis': 'z', 'measured': 8.79975475, 'threshold': 3.8, 'excess': 4.99975475}"
+    },
+    {
+      "name": "A2:config_flips_verdict",
+      "ok": true,
+      "detail": "改前告警=1，放宽 bounds 后告警=0（应 0）"
+    },
+    {
+      "name": "A2:restore_auto_bounds_rewarns",
+      "ok": true,
+      "detail": "恢复自动推导 zmax=3.8 → 告警=1"
+    },
+    {
+      "name": "A2:unknown_key_lists_allowed",
+      "ok": true,
+      "detail": "NameNotFoundError: 查无sanity 阈值键 'no_such_key'；可用名：['bounds', 'bounds_margin_m', 'disp_m', 'enabled', 'headroom_m', 'speed_mps']"
+    },
+    {
+      "name": "A3:simplecore_same_detection",
+      "ok": true,
+      "detail": "engine=simplecore bodies=['blk'] 告警=1"
+    },
+    {
+      "name": "A4:log_has_both_values",
+      "ok": true,
+      "detail": "solver_warning seq=1 t=0.005s body=cube | 越界物理量 bounds.z 实测 6.8 m vs 阈值 3.8 m（超出 3 m） | disp 实测 0.0002452 m / 阈值 1 m | speed 实测 0.04905 m/s / 阈值 50 m/s | bounds 阈值 [-6.0, 6.0, -6.0, 6.0, -1.0, 3.8]"
+    },
+    {
+      "name": "A5:control_normal_400steps_zero",
+      "ok": true,
+      "detail": "臂场景 400 步告警数=0"
+    },
+    {
+      "name": "A5:zero_control_has_teeth",
+      "ok": true,
+      "detail": "同场景 disp_m=1e-4 → 400 步告警数=2（>0 证明监测在跑、0 是测出来的）"
+    },
+    {
+      "name": "A5:control_freebody_2mps_zero",
+      "ok": true,
+      "detail": "场内 2m/s 机动 60 步告警数=0"
+    },
+    {
+      "name": "A5:t3_trace_within_bounds",
+      "ok": true,
+      "detail": "rows=16000 z∈[0.049,1.169] 场景界 zmax=3.800 → 界内=True"
+    },
+    {
+      "name": "A5:control_check_has_teeth",
+      "ok": true,
+      "detail": "人为抬升 zmax 注入 +5.0m → 6.169 > 3.800 被检出=真"
+    },
+    {
+      "name": "A6:inmemory_channel_repeatable",
+      "ok": true,
+      "detail": "逐次 step+read 累计告警=4（排空式通道须每次都能取到）"
+    },
+    {
+      "name": "A6:events_persisted_in_simrec",
+      "ok": true,
+      "detail": "run(record=) 后 simrec 内告警=100 条，read_state 事后计数=0（0=已被入档排空，非丢失）"
+    },
+    {
+      "name": "A6:simrec_payload_has_threshold",
+      "ok": true,
+      "detail": "['body', 'disp_m', 'hint', 'position_m', 'speed_mps', 'threshold', 'violations']"
+    }
+  ],
+  "conclusion": "通过",
+  "commit_sha": "4bd15e9f60a80b3f548670a4a166bde2ddced88b",
+  "target_commit": "4bd15e9f60a80b3f548670a4a166bde2ddced88b",
+  "lulusim_root": "C:/Users/XUN/WorkBuddy/qa-c07-verify",
+  "lulusim_version": "0.1.0.dev0",
+  "pending": {
+    "T3真机全流程0误报对照": "quad preset 未交付（任务 #37 待艾皮安），交付后当天补跑 t3_quadrotor_patrol.py 计 solver_warning=0",
+    "FAIL模式裸伪逆注入(P1路)": "判据「二选一」已由等价注入(P2路)满足，不重复要求"
+  }
+}

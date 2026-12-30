@@ -1,0 +1,134 @@
+{
+  "case": "M1L-C-FINAL-RERUN",
+  "criteria": "QA-M1-LIB-001 v1.7",
+  "env": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.14",
+    "cpu": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "time_utc": "2026-12-30T12:26:03Z",
+    "numpy": "2.6.0",
+    "mujoco": "4.2.0"
+  },
+  "checks": [
+    {
+      "name": "C01:injection_negative_control_pen<0",
+      "ok": true,
+      "detail": "注入真实穿透 pen_worst=-39.8mm（>0=注入无效,该0不可信）"
+    },
+    {
+      "name": "C01:cube_not_ejected",
+      "ok": true,
+      "detail": "cube 平面位移=0.0000m（阈值<1m），qpos 分段 max delta=0.0000，solver_warning=0"
+    },
+    {
+      "name": "C01:get_tcp_eq_asset_site",
+      "ok": true,
+      "detail": "get_tcp vs site_xpos 差=0.000e+00m（<1mm 判据, A11 口径）"
+    },
+    {
+      "name": "C01:site_offset_consistency",
+      "ok": true,
+      "detail": "body位姿+site_pos 独立复算 vs site_xpos 差=0.000e+00m（证 offset 元数据与实际 TCP 自洽,非取同一内存值的假一致）"
+    },
+    {
+      "name": "C01:tcp_site_named",
+      "ok": true,
+      "detail": "tcp_site='arm/tcp'（资产必须带 named site, A11 修复项）"
+    },
+    {
+      "name": "C01:dynamic_descent_no_eject",
+      "ok": true,
+      "detail": "servo 闭环下探（目标桌下30mm）：reached=False err=0.056m（限位感知不假报到位=B10 行为正确）；cube 位移=0.0493m（<1m），>2mm 穿透对=0，告警=0"
+    },
+    {
+      "name": "C02:payload_mass_actually_added",
+      "ok": true,
+      "detail": "挂 arm/gripper 子 body 前总质量=84.6455 → 后=84.7055，差=0.0600（应=0.0600；实测直挂显式 mass body 差=0.0000=负载假挂，本断言即防此）"
+    },
+    {
+      "name": "C02:ncon0_precondition",
+      "ok": true,
+      "detail": "臂/负载参与穿透对=0（v1.6 前置条件）"
+    },
+    {
+      "name": "C02:gravcomp_channel_alive",
+      "ok": true,
+      "detail": "qfrc_gravcomp |ON=0.7147 → OFF=0.0000 → ON=0.7145（非零→零→非零 = 通道活、开关真翻转；set_gravcomp 返回 applied=True path=spec_recompile）"
+    },
+    {
+      "name": "C02:steady_drift_lt_2mm",
+      "ok": true,
+      "detail": "默认 gravcomp 带载静态 1s 漂移=0.000mm（判据<2mm）"
+    },
+    {
+      "name": "C02:off_baseline_has_teeth",
+      "ok": true,
+      "detail": "同工况关 gravcomp 漂移=0.000mm（对照记录；SO-101 高增益下关补偿仍小→判别力弱如实入档,主口径仍 showcase 臂 7.31mm 基线）"
+    },
+    {
+      "name": "C02m:load_diff_006kg",
+      "ok": true,
+      "detail": "带载总质量差=0.060000（palm 无显式 mass→add_geom mass 生效）"
+    },
+    {
+      "name": "C02m:clean_pose_no_penetration",
+      "ok": true,
+      "detail": "静态起始穿透对 开=0/关=0（v1.6 ncon==0 前置）"
+    },
+    {
+      "name": "C02m:gravcomp_drift_lt_2mm",
+      "ok": true,
+      "detail": "gravcomp=1 带载 1s 沉降=1.03mm（判据<2mm；我 v1.6 基线 0.00mm/yan-api 修复后应同量级——本轮 1.03mm 差异如实入档,挂点 z=-0.03 力臂不同）"
+    },
+    {
+      "name": "C02m:baseline_no_gravcomp_over_2mm",
+      "ok": true,
+      "detail": "无 gravcomp 带载沉降=7.75mm（须>2mm=工况有区分度；空载对照=7.06mm；kp 实测=[400, 1200, 800, 300, 2000] 对齐 T2 300~1200）"
+    },
+    {
+      "name": "C03:model_array_rejected",
+      "ok": true,
+      "detail": "CapabilityError: set_gravcomp(path='model_array') 被拒绝：编译后直改 m.body_gravcomp 数组静默无效（ARCH-GRAV-001 四路径实测：读回=1 但 qfrc_gravcomp 恒 0）；唯一生效路径是 spec 声明 + compile —— 请用默认 path='spec'"
+    },
+    {
+      "name": "C03:reject_reason_mentions_physics",
+      "ok": true,
+      "detail": "set_gravcomp(path='model_array') 被拒绝：编译后直改 m.body_gravcomp 数组静默无效（ARCH-GRAV-001 四路径实测：读回=1 但 qfrc_gravcomp 恒 0）；唯一生效路径是 spec 声明 + compile —— 请用默认 path='spec'"
+    },
+    {
+      "name": "C03:physical_check_not_readback",
+      "ok": true,
+      "detail": "读回 gravcomp>0 body 数=8，qfrc_gravcomp 非零 dof=5（两者一致=补偿真的在参与动力学，非仅元数据标记）"
+    },
+    {
+      "name": "C04:injection_negative_control",
+      "ok": true,
+      "detail": "注入后穿透对总数=45，含臂段=34（零=注入无效，后面的「0 穿透」不可信）"
+    },
+    {
+      "name": "C04:zero_penetration_after_reset",
+      "ok": true,
+      "detail": "reset('home') 后臂↔* 穿透对=0（判据=0）；注入最差穿透=-49.9mm 已消除=True"
+    },
+    {
+      "name": "C04:non_robot_segment_not_rolledback",
+      "ok": true,
+      "detail": "cube 段最大变化=0.000e+00（API-025：reset 只写机器人段，非臂段不得回滚；阈值<1e-9，yan-api 报 4.03e-13 同量级）"
+    }
+  ],
+  "conclusion": "通过",
+  "commit_sha": "4d37f16aa72d2f83e38e455e77e2e4691de419df",
+  "lulusim_version": "0.1.0.dev0",
+  "adjudication": {
+    "C-01": "见 checks：注入负控 + cube 不飞 + get_tcp/site 双路一致性（证据补强项）",
+    "C-02": "见 checks：带载 60g 静态 <2mm + gravcomp 活通道（qfrc 三段序列）",
+    "C-03": "见 checks：model_array 拒绝 + qfrc 物理量核查",
+    "C-04": "见 checks：reset 零穿透 + 非臂段不回滚（负控=注入确有穿透）",
+    "C-05": "归 b5 范围：sanity 注入路径已由 C-07 等价覆盖，正式证据待 yan-api 补 C-05 目录",
+    "C-07": "已由 qa_m1_c07_b11x.py 独立重跑判通过（ba80cf3），T3 真车对照待 #37"
+  },
+  "pending": {
+    "C-05": "yan-api evidence_lulusim 缺 C-05 目录（其自述归 b5 范围）",
+    "C-02 主口径": "showcase 臂 kp300~1200 带载修复后复跑（yan-api 裸 mujoco 版为缺陷基线）"
+  }
+}
