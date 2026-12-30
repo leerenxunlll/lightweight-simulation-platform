@@ -12,6 +12,10 @@
   §4 决策点改为已裁决记录
 - v1.0 变更（钱端方冻结澄清）：§2.2 xfrc 数组序明文「= scene.bodies 声明序（含 world body id 0）」；
   §2.1 version（schema 版本）与 revision（场景内容版本）语义注释
+- **v1.0.1 澄清（2026-12-30，架构师裁决；schema 结构未变，version 保持 1）**：§2.1 补
+  「revision 初值=1、取值 ≥1 整数」——双引擎首版实现产 revision=0 与前端消费端
+  校验（≥1）对接实测失败（E_REVISION）。属初值歧义澄清，非 schema 变更；
+  消费端不需改动（其校验即 ≥1）；实现侧（艾皮安）改初值为 1。已双向同步。
 - 依据：FE-VIEWPORT-001 §6.1（快照协议先行）、ARCH-M1-001 §5（视口/曲线/回放共流）、
   B5（record() 数据 API）、AC-F1（双引擎共用视口）、AC-F4（曲线面板）、AC-C6（GUI=API 等价）
 - 纪律：本协议属 L2 平台内核契约，**引擎无关**——SimpleCore 与 MuJoCoCore 各自实现
@@ -76,6 +80,11 @@
 - **`version` 与 `revision` 语义严格区分**：`version` = **schema 版本**（本协议文本版本，
   当前 1，仅随协议升级变）；`revision` = **场景内容版本**（每次场景编辑 +1）。
   前端跳过/重建判断只看 revision，**不得拿 version 当内容版本用**。
+- **`revision` 初值与取值域（架构师裁决澄清，2026-12-30）**：**初始场景 revision=1**
+  （首次场景即 1，每次场景变更 +1），取值恒为 **≥1 整数**；消费端校验 revision≥1。
+  依据：双引擎首版实现产 revision=0 与前端消费端校验（≥1）对接实测失败（钱端方
+  protocol.mjs `E_REVISION`）——属初值歧义澄清，schema 结构未变，version 保持 1。
+  双引擎与前端消费端统一按本口径执行。
 - **`revision` 单调递增**：每次场景变更 +1；前端据 revision 判断是否重建场景图，
   同 revision 的重复 scene（重连重放）直接跳过。相机为前端本地对象不随 scene 重建；
   选中态按 body name 恢复；mesh 按 asset_id+name 缓存复用（GLB 不重新加载）——前端实现约定（钱端方评审确认）。
