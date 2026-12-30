@@ -113,3 +113,4 @@ secrets/
 
 # MuJoCo 运行日志
 MUJOCO_LOG.TXT
+output/boss-chat/
