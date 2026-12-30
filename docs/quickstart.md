@@ -2,7 +2,7 @@
 
 - **文档**：docs/quickstart.md · 产品与项目部 · 许清楚 · 2026-12-30（V1 首版）
 - **前提**：已完成 README「第 1 步」安装（`pip install lulusim`，或预发布 wheel）。
-- **诚实纪律**：**arm / car 两段代码在开发机（Win11 / Python 3.13 / mujoco 4.2.0 / 无独显）逐字跑通**，预期输出为真实采集值；**drone 段为 API 占位**（签名按艾皮安 2026-12-30 MuJoCo 真动力学改道后的口径，此前 SimpleCore 预告作废；**代码尚未入库、当前不可运行**，落地后回填实测输出——见 §3 顶部标注）。
+- **诚实纪律**：**arm / car / drone 三段代码均逐字跑通**，预期输出为真实采集值（开发机 Win11 / Python 3.13 / mujoco 4.2.0 / 无独显；drone 段在 quad 合入 main（13adaa2）后已于 main 复跑，与隔离检出实测逐字一致）。
 
 ---
 
@@ -105,32 +105,76 @@ car pos=(-0.68, 0.50) 距中心线 0.001 m
 
 ---
 
-## 3. drone · 四旋翼悬停/航点（MuJoCoCore 真动力学）【占位——当前不可运行】
+## 3. drone · 四旋翼悬停/航点（MuJoCoCore 真动力学）
 
-> ⚠️ **状态标注（诚实口径）**：`quad` 库内产品化由研发线（任务 #37）实施中，
-> 截至本版 **`lulusim` 尚无 `Scene.add_quad`、`--preset quad` 未入库**（main 的 `PRESETS` 仍为 `("so101", "track")`，已核对 1f6310e/0c35721）。
-> **路线更正（艾皮安 2026-12-30 通知，替代此前「SimpleCore 运动学」预告）**：quad 走 **MuJoCo 真动力学**
-> （thruster 执行器 + 姿态可读，与外部视角 T3 实测 2.10cm 验收线同源）；`command(kind="thrusts")` 新命令**作废**，
-> 控制复用契约 ARCH-RT-001 §3 现成的 `set_ctrl`——**live 协议不加新命令**。
-> 落地后由产品部重跑并回填真实预期输出。M0 阶段四旋翼已在 `spike/showcase/quadrotor_demo.py` 实证（悬停 ±2.5cm）。
+> **状态**：已合入 main（`13adaa2`；`tests_lulusim/test_quad.py` 12 例全绿，main 复跑本节代码逐字一致）。路线为 MuJoCo 真动力学（thruster + 姿态可读；此前 SimpleCore 运动学预告作废）。**外部实测锚点**：悬停 5s 最大偏差 2.42cm、矩形三航点误差 0.50/0.42/0.50cm、正常工况 solver_warning=0、单电机悬停推力 ≈2.011N（机体 0.82kg，ctrlrange 0..6N 硬 clamp）。
 
 ```python
-# 【待 #37 落地后可运行——现在跑会 AttributeError】
 import lulusim
+from lulusim.tasks import QuadController   # 悬停/航点闭环 helper——学生不手写 PID
 
 scene = lulusim.Scene()
-scene.add_quad("drone", pos=(0, 0, 0.5), target=(0, 0, 1.2))  # MuJoCo 真动力学资产（asset_id="quad"），auto 路由 MuJoCo
-sim = lulusim.Sim(scene)
+scene.add_quad("drone", pos=(0, 0, 0))     # MuJoCo 真动力学资产（asset_id="quad"，dt=0.002s）
+sim = lulusim.Sim(scene)                   # auto 路由 → mujoco（查 sim.engine_name）
+qc = QuadController(sim.robot("drone"))
 
-# 四转子推力，单位牛顿 N（每电机 ctrlrange 0..6N，超限自动 clamp）：
-sim.robot("drone").set_ctrl({"t1": 1.5, "t2": 1.5, "t3": 1.5, "t4": 1.5})
-# 悬停/航点闭环 helper 用法与预期输出：待合入后按 examples/quad_hover.py 实测回填
-# 姿态/位置读取：read_state() 的 qpos 中 drone 段 7 维（命名见 sim.scene_message()["qpos_layout"]，勿裸切）
+# 飞一个 1.2m×1.0m 矩形 + 定点悬停（目标由 controller.step 给，add_quad 无 target 参数；
+# 每段 750 次 × 4 步 × dt0.002s ≈ 6s 驻留，让闭环收敛后再切下一航点）
+for target in [(0, 0, 1.0)] * 750 + [(1.2, 0, 1.0)] * 750 + [(1.2, 1.0, 1.0)] * 750:
+    qc.step(target)
+    sim.step(4)                            # 125Hz 外环 / 500Hz 物理
+
+print("engine:", sim.engine_name, "| t = %.1f s" % sim.time)
+print("pos =", [round(float(v), 3) for v in sim.robot("drone").get_pose()["pos"]])
+# 到位误差自算（quad_hover.py 同款）：
+import numpy as np
+print("err(cm) =", round(float(np.linalg.norm(
+    np.array(sim.robot("drone").get_pose()["pos"]) - np.array((1.2, 1.0, 1.0)))) * 100, 2))
 ```
 
-替代路径（现在就能体验无人机渲染）：
-1. `python -m lulusim.live --preset so101`（机械臂场景先跑通实时链路）；
-2. 四旋翼 M0 演示视频/页面见 `spike/showcase/`（`quadrotor_demo.py`，非 V1 客户路径，仅供内部演示）。
+**预期输出**（main 环境逐字实测 2026-12-30；浮点环境下 pos 第三分量 1.003–1.004 属正常收敛尾）：
+
+```text
+engine: mujoco | t = 18.0 s
+pos = [1.2, 1.004, 1.0]
+err(cm) = 0.42
+```
+
+**平台自带 demo 一条命令**（含起飞/悬停/三航点全序列 + 自动判据打印，推荐先跑这个）：
+
+```bash
+python examples/quad_hover.py
+```
+
+**预期输出**（main 环境实测，与隔离检出逐字一致 2026-12-30）：
+
+```text
+[scene] engine=mujoco dt=0.002s mass=0.82kg hover=2.011N/电机
+[fly]   起飞爬升       target=(0.0, 0.0, 1.0) → pos=[0.    0.    1.024] err=2.42cm t=4.0s
+[fly]   定点悬停       target=(0.0, 0.0, 1.0) → pos=[0.    0.    1.001] err=0.08cm t=9.0s
+[fly]   航点1        target=(1.2, 0.0, 1.0) → pos=[ 1.205 -0.     1.   ] err=0.50cm t=15.0s
+[fly]   航点2        target=(1.2, 1.0, 1.0) → pos=[1.2   1.004 1.   ] err=0.42cm t=21.0s
+[fly]   航点3        target=(0.0, 1.0, 1.0) → pos=[-0.005  1.     1.   ] err=0.50cm t=27.0s
+[check] 悬停 5s 最大高度偏差 2.42cm（AC-H1 ±5cm） → PASS
+[check] 航点到位误差 ['0.50cm', '0.42cm', '0.50cm']（<2cm） → PASS
+[check] solver_warning 条数 0（循环收，排空式通道） → PASS
+[perf ]  27.0s 仿真 / 1.38s 墙钟（RTF≈20x，含外环回调；苏算子口径 engine_tick_ms 另测）
+[out]   ALL PASS
+```
+
+要点：
+- **高度口径（外部实测第一坑，必记）**：`add_quad(pos=…)` 的 `pos` 是**放置点（脚底）**，不是机体中心——资产内置 +0.06m 抬升，放 (0,0,0) 后机体中心 z=0.06（静置沉降实测：裸地面 ≈0.05、起降坪顶 ≈0.054）。悬停/航点高度**以 `get_pose()["pos"][2]` 现值为准**；若要用放置点推算，**加 0.06**。惯用式（main 实测爬升到位误差 0.0cm）：
+
+  ```python
+  pos = sim.robot("drone").get_pose()["pos"]        # 取现值最保险
+  qc.step((0.0, 0.0, pos[2] + 0.5))                 # 相对现值爬升 0.5m
+  ```
+
+- **推力单位牛顿 N**：不想用 helper 也可直接 `sim.robot("drone").set_ctrl({"t1":2.0,"t2":2.0,"t3":2.0,"t4":2.0})`（每电机 0..6N，超限自动 clamp；悬停≈2.01N/电机，820g 机体）。
+- **姿态/位置可读**：`read_state()` 的 qpos 中 drone 段 7 维——命名从 `sim.scene_message()["qpos_layout"]` 读（`<joint>.x/y/z/qw/qx/qy/qz`），勿裸切下标。
+- **混控可查询**：`qc.verify_against()` 返回执行器名单 / 4×4 混控矩阵 / 参数 / 质量 / 悬停前馈——符号约定不用猜（V1 查询面即此，`get_mixer` 不承诺）。
+- **实时看飞行**：`python -m lulusim.live --preset quad`（8677），或直接用下面的 §4 一条命令——serve 缺省已含三选（so101/track/quad，main 6d743e7），页面选择器出 quad 选项。
+- 简化模型口径：室内低速、无风扰、桨盘示意——不承诺与真机气动一致（见 RELEASE-NOTES 边界）。
 
 ---
 
@@ -142,32 +186,32 @@ node spike/demo/serve.mjs --with-live
 # 浏览器打开 http://127.0.0.1:8901/live.html —— 无需参数，自动连上在跑的仿真服务
 ```
 
-> 启动横幅判据：两行 preset 全 **✔** = 一切正常（含「外部进程已在跑→标 external 直接复用」）；出现 **✗** → 看 §4.1。
-> 页面端口占用：`PORT=9002 node spike/demo/serve.mjs --with-live`（页面地址跟着 PORT 变）；**仿真后端端口（8675/8676）冲突用 `LIVE_PRESETS` 改**，如 `LIVE_PRESETS=so101=8775,track=8776 node spike/demo/serve.mjs --with-live`。
+> 启动横幅判据：**三行 preset（so101/track/quad）全 ✔** = 一切正常（含「外部进程已在跑→标 external 直接复用」）；出现 **✗** → 看 §4.1。
+> 页面端口占用：`PORT=9002 node spike/demo/serve.mjs --with-live`（页面地址跟着 PORT 变）；**仿真后端端口（8675/8676/8677）冲突用 `LIVE_PRESETS` 改**，如 `LIVE_PRESETS=so101=8775,track=8776,quad=8777 node spike/demo/serve.mjs --with-live`。
 
-- **可选场景**：preset 选择器提供 **so101 / track** 两个（quad 即将加入，届时产品部回填）。注意 **track 当前无 3D 几何体**——页面显示占位提示，小车位置与 5 通道灰度数值在传感器面板实时可见，这是设计行为不是 bug。
-- **V1 页面边界**（如实告知）：可暂停/单步/倍速/重置 + 视角操作；**关节/轮速指令按钮 V1 不在页面上**——控制请走 Python API（本文 §1/§2）；**paused/rate 为服务进程级全局态**（跨连接保留，契约 ARCH-RT-001 v0.1.3 §5.1 裁决；页面按服务端真值校准显示）；每个 preset 一个服务进程；暂停期间服务端不推帧（靠 status 心跳同步）。
+- **可选场景**：preset 选择器提供 **so101（机械臂）/ track（小车）/ quad（无人机）** 三个（serve 缺省 `so101=8675,track=8676,quad=8677`，main 6d743e7 起三选）。首帧实测参考（2026-12-30，verify_live 三选全量 36/36 PASS）：so101 scene/state 3/19ms、track 2/20ms、quad 4/14ms（**quad 冷编译一次性开销首跑 open→state 曾观测 ~194ms，进程热后 14ms**，已列单飞监控项，非缺陷）。注意 **track 当前无 3D 几何体**——页面显示占位提示，小车位置与 5 通道灰度数值在传感器面板实时可见，这是设计行为不是 bug；quad 为全 primitive 渲染（零 GLB 依赖）。
+- **V1 页面边界**（如实告知）：可暂停/单步/倍速/重置 + 视角操作；**关节/轮速/无人机推力指令按钮 V1 不在页面上**——控制请走 Python API（本文 §1/§2/§3）；**paused/rate 为服务进程级全局态**（跨连接保留，契约 ARCH-RT-001 v0.1.3 §5.1 裁决；`reset` 不清 paused/rate，只复位物理态；页面按服务端真值校准显示）；每个 preset 一个服务进程；暂停期间服务端不推帧（靠 status 心跳同步）。
 - 首次启动 serve 会做预检：缺 GLB 机械臂显示不全，按提示补一次转换（三层提示都给同一补法，V1 不自动转换——分钟级任务不该藏在一条命令里）：
   `cd spike/asset-convert && python -m mjcf_convert ../../assets/vendor/robotstudio_so101 ./out_so101 --asset-id so101`（本机实测产出 17 个 GLB）。
 - 服务端启动打印 `WS ws://127.0.0.1:8675/ws / HTTP .../health`——`/health` 返回 JSON（引擎/帧率/命令表），可脚本探活（判据：回包同时带 `ok` 与 `engine` 字段才算本平台的服务）。服务只监听 127.0.0.1（安全红线）。
-- **多实例共存**：同一台机器多人/多进程各自起服务时，8675/8676 是共享资源——serve 探测到已在跑会标记 external **直接复用，不撞端口**；需要完全隔离就自定端口段：`LIVE_PRESETS=<自己的名单>`。
+- **多实例共存**：同一台机器多人/多进程各自起服务时，8675/8676/8677 是共享资源——serve 探测到已在跑会标记 external **直接复用，不撞端口**；需要完全隔离就自定端口段：`LIVE_PRESETS=<自己的名单>`。
 - 实测参考（前端线 2026-12-30）：真流页面 60 FPS、下行 ~59–60Hz、RTT 1–2ms；**外部隔离环境交叉复跑一致**（so101 open→scene 3ms/state 15ms、track 7/8ms，与前端同量级）。**视口为示意渲染，物理以引擎为准**。
 
 ### 4.1 环境适配（非标准布局/隔离检出的客户）
 
-serve 默认探测：本仓库相邻目录的 lulusim 检出（`../lulu-wt-ai` 式布局），或已 pip 安装可用的 lulusim。**判据看横幅就行：serve 启动时两行 preset 都打 ✔ → 本节整段跳过；出现 ✗ 再按下面三个环境变量指路**：
+serve 默认探测：本仓库相邻目录的 lulusim 检出（`../lulu-wt-ai` 式布局），或已 pip 安装可用的 lulusim。**判据看横幅就行：serve 启动时三行 preset（so101/track/quad）都打 ✔ → 本节整段跳过；出现 ✗ 再按下面三个环境变量指路**：
 
 ```bash
 # bash / Git Bash
 LULUSIM_DIR=<lulusim仓库根> DEMO_GLB_DIR=<out_so101/glb目录> \
-LIVE_PRESETS=so101=8675,track=8676 PORT=8901 \
+LIVE_PRESETS=so101=8675,track=8676,quad=8677 PORT=8901 \
 node spike/demo/serve.mjs --with-live
 ```
 
 ```powershell
 # PowerShell
 $env:LULUSIM_DIR="<lulusim仓库根>"; $env:DEMO_GLB_DIR="<out_so101/glb目录>"
-$env:LIVE_PRESETS="so101=8675,track=8676"; $env:PORT="8901"
+$env:LIVE_PRESETS="so101=8675,track=8676,quad=8677"; $env:PORT="8901"
 node spike/demo/serve.mjs --with-live
 ```
 
