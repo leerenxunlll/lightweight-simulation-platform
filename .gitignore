@@ -110,3 +110,9 @@ secrets/
 *.7z
 *.tar.gz
 # 例外：预置资产打包源文件如确需入库，用 git add -f 并说明理由
+
+# ---- yan-api 外部测试工作区补充 ----
+# user-tests/m1/vendor/：dev/ai-pian 资产只读导出（git archive e5ede9e，69M 第三方
+# STL mesh + demo 脚本），不入库（大文件原则同项目根规则）。复现方法见
+# user-tests/m1/VENDOR-README.md；T4 脚本 so101_platform.xml 路径指向此目录。
+user-tests/m1/vendor/

@@ -36,7 +36,7 @@ sys.path.insert(0, TESTS)
 ASSET_XML = os.path.join(TESTS, "assets", "arm_table.xml")
 ARM_NAMES = ("j0_yaw", "j1_shoulder", "j2_elbow", "j3_wrist")
 ARM_BODIES = ("turret", "upper", "fore", "wrist", "palm", "finger_left", "finger_right")
-CRITERIA = "QA-M1-LIB-001 v1.5 + B7口径 v1.6(dev/yan-guoguan c83c047)"
+CRITERIA = "QA-M1-LIB-001 v1.6"   # 严过关意见：单版本号（v1.6 已含 B7 口径 c83c047）
 WORST_Q = [-1.23, 0.06, 0.02, 0.21]     # v1.6 最差无穿透位形（扫描 max 7.06mm）
 LOAD_60G = 0.06
 
