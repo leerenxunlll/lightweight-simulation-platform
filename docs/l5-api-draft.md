@@ -175,7 +175,7 @@ LulusimError
 | `set_ctrl(dict)` / `get_ctrl()` | G6：语义名寻址 + ctrlrange 自动 clamp；未知名 → NameNotFoundError 带可用名；**API-033 终裁①（显式例外）**：clamp 截断**不产生 event**（静默截断是契约口径，与 gravcomp 例外并列），可观测证据 = ack 回显请求值 vs `state.ctrl` 实际值差值，用 `get_ctrl()`/`state.ctrl` 读回校验；quad 单测已锁死「超程步进 events 恒 0」防逐帧告警洪水回归 |
 | `get_joint_positions()` | `{关节短名: rad}` |
 | `contact_pairs(include_scene=True)` | 当前接触对 `[{g1,g2,dist_m,penetration,scope}]`；**scope 三分类归因**（API-031）：`"robot"`=本体↔本体 / `"robot_scene"`=本体↔场景 / `"scene"`=与本机器人无关的场景静止对；归因按 geom **所属 body 名**前缀（无名 geom 的坑：引擎自动名 "geom32" 不代表场景件）。`include_scene=False` 只返回机器人相关对 |
-| `penetration_report(include_scene=True)` | `{n_contacts, n_penetrations, worst_m, worst_robot_m, pairs}`（B8 判据读数）；**`worst_robot_m` 只取机器人相关对**（无则 0.0）——外部判「机器人是否穿透」不被 table↔cube 类静止对污染（API-031；`worst_m` 保持全量口径不动） |
+| `penetration_report(include_scene=True)` | `{n_contacts, n_penetrations, worst_m, worst_robot_m, pairs}`（B8 判据读数）。⚠️ **判「机器人是否穿透」唯一入口是 `worst_robot_m`，不要拿 `worst_m` 读**——后者含场景静止对（table↔cube 微穿等），外部用户最常踩的语义坑（API-031 由来）。`worst_m` 保持全量口径兼容不动 |
 | `check_self_collision(qpos=None)` | 设 qpos→mj_forward→报告→**恢复原 qpos**（读无副作用） |
 | `body_names` / `get_gravcomp()` | body 短名全集 / 当前 body 级 gravcomp 读回值（**必要非充分**：生效看 `qfrc_gravcomp`） |
 | `set_gravcomp(enabled=True, bodies=None)` | B7：**spec 声明 + recompile + 按名状态迁移**（与 B14 同一路径 `_Session.recompile`）；返回 `{"applied","path":"spec_recompile","gravcomp","bodies","migration":{…}}`；`path="model_array"` 显式 `CapabilityError`（ARCH-GRAV-001：编译后改数组静默无效） |
