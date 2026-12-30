@@ -1,0 +1,10 @@
+{
+  "result_json": "result_json.json",
+  "commit_sha": "ada39854ea426c66a36bc7854f53e70aa4918a61",
+  "tested_commit": "ada39854ea426c66a36bc7854f53e70aa4918a61",
+  "solver_warning_count": 1523,
+  "divergent_z_peak_m": 22.637,
+  "quad_scoring_items": 6,
+  "solver_warning_events_file": "solver_warning_events.jsonl",
+  "quad_scoring": "quad_scoring.jsonl"
+}
