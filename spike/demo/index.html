@@ -44,6 +44,10 @@ i{font-style:normal}
   color:#8ff0c6;border-radius:999px;padding:3px 10px;font-size:12px;white-space:nowrap}
 #badgeEngine::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px var(--ok)}
 #top .grow{flex:1}
+#pageNav{display:flex;gap:4px;margin-right:10px}
+#pageNav a{color:var(--tx3);font-size:12px;text-decoration:none;padding:4px 10px;border:1px solid var(--line);border-radius:6px}
+#pageNav a:hover{color:var(--tx);border-color:#3d5a86}
+#pageNav a.on{color:#cfe7ff;background:#17304e;border-color:#2f5f96}
 
 /* ---------- 数据来源条（默认折叠成一行，展开看 10 格校验明细） ---------- */
 #infoBar{flex:0 0 auto;background:var(--panel2);border-bottom:1px solid var(--line);padding:6px 14px}
@@ -131,6 +135,10 @@ i{font-style:normal}
     <span class="brand">噜噜仿真平台<span>·</span>so101 机械臂抓取回放</span>
     <span id="badgeEngine">读取中…</span>
     <span class="grow"></span>
+    <nav id="pageNav" aria-label="页面导航">
+      <a class="on" href="index.html" title="MuJoCo 真实物理录制（grasp.simrec，1080 帧 / 5.4 s）逐帧回放，本地文件不联网">回放（录制件）</a>
+      <a href="live.html" title="连 lulusim.live 实时推流：服务端每帧真算，可暂停/单步/重置/倍速">实时（WS 流）</a>
+    </nav>
     <button id="btnInfo" aria-expanded="false" title="展开：这份数据从哪来、校验过什么">数据来源 ▾</button>
   </div>
 

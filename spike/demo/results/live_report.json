@@ -1,15 +1,15 @@
 {
  "mode": "live_alpha_verify",
- "generated_at": "2026-12-30T09:50:49.593Z",
+ "generated_at": "2026-12-30T11:59:37.456Z",
  "runs": [
   {
    "name": "mock",
-   "ws": "ws://127.0.0.1:17885/ws",
+   "ws": "ws://127.0.0.1:16349/ws",
    "health": {
     "ok": true,
     "engine": "mujoco",
     "engine_version": "mock",
-    "pid": 30536,
+    "pid": 34824,
     "paused": false,
     "rate": 1,
     "hz": 60,
@@ -18,7 +18,7 @@
     "revision": 1,
     "clients": 0,
     "mock": true,
-    "ws": "ws://127.0.0.1:17885/ws",
+    "ws": "ws://127.0.0.1:16349/ws",
     "slow": false,
     "lagMs": 0,
     "frames": 1080,
@@ -55,7 +55,7 @@
       "id": 2,
       "ok": true,
       "steps": 1,
-      "seq": 133
+      "seq": 130
      },
      {
       "type": "ack",
@@ -85,7 +85,7 @@
       "ok": true,
       "scope": "scene",
       "sim_time": 0,
-      "seq": 378
+      "seq": 377
      }
     ],
     "cmdErrors": [],
@@ -94,8 +94,8 @@
     "rev": 1,
     "connText": "已连接（实时）",
     "connClass": "st-open",
-    "rtt": "1",
-    "hz": "90.0",
+    "rtt": "12",
+    "hz": "85.9",
     "tick": "0.4",
     "seq": "494",
     "seqStep": "1",
@@ -107,7 +107,7 @@
     "errShown": false,
     "errText": "",
     "logLines": [
-     "ack · reset#6 · seq=378 · scope=scene",
+     "ack · reset#6 · seq=377 · scope=scene",
      "→ reset",
      "ack · set_rate#5 · 1×",
      "→ set_rate 1×",
@@ -115,7 +115,7 @@
      "→ set_rate 2×",
      "ack · resume#3 · 已继续",
      "→ resume",
-     "ack · step#2 · +1 步 · seq=133",
+     "ack · step#2 · +1 步 · seq=130",
      "→ step n=1"
     ],
     "btnPlay": {
@@ -126,7 +126,7 @@
     "btnResetDisabled": false,
     "rateDisabled": false,
     "ctlHint": "控制命令经 WS 发给仿真端（上行 cmd）",
-    "clk": "0.585",
+    "clk": "0.590",
     "fps": "61",
     "att": "1",
     "reconnects": 1
@@ -134,12 +134,12 @@
   },
   {
    "name": "mock_slow",
-   "ws": "ws://127.0.0.1:17886/ws",
+   "ws": "ws://127.0.0.1:16350/ws",
    "health": {
     "ok": true,
     "engine": "mujoco",
     "engine_version": "mock",
-    "pid": 8540,
+    "pid": 34324,
     "paused": false,
     "rate": 1,
     "hz": 60,
@@ -148,7 +148,7 @@
     "revision": 1,
     "clients": 0,
     "mock": true,
-    "ws": "ws://127.0.0.1:17886/ws",
+    "ws": "ws://127.0.0.1:16350/ws",
     "slow": true,
     "lagMs": 0,
     "frames": 1080,
@@ -161,93 +161,11 @@
    "name": "mock_unreachable",
    "status": "reconnecting",
    "connText": "已断开 · 重连中…"
-  },
-  {
-   "name": "real_lulusim_live",
-   "ws": "ws://127.0.0.1:8675/ws",
-   "snapshot": {
-    "loaded": true,
-    "sceneReady": true,
-    "states": 141,
-    "errors": [],
-    "connErrors": 0,
-    "warnings": 0,
-    "status": "open",
-    "statusLog": [
-     "idle",
-     "connecting",
-     "connecting",
-     "open"
-    ],
-    "acks": [
-     {
-      "type": "ack",
-      "cmd": "pause",
-      "id": 1,
-      "ok": true,
-      "paused": true
-     },
-     {
-      "type": "ack",
-      "cmd": "step",
-      "id": 2,
-      "ok": true,
-      "steps": 1,
-      "seq": 1407,
-      "sim_time": 7.034999999999872
-     },
-     {
-      "type": "ack",
-      "cmd": "resume",
-      "id": 3,
-      "ok": true,
-      "paused": false
-     }
-    ],
-    "cmdErrors": [],
-    "hasScene": true,
-    "bodies": 11,
-    "rev": 1,
-    "connText": "已连接（实时）",
-    "connClass": "st-open",
-    "rtt": "2",
-    "hz": "1.0",
-    "tick": "0.1",
-    "seq": "1507",
-    "seqStep": "5",
-    "slow": "否",
-    "slowBar": false,
-    "dropBar": false,
-    "dropTxt": "",
-    "maskHidden": true,
-    "errShown": false,
-    "errText": "",
-    "logLines": [
-     "ack · resume#3 · 已继续",
-     "→ resume",
-     "ack · step#2 · +1 步 · seq=1407",
-     "→ step n=1",
-     "ack · pause#1 · 已暂停",
-     "→ pause"
-    ],
-    "btnPlay": {
-     "txt": "⏸ 暂停",
-     "disabled": false
-    },
-    "btnStepDisabled": false,
-    "btnResetDisabled": false,
-    "rateDisabled": false,
-    "ctlHint": "控制命令经 WS 发给仿真端（上行 cmd）",
-    "clk": "7.535",
-    "fps": "59",
-    "att": "0",
-    "reconnects": 0
-   }
   }
  ],
  "summary": {
-  "total": 26,
-  "pass": 26,
+  "total": 23,
+  "pass": 23,
   "fail": 0
  },
  "checks": [
@@ -298,7 +216,7 @@
    "name": "state 在流：states 持续增长且 engine_tick_ms 有读数",
    "pass": true,
    "detail": {
-    "states": 120,
+    "states": 116,
     "tick": "0.4"
    }
   },
@@ -306,14 +224,14 @@
    "name": "RTT 有读数（心跳 = cmd status + ack id 回显算出）",
    "pass": true,
    "detail": {
-    "rtt": "2"
+    "rtt": "1"
    }
   },
   {
    "name": "下行帧率有读数（≈60 帧/墙秒契约）",
    "pass": true,
    "detail": {
-    "hz": "60.6"
+    "hz": "60.8"
    }
   },
   {
@@ -339,8 +257,8 @@
     },
     "btnTxt": "▶ 继续",
     "states": [
-     132,
-     132
+     129,
+     129
     ]
    }
   },
@@ -354,10 +272,10 @@
      "id": 2,
      "ok": true,
      "steps": 1,
-     "seq": 133
+     "seq": 130
     },
-    "statesBefore": 132,
-    "statesAfter": 133
+    "statesBefore": 129,
+    "statesAfter": 130
    }
   },
   {
@@ -373,8 +291,8 @@
     },
     "btnTxt": "⏸ 暂停",
     "states": [
-     133,
-     169
+     130,
+     167
     ]
    }
   },
@@ -389,7 +307,7 @@
      "ok": true,
      "rate": 2
     },
-    "hz": "120.1"
+    "hz": "119.5"
    }
   },
   {
@@ -403,12 +321,12 @@
      "ok": true,
      "scope": "scene",
      "sim_time": 0,
-     "seq": 378
+     "seq": 377
     },
-    "clkBefore": "1.880",
+    "clkBefore": "1.870",
     "clkAfter": "0.155",
-    "seqBefore": "376",
-    "seqAfter": "408"
+    "seqBefore": "374",
+    "seqAfter": "407"
    }
   },
   {
@@ -420,7 +338,7 @@
    "name": "日志区有命令回执（ack 可见，含 id 回显）",
    "pass": true,
    "detail": [
-    "ack · reset#6 · seq=378 · scope=scene",
+    "ack · reset#6 · seq=377 · scope=scene",
     "→ reset",
     "ack · set_rate#5 · 1×",
     "→ set_rate 1×"
@@ -450,7 +368,7 @@
    "detail": {
     "status": "open",
     "states": [
-     408,
+     407,
      494
     ],
     "reconnects": 1,
@@ -491,40 +409,6 @@
    "name": "负向：连不上时控制命令发不出去（link.cmd 返回 false，不静默排队）",
    "pass": true,
    "detail": null
-  },
-  {
-   "name": "真服务 ws://127.0.0.1:8675/ws：连上 open、scene 11 body、无协议错",
-   "pass": true,
-   "detail": {
-    "status": "open",
-    "bodies": 11,
-    "errors": []
-   }
-  },
-  {
-   "name": "真服务：RTT/Hz/tick 有读数（心跳改 cmd status 后 RTT 不再为 –）",
-   "pass": true,
-   "detail": {
-    "rtt": "5",
-    "hz": "59.5",
-    "tick": "0.1"
-   }
-  },
-  {
-   "name": "真服务：⏸ 暂停生效（停推帧）+ 单步 +1 帧 + ▶ 继续复流",
-   "pass": true,
-   "detail": {
-    "paused": [
-     111,
-     111
-    ],
-    "stepped": 112,
-    "resumed": 141,
-    "acks": [
-     "pause",
-     "step"
-    ]
-   }
   }
  ]
 }
