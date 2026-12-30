@@ -16,6 +16,9 @@
   「revision 初值=1、取值 ≥1 整数」——双引擎首版实现产 revision=0 与前端消费端
   校验（≥1）对接实测失败（E_REVISION）。属初值歧义澄清，非 schema 变更；
   消费端不需改动（其校验即 ≥1）；实现侧（艾皮安）改初值为 1。已双向同步。
+- **指针注（2026-12-30，schema 未变，version 保持 1，非版本变更）**：§2 头加注——实时交互通道的
+  上行命令与 `ack` 回执另立 `docs/realtime-alpha-contract.md`（ARCH-RT-001 v0.1-alpha）；
+  本文件 scene/state 消息**一字不改**；`ack` 等新增 type 只在实时通道出现、**永不进 `.simrec`**。
 - 依据：FE-VIEWPORT-001 §6.1（快照协议先行）、ARCH-M1-001 §5（视口/曲线/回放共流）、
   B5（record() 数据 API）、AC-F1（双引擎共用视口）、AC-F4（曲线面板）、AC-C6（GUI=API 等价）
 - 纪律：本协议属 L2 平台内核契约，**引擎无关**——SimpleCore 与 MuJoCoCore 各自实现
@@ -49,6 +52,11 @@
    接口不变，仅换编码。不预先过度工程。
 
 ## 2. 消息类型（WebSocket / pywebview 桥共用）
+
+> **实时交互通道的上行命令与 `ack` 回执不在本文件范围**——见 `docs/realtime-alpha-contract.md`
+> （ARCH-RT-001 v0.1-alpha，2026-12-30）。本文件 §2.1/§2.2 的 scene/state schema **一字不改**；
+> 新增的 `ack` 等消息类型只在实时通道出现，**永不进 `.simrec`**（`.simrec` 解析器对未知 type 抛
+> `E_MSG_TYPE`，写入侧只允许 scene/state）。
 
 ### 2.1 `scene`（会话开始/场景变更时，全量）
 
