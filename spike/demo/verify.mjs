@@ -49,23 +49,50 @@ await page.waitForFunction(() => window.__sceneReady === true, null, { timeout: 
 await page.waitForTimeout(1200);
 
 // ---------- 1. 加载与资产 ----------
-const s1 = await page.evaluate(() => ({
-  loaded: window.__demo.loaded,
-  sceneReady: window.__demo.sceneReady,
-  errors: window.__demo.errors,
-  bodies: window.__demo.rec?.scene?.bodies?.length ?? null,
-  meshes: (window.__demo.rec?.scene?.assets ?? []).flatMap(a => a.meshes ?? []).length,
-  meshCache: window.__demo.vp.meshCache.size,
-  geomNodes: window.__demo.vp.geomNodes.size,
-  frames: window.__demo.rec?.states?.length ?? null,
-  duration: window.__demo.pb?.duration ?? null,
-  fps: window.__demo.vp.stats.frames,
-  checks: window.__demo.checks,
-  frameInfo: window.__demo.frameInfo,
-}));
+const s1 = await page.evaluate(() => {
+  const rec = window.__demo.rec;
+  const sc = rec?.scene ?? {};
+  const a0 = (sc.assets ?? [])[0] ?? {};
+  return {
+    loaded: window.__demo.loaded,
+    sceneReady: window.__demo.sceneReady,
+    errors: window.__demo.errors,
+    bodies: sc.bodies?.length ?? null,
+    meshes: (sc.assets ?? []).flatMap(a => a.meshes ?? []).length,
+    meshCache: window.__demo.vp.meshCache.size,
+    geomNodes: window.__demo.vp.geomNodes.size,
+    frames: rec?.states?.length ?? null,
+    duration: window.__demo.pb?.duration ?? null,
+    fps: window.__demo.vp.stats.frames,
+    checks: window.__demo.checks,
+    frameInfo: window.__demo.frameInfo,
+    // assets 表来自 lulusim 正式出口（不是演示侧 bridge）：
+    // 顶层四字段 + 17 条 name/url 逐字 == geoms[].mesh、url = glb/<短名>.glb、triangles 为真值
+    asset: { id: a0.asset_id, license: a0.license, licenseUrl: a0.license_url,
+      n: a0.meshes?.length ?? 0, triSum: (a0.meshes ?? []).reduce((s, m) => s + (m.triangles || 0), 0),
+      triZero: (a0.meshes ?? []).filter(m => !m.triangles).length },
+    assetMatch: (() => {
+      const names = (a0.meshes ?? []).map(m => m.name);
+      const geoms = new Set();
+      for (const b of sc.bodies ?? []) for (const g of b.geoms ?? []) if (g.kind === 'mesh' && g.mesh) geoms.add(g.mesh);
+      const byName = new Map((a0.meshes ?? []).map(m => [m.name, m]));
+      const missing = [...geoms].filter(n => !byName.has(n));
+      const urlBad = (a0.meshes ?? []).filter(m => m.url !== 'glb/' + m.name.split('/').pop() + '.glb').map(m => m.url);
+      const extra = names.filter(n => !geoms.has(n));
+      return { geomMeshes: geoms.size, missing, urlBad, extra };
+    })(),
+  };
+});
 check('页面加载 + 场景就绪，协议层 0 错误', s1.loaded && s1.sceneReady && s1.errors.length === 0, s1.errors);
 check('11 body / 17 GLB 全部加载进视口', s1.bodies === 11 && s1.meshes === 17 && s1.meshCache === 17,
   { bodies: s1.bodies, meshes: s1.meshes, meshCache: s1.meshCache, geomNodes: s1.geomNodes });
+// lulusim 正式 assets 出口（ai-pian 1245de2）：17 条 / 与 geoms[].mesh 逐字对上 / url 约定 / triangles 真值
+check('assets 来自 lulusim 正式出口（17 条 · name==geoms[].mesh · url=glb/<短名>.glb · triangles 真值）',
+  s1.asset.id === 'so101' && s1.asset.license === 'Apache-2.0' && /SO-ARM100\/blob\/main\/LICENSE/.test(s1.asset.licenseUrl || '')
+  && s1.asset.n === 17 && s1.assetMatch.geomMeshes === 17 && s1.assetMatch.missing.length === 0
+  && s1.assetMatch.urlBad.length === 0 && s1.assetMatch.extra.length === 0
+  && s1.asset.triZero === 0 && s1.asset.triSum > 100000,
+  { asset: s1.asset, assetMatch: s1.assetMatch });
 check('1080 帧 / 5.4s 录制解析（seq 连续 0 跳号、world 槽恒等、xfrc 长度=77）',
   s1.frames === 1080 && Math.abs(s1.duration - 5.4) < 1e-6 + s1.checks.dt && s1.checks.seqContinuous
   && s1.checks.worldSlotOk && s1.checks.xfrcLenOk,

@@ -4,7 +4,7 @@
 
 - 位置：`spike/demo/`（独立成体系，不依赖、不引用主工作区 `demo/` 那份 scratch）
 - 消费面：复用 `spike/snap-adapter/src/viewport.mjs` + `protocol.mjs`（a4 唯一视口与解析器，不复制第二份）
-- 状态：**29 项真机校验全 PASS**（`results/verify_report.json`）+ **6 项缺 GLB 负向校验全 PASS**（`results/degraded_report.json`）
+- 状态：**30 项真机校验全 PASS**（`results/verify_report.json`）+ **6 项缺 GLB 负向校验全 PASS**（`results/degraded_report.json`）
 
 ---
 
@@ -53,11 +53,34 @@ node spike/demo/serve.mjs
 
 数据可信度**页面自己又验了一遍**（`fillInfo` 独立复算，不只看协议层放行）：seq 连续、sim_time 单调不倒退、xfrc 长度 = 7×bodies、world 槽 `[0,0,0,1,0,0,0]` 恒等 —— 10 格明细里任何一格不绿就是红。
 
-### 与 lulusim 数据面的关系（如实说明）
+### assets 从哪来（lulusim 正式出口，不是桥接）
 
-lulusim 当前录制出口的 `scene.assets` 是 `[]`（艾皮安 b10 的 assets 出口尚未落地），视口拿不到 `{name,url}` 就加载不了 GLB。
-演示侧用 `tools/bridge_assets.py` 把 `assets` 表**桥接**进 `grasp.simrec` 首行（`asset_id: "so101"`、`meshes: [{name, url: "glb/<短名>.glb", triangles}]`，`name` 与 `geom.mesh` 字符串逐字一致）。
-**这是演示侧桥接，不是协议口径**；结构已与艾皮安对齐，正式出口由他的 assets 出口承接，届时重跑 `record_grasp.py` 即可不再需要 bridge。
+`fixtures/grasp.simrec` 首行的 `scene.assets` 由 **lulusim 正式出口**写入（ai-pian `1245de2`，2026-12-30 落地），
+本演示页**只消费、零补丁**（早期演示侧临时桥接脚本已删）。实测口径（`verify.mjs` 有一条断言逐项核）：
+
+```json
+"assets": [{
+  "asset_id": "so101",
+  "license": "Apache-2.0",
+  "license_url": "https://github.com/TheRobotStudio/SO-ARM100/blob/main/LICENSE",
+  "meshes": [
+    { "name": "arm/base_motor_holder_so101_v1", "url": "glb/base_motor_holder_so101_v1.glb", "triangles": 37540 },
+    { "name": "arm/base_so101_v2",              "url": "glb/base_so101_v2.glb",              "triangles": 9430 }
+    // …共 17 条，合计 334,358 面
+  ]
+}]
+```
+
+- `mesh.name` 逐字 == `bodies[].geoms[].mesh`（带 `arm/` 前缀）——视口 `meshCache` 按 `asset_id/name` 索引，差一个字就加载不到
+- `url` = `glb/<短名>.glb`（短名 = `name` 最后一段）；映射目录由 `serve.mjs` 的 `/glb/*` 提供
+- `triangles` = MuJoCo `model.mesh_facenum` 真值（合计 334,358）；a4 `validateScene` 不 require 它
+- `license` / `license_url` 从 vendor LICENSE 原文就地判定（so101 = Apache-2.0）
+- 只列被 geom 引用的 mesh（`arm/moving_jaw_so101_gripper_v1` 无 geom 引用 → 不导出）
+- 结构约定已与艾皮安对齐、字段同名同义，无额外必填字段
+
+> 录制脚本 `tools/record_grasp.py` 末尾有出口自检：首行 `scene.assets` 为空会直接报错返回 1
+> （说明所用 lulusim 早于 `1245de2`），不会悄悄录出「17 个 GLB 全加载不了」的半残数据。
+> 重录结果确定性：两次独立重录 1081 行 state 逐行一致（0 差异），只是 `scene_id`/`meta.created_utc` 变。
 
 ---
 
@@ -70,10 +93,9 @@ src/orbit.js            轨道相机 OrbitRig（独立模块：左键 orbit、�
                         接管后是唯一写 camera.position 的地方）
 serve.mjs               本地静态服务（127.0.0.1）：正确 MIME、/glb/* 映射到资产输出目录、
                         /snap/* 别名到 a4 模块、/api/preflight、缺失 GLB 给 404 JSON + 补法提示
-verify.mjs              真机校验 29 项（playwright-core + 本机 Edge 无头）→ results/verify_report.json + 截图
+verify.mjs              真机校验 30 项（playwright-core + 本机 Edge 无头）→ results/verify_report.json + 截图
 verify_degraded.mjs     负向校验 6 项（自己起一个缺 GLB 的 serve，断言不白屏、提示清晰）→ results/degraded_report.json
-tools/record_grasp.py   用 lulusim（MuJoCo）重录 grasp.simrec + grasp.phases.json
-tools/bridge_assets.py  演示侧桥接：给 simrec 首行补 assets 表（mesh name → GLB url）
+tools/record_grasp.py   用 lulusim（MuJoCo）重录 grasp.simrec + grasp.phases.json（末尾自检 assets 非空）
 fixtures/grasp.simrec   录制数据（2.0 MB，JSONL：首行 scene + 1080 行 state）
 fixtures/grasp.phases.json  动作阶段表
 results/verify_report.json  results/degraded_report.json  results/shots/*.png（评审凭证）
@@ -85,15 +107,15 @@ vendor/                 three 0.170.0（**不入库**，serve 首次运行自动
 ```bash
 # 主校验（前置：serve.mjs 已在 8901 跑着）
 node spike/demo/serve.mjs            # 终端 1
-node spike/demo/verify.mjs           # 终端 2 → 29 项，results/verify_report.json + results/shots/
+node spike/demo/verify.mjs           # 终端 2 → 30 项，results/verify_report.json + results/shots/
 
 # 缺 GLB 负向校验（自带 serve，不需要先起服务）
 node spike/demo/verify_degraded.mjs  # → 6 项，results/degraded_report.json
 ```
 
-### 主校验 29 项覆盖什么（全 PASS，详见 `results/verify_report.json`）
+### 主校验 30 项覆盖什么（全 PASS，详见 `results/verify_report.json`）
 
-- **加载**：协议层 0 错误 · 11 body / 17 GLB / meshCache 17 全加载 · 1080 帧 5.4 s（seq 连续 0 跳号、world 槽恒等、xfrc=77）· 0 告警 0 事件
+- **加载**：协议层 0 错误 · 11 body / 17 GLB / meshCache 17 全加载 · **assets 来自 lulusim 正式出口**（17 条 · name 逐字==geoms[].mesh · url=glb/<短名>.glb · triangles 真值 >10万）· 1080 帧 5.4 s（seq 连续 0 跳号、world 槽恒等、xfrc=77）· 0 告警 0 事件
 - **取景**：以机械臂为主体（框半径 0.222 m、相机距 0.621 m；改前被 10m 地面 plane 拉到 11 m）· 机械臂占屏 ≥ 20%×45% 且抽 10 个时刻全程不出框 · 相机距 = 视锥反解值（与轨道相机一致，无二次抢写）
 - **真的在动**：4 个时刻截图两两不同 · 方块 z 抬升 > 0.1 m 且水平搬运 > 0.05 m（读数直接取 xfrc）· `seq = sim_time / 0.005` 对得上
 - **控制**：播放/暂停 · 4× 倍速 · 拖到 60% 落到 ≈3.24 s · 点「抬起」跳到 ≈1.35 s 且阶段名同步 · 单步 +0.005 s · 俯视预设改极角 · 拖拽改方位角 · 滚轮改距离 · 双击复位 · 点击选中零件
@@ -115,8 +137,7 @@ node spike/demo/verify_degraded.mjs  # → 6 项，results/degraded_report.json
 
 - **GLB 不入库**，由 `serve.mjs` 把 `/glb/*` 映射到 `spike/asset-convert/out_so101/glb/`（`DEMO_GLB_DIR` 可覆盖）。缺 GLB 时：服务端 `/api/preflight` 报 `glb.ok=false` + 缺失清单，`/glb/<x>.glb` 返回 404 JSON（`error: GLB_MISSING` + `hint` 补法），页面黄条写明缺多少 + 文件名 + 生成命令，**不会白屏**（`verify_degraded.mjs` 6 项断言）。
 - **vendor 不入库**：`three.module.min.js` / `loaders/GLTFLoader.js` / `utils/BufferGeometryUtils.js`（three 0.170.0 MIT）。`serve.mjs` 首次运行自动从 unpkg 取并校验 sha256（与仓库 `snap-adapter/web/` 已有副本同值）；完全离线且本机无 vendor 时会报错并提示。
-- **`grasp.simrec` 的 assets 表是桥接**（见上），lulusim 正式出口落地后重录一次即可。
-- 重录动作：`cd spike/demo && python tools/record_grasp.py`（约 2 s，写回 2,003,633 字节 / 1080 帧）→ `python tools/bridge_assets.py`（检查 17 个 GLB 并在、写入首行 assets）。
+- 重录动作：`cd spike/demo && python tools/record_grasp.py`（约 2 s，写回 2,005,502 字节 / 1080 帧；末尾自检 assets 非空）。
 - 生成 GLB：`cd spike/asset-convert && python -m mjcf_convert <assets/vendor/robotstudio_so101> ./out_so101 --asset-id so101`。
 - 画面里只有 xfrc 能驱动的东西：没有接触力/应力渲染、没有自定义 shader；方块/夹爪曲线是原始槽位直出（未平滑）。
 - 录制的 8 段阶段来自录制脚本控制序列，不是视觉/物理推断（`grasp.phases.json` 里 `note` 写明了）。

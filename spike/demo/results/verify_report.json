@@ -1,10 +1,10 @@
 {
  "mode": "demo_verify",
  "url": "http://127.0.0.1:8901/index.html",
- "generated_at": "2026-12-30T07:35:44.840Z",
+ "generated_at": "2026-12-30T07:43:56.362Z",
  "summary": {
-  "total": 29,
-  "pass": 29,
+  "total": 30,
+  "pass": 30,
   "fail": 0
  },
  "scene": {
@@ -17,7 +17,7 @@
   "geomNodes": 0,
   "frames": 1080,
   "duration": 5.399999999999907,
-  "fps": 82,
+  "fps": 85,
   "checks": {
    "seqContinuous": true,
    "worldSlotOk": true,
@@ -44,6 +44,20 @@
    ],
    "radius": 0.22203792915789292,
    "distance": 0.621239800511734
+  },
+  "asset": {
+   "id": "so101",
+   "license": "Apache-2.0",
+   "licenseUrl": "https://github.com/TheRobotStudio/SO-ARM100/blob/main/LICENSE",
+   "n": 17,
+   "triSum": 334358,
+   "triZero": 0
+  },
+  "assetMatch": {
+   "geomMeshes": 17,
+   "missing": [],
+   "urlBad": [],
+   "extra": []
   }
  },
  "frameInfo": {
@@ -105,7 +119,7 @@
  "dom": {
   "infoCells": 10,
   "infoBad": 0,
-  "infoText": "引擎 / 录制版本mujoco 4.2.0platform 0.1.0.dev0 · seed 0 · 2026-12-30 07:17:09 UTC,帧数 / 时长1080 帧 · 5.400 s200 Hz · dt 0.005 s · 首帧 seq 1,刚体 / 槽位11 body · xfrc 77 浮点= 7 × 11（含 world 槽） ✓,网格资产17 GLBso101 · Apache-2.0,seq 单调性1 → 1080连续 · 0 跳号 ✓,world 槽位恒等[0,0,0,1,0,0,0] ✓每帧校验 xfrc[0..6],告警 / 事件0 条告警 · 0 条事件so",
+  "infoText": "引擎 / 录制版本mujoco 4.2.0platform 0.1.0.dev0 · seed 0 · 2026-12-30 07:43:07 UTC,帧数 / 时长1080 帧 · 5.400 s200 Hz · dt 0.005 s · 首帧 seq 1,刚体 / 槽位11 body · xfrc 77 浮点= 7 × 11（含 world 槽） ✓,网格资产17 GLBso101 · Apache-2.0 · 334,358 面,seq 单调性1 → 1080连续 · 0 跳号 ✓,world 槽位恒等[0,0,0,1,0,0,0] ✓每帧校验 xfrc[0..6],告警 / 事件0 条",
   "factsText": "数据 grasp.simrec（MuJoCo 真实物理录制）逐帧回放 1080 帧 / 5.400 s @ 200 Hz · 不做插值/关键帧刚体 11xfrc 77 = 7×11seq 1→1080 连续world 槽 恒等告警 0协议校验 0 错误",
   "factsCount": 8,
   "expanded": true,
@@ -143,6 +157,26 @@
     "meshes": 17,
     "meshCache": 17,
     "geomNodes": 0
+   }
+  },
+  {
+   "name": "assets 来自 lulusim 正式出口（17 条 · name==geoms[].mesh · url=glb/<短名>.glb · triangles 真值）",
+   "pass": true,
+   "detail": {
+    "asset": {
+     "id": "so101",
+     "license": "Apache-2.0",
+     "licenseUrl": "https://github.com/TheRobotStudio/SO-ARM100/blob/main/LICENSE",
+     "n": 17,
+     "triSum": 334358,
+     "triZero": 0
+    },
+    "assetMatch": {
+     "geomMeshes": 17,
+     "missing": [],
+     "urlBad": [],
+     "extra": []
+    }
    }
   },
   {
@@ -213,7 +247,7 @@
    "pass": true,
    "detail": {
     "d01": 315,
-    "d12": 316,
+    "d12": 315,
     "d23": 316
    }
   },
@@ -309,7 +343,7 @@
    "detail": {
     "playing1": {
      "playing": true,
-     "t": 0.4087999999880795
+     "t": 0.40769999998807915
     },
     "playing2": {
      "playing": false
@@ -417,7 +451,7 @@
   {
    "name": "展开明细含关键事实（引擎/帧数/xfrc 长度/seq 连续/0 告警）",
    "pass": true,
-   "detail": "引擎 / 录制版本mujoco 4.2.0platform 0.1.0.dev0 · seed 0 · 2026-12-30 07:17:09 UTC,帧数 / 时长1080 帧 · 5.400 s200 Hz · dt 0.005 s · 首帧 seq 1,刚体 / 槽位11 body · xfrc 77 浮点= 7 × 11（含 world 槽） ✓,网格资产17 GLBso101 · Apache-2.0,seq 单调性1 → 1080连续 · 0 跳号 ✓,world 槽位恒等[0,0,0,1,0,0,0] ✓每帧校验 xfrc[0..6],告警 / 事件0 条告警 · 0 条事件solver_warning 静默 = 数值未发散 ✓,生效求解参数timestep 0.005 stimestep 0.005 · iterations 10 · ls_iterations 20 · "
+   "detail": "引擎 / 录制版本mujoco 4.2.0platform 0.1.0.dev0 · seed 0 · 2026-12-30 07:43:07 UTC,帧数 / 时长1080 帧 · 5.400 s200 Hz · dt 0.005 s · 首帧 seq 1,刚体 / 槽位11 body · xfrc 77 浮点= 7 × 11（含 world 槽） ✓,网格资产17 GLBso101 · Apache-2.0 · 334,358 面,seq 单调性1 → 1080连续 · 0 跳号 ✓,world 槽位恒等[0,0,0,1,0,0,0] ✓每帧校验 xfrc[0..6],告警 / 事件0 条告警 · 0 条事件solver_warning 静默 = 数值未发散 ✓,生效求解参数timestep 0.005 stimestep 0.005 · iterations 10 · ls_iter"
   },
   {
    "name": "底部状态条六项实时读数齐全（seq / sim_time / bodies / gaps / warnings / 原始槽位）",

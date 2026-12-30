@@ -476,7 +476,9 @@ function fillInfo(rec, pb, meta, phases) {
       `${hz} Hz · dt ${dt} s · 首帧 seq ${st[0].seq}`, true),
     cell('刚体 / 槽位', `${sc.bodies.length} body · xfrc ${st[0].xfrc.length} 浮点`,
       `= 7 × ${sc.bodies.length}（含 world 槽）${xfrcLenOk ? ' ✓' : ' ✗'}`, xfrcLenOk),
-    cell('网格资产', `${meshes.length} GLB`, `${(sc.assets ?? [])[0]?.asset_id ?? '?'} · ${(sc.assets ?? [])[0]?.license ?? '?'}`, true),
+    cell('网格资产', `${meshes.length} GLB`,
+      `${(sc.assets ?? [])[0]?.asset_id ?? '?'} · ${(sc.assets ?? [])[0]?.license ?? '?'}` +
+      (() => { const tri = meshes.reduce((s, m) => s + (m.triangles || 0), 0); return tri ? ` · ${tri.toLocaleString('en-US')} 面` : ''; })(), true),
     cell('seq 单调性', `${st[0].seq} → ${st[st.length - 1].seq}`, `${seqContinuous ? '连续 · 0 跳号 ✓' : '存在跳号 ✗'}`, seqContinuous),
     cell('world 槽位恒等', worldSlotOk ? '[0,0,0,1,0,0,0] ✓' : '异常 ✗', '每帧校验 xfrc[0..6]', worldSlotOk),
     cell('告警 / 事件', `${warnings} 条告警 · ${evCount} 条事件`,
