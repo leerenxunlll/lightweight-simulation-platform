@@ -54,6 +54,12 @@ export class LiveLink {
     this.tickMs = null;
     this.nominalDtMs = opts.nominalDtMs ?? 5;
     this.reconnects = 0;        // 累计「断开后重新连上」次数（供 UI 显示；attempts 每次重连成功会清零）
+    // 首帧时延观测（yan-api 建议：preset_scene 有「先建临时 Sim 读 home TCP 再重建」的冷编译，
+    // quad 若照抄首帧前会多一段编译时间——单列可测，供 RTF 分栏直接套）
+    this.tConnect = 0;          // connect() 发起时刻
+    this.tOpened = 0;           // WS open 时刻（每连接重置）
+    this.firstSceneMs = null;   // open → 收到 scene（服务端场景构建/冷编译含在内）
+    this.firstStateMs = null;   // open → 收到第一帧 state
     this._hadDisconnect = false;
     this._firstState = true;    // 新连接首帧：告知视口「这是新会话，seq 从头计数」
     this._closedByUser = false;
@@ -64,6 +70,7 @@ export class LiveLink {
 
   connect() {
     this._closedByUser = false;
+    this.tConnect = Date.now();   // 供页面上报「发起→open」耗时（含进程侧排队）
     this._open();
     return this;
   }
@@ -95,6 +102,7 @@ export class LiveLink {
       this._firstState = true;
       this.attempts = 0;
       this.connectedAt = Date.now();
+      this.tOpened = Date.now(); this.firstSceneMs = null; this.firstStateMs = null;
       this.rtt = null;
       this._hbPending.clear();
       this.hz = 0; this.framesInWin = 0; this.lastT = Date.now();
@@ -103,8 +111,12 @@ export class LiveLink {
       this._setState(LinkState.OPEN, { since: this.connectedAt });
       this._startTimers();
     };
-    src.onScene = (scene, meta) => this.opts.onScene?.(scene, meta);
+    src.onScene = (scene, meta) => {
+      if (this.firstSceneMs === null && this.tOpened) this.firstSceneMs = Date.now() - this.tOpened;
+      this.opts.onScene?.(scene, meta);
+    };
     src.onState = (st) => {
+      if (this.firstStateMs === null && this.tOpened) this.firstStateMs = Date.now() - this.tOpened;
       this.frameCount++;
       this.framesInWin++;
       if (this.lastSeq !== null && st.seq > this.lastSeq + 1) this.dropped += st.seq - this.lastSeq - 1;

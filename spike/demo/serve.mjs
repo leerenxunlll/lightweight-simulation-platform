@@ -174,7 +174,9 @@ if (WITH_LIVE) {
   for (const { preset, port } of LIVE_PRESETS) {
     if (await healthOk(port)) { live.already.push({ preset, port }); continue; }
     if (!live.py) {
-      live.failed.push({ preset, port, why: NO_SPAWN ? '未运行且 --no-spawn（请手动起）' : '未检测到能 import lulusim 的 python' });
+      live.failed.push({ preset, port, why: NO_SPAWN ? '未运行且 --no-spawn（请手动起）'
+        : `未检测到能 import lulusim 的 python（探测目录=${LULUSIM_DIR}；候选解释器 python / py -3 / LULUSIM_PYTHON。`
+        + '可设 LULUSIM_DIR=<lulusim 仓库根> 或 LULUSIM_PYTHON=<解释器路径> 覆盖，或手动起 python -m lulusim.live）' });
       continue;
     }
     if (NO_SPAWN) { live.failed.push({ preset, port, why: '未运行且 --no-spawn' }); continue; }
@@ -213,16 +215,29 @@ http.createServer((req, res) => {
     return;
   }
 
-  // preset 注册表：页面选择器读这里（不硬编码名单）。running = /health 当前可达
+  // preset 注册表：页面选择器读这里（不硬编码名单）。running = /health 当前可达；
+  // server_presets = 后端 /health 自己报的 PRESETS 注册表（c7f25fb 起有）——供对照/校验与自动发现
   if (rel === 'api/presets') {
     Promise.all(LIVE_PRESETS.map(async ({ preset, port }) => {
-      const running = await healthOk(port);
-      return { preset, port, ws: `ws://127.0.0.1:${port}/ws`, running,
-        by: live.spawned.find((s) => s.preset === preset) ? 'serve' : live.already.find((a) => a.preset === preset) ? 'external' : null };
-    })).then((list) => sendJson(res, 200, {
-      with_live: WITH_LIVE, python: live.py ? live.py.exe : null,
-      lulusim_dir: LULUSIM_DIR, presets: list, failed: live.failed,
-    }));
+      let h = null;
+      try {
+        const r = await fetch(`http://127.0.0.1:${port}/health`);
+        if (r.ok) h = await r.json();
+      } catch { /* 没起 */ }
+      return { preset, port, ws: `ws://127.0.0.1:${port}/ws`,
+        running: h?.ok === true && typeof h?.engine === 'string',  // 同 healthOk 判据：ok+engine 才算我们的服务
+        health: h,
+        by: live.spawned.find((s) => s.preset === preset) ? 'serve' : h ? 'external' : null };
+    })).then((list) => {
+      const withH = list.map((p) => ({ ...p, health: undefined, server_presets: p.health?.presets ?? null,
+        engine: p.health?.engine ?? null }));
+      const anyServer = list.find((p) => Array.isArray(p.health?.presets))?.health?.presets ?? null;
+      sendJson(res, 200, {
+        with_live: WITH_LIVE, python: live.py ? live.py.exe : null,
+        lulusim_dir: LULUSIM_DIR, presets: withH, failed: live.failed,
+        server_presets: anyServer,   // 后端注册表原样（发现新 preset 用；旧后端无此字段则 null）
+      });
+    });
     return;
   }
 
