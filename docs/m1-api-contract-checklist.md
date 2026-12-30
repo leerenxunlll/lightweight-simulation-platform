@@ -46,6 +46,25 @@
   另：EngineBackend Protocol additive 升级 v1.0→v1.1 批准（edit_scene +
   capabilities.runtime_edit，七方法签名不动，艾皮安落草案我确认后落码）；
   G1 option 合并策略定稿（默认冲突报错 + option_policy 显式覆盖，timestep 一律统一）。
+- v1.7 增补（2026-12-30，a1/a2/a3 审查）：
+  1. **API-021a 判据三方会签齐（yan-api/严过关/艾皮安）→ 生效**；艾皮安 b5 落码时
+     events payload 增加 `threshold` 字段（双值均可程序化读）。
+  2. **EngineBackend Protocol v1.1 批准生效**（艾皮安 base.py 草案审查通过：
+     v1.0 七方法不动 + additive `edit_scene(h, ops) -> Handle` +
+     `capabilities.runtime_edit`；Handle.invalidated + check_valid() 显式失效；
+     两后端 runtime_edit=False 且 edit_scene 抛 CapabilityError 不静默）。
+     附录（生效文本）：
+     - `edit_scene(h, ops) -> Handle`：ops 按名增删实体 → recompile → qpos/qvel/ctrl
+       **按名迁移** → revision+1；返回新 Handle，旧 Handle.invalidated=True（使用即抛
+       LulusimError）；`capabilities.runtime_edit=False` 的后端调用抛 CapabilityError。
+     - ops schema 与按名迁移规则随 b6（B14）落码前定型并更新本表。
+  3. **快照协议 revision 初值澄清**：初始场景 revision=1（取值 ≥1 整数），
+     见 state-snapshot-protocol.md §2.1 澄清条（双引擎首版产 0 与前端校验 ≥1 实测对接失败）。
+  4. **L5 门面（ARCH-L5-001 v0.1）批准**：seed=None→0；auto 路由 R1–R3 确定性可查
+     （sim.engine_name）；add_object(on=) 贴面且 Entity.pose 可查询；ik 默认 tcp；
+     `effective_option` 走 .simrec meta（scene 消息严格 v1.0-frozen 字段，不加非协议键）；
+     engine_version 由 backend 暴露（L1 之外零引擎 import）。Entity.params 透传
+     （add_car/add_track）写入契约并标注 SimpleCore 专属扩展点；ScriptEngine 评分插件口随 b7。
 
 ---
 
@@ -176,7 +195,7 @@ solver_warning 等），验收必须含负向用例——注入错误必须被�
 | B11 扩展（API-021a，**P1 硬门禁**） | 复跑 `user-tests/t3_quadrotor_patrol.py` 保留的 FAIL 模式代码路径（裸伪逆+clip，v1 参数，dev/yan-api 留档可复跑），**或**等价注入使任一 body 位置越场景界/高度超界（阈值可配置可查询）——两种注入方式任选其一即须触发 | **必须收到 solver_warning 事件**（收不到=FAIL）；warning 可程序化读取（events 通道/d.warning 或平台日志 API），触发时**双值并排打印**（越界物理量实测值+阈值，沿用 B7 双值断言纪律）；对照=**T3 PASS 版全流程**（含航点机动与降落段）solver_warning 计数=0，防机动段正常大速度误判 |
 | B13 扩展（API-019/021b，P2） | ① 角速度坐标系：世界系当机体系用的负向飞控必须被 verify_mixer 检出；② verify_allocation 饱和工况：裸伪逆+clip 必须报出力矩配比失真，正确分配器通过 | 负向必报出（报不出=FAIL）；正向通过 |
 
-**会签状态（API-021a 判据）**：yan-api 已签（三点文本修订全部采纳：具体脚本路径/全流程对照/双值打印+可程序化读取）；严过关已签（QA-M1-LIB-001 v1.3 ebd9586，C-07 判据文本与本表逐字一致，架构师 delta 核验）；待艾皮安确认后生效。
+**会签状态（API-021a 判据）**：**三方已齐，判据生效**——yan-api 已签（三点文本修订全部采纳）；严过关已签（QA-M1-LIB-001 v1.3 ebd9586，C-07 逐字一致）；艾皮安已签（2026-12-30 会签回执逐字接受，b5 落码时 payload 增加 `threshold` 字段使双值可程序化读取，工时 +0.1 人月内 M1b 区间不动）。
 
 **裁决说明**：API-021 候选拆两半——告警缺失是平台责任（用户代码再错平台也必须出声，
 与 B11 同族同门禁），升 P1 入 M1b；分配器缺失是原语缺口（用户可自写且测试员已证可解），
