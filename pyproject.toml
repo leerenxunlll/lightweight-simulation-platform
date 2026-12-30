@@ -31,6 +31,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "imageio>=2.34"]
+# A1 实时推帧服务（lulusim.live，仅 127.0.0.1 本地 WS）：可选依赖，不装也能用库本体
+realtime = ["websockets>=13"]
 
 [tool.setuptools.packages.find]
 include = ["lulusim*"]

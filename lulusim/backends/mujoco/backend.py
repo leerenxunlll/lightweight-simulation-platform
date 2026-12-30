@@ -115,6 +115,7 @@ class _Session:
         self.renderer = None
         self.migration_report = None      # 最近一次 recompile 的按名迁移报告（B14）
         self.sanity: dict | None = None   # B11/API-021a 生效阈值（可查；load_scene 填）
+        self.initial_state: dict | None = None   # A1 reset 基准（load_scene 末尾按名抓取）
 
     def robot_view(self, name: str):
         """L5 Robot 门面的实现对象（`RobotView`，引擎细节全在 L1）。"""
@@ -380,6 +381,8 @@ class MuJoCoBackend:
         sess.robot_prefix = prefixes
         sess.option_log = log
         sess.sanity = _sanity.effective_thresholds(scene, scene.sanity)
+        from . import migrate as _migrate
+        sess.initial_state = _migrate.capture_state(model, data)   # A1 reset 基准
         return Handle(backend=self.name, session_id=self._sessions,
                       revision=1, impl=sess)
 
@@ -391,6 +394,30 @@ class MuJoCoBackend:
     def set_sanity_thresholds(self, h: Handle, thresholds: dict) -> None:
         h.check_valid()
         h.impl.sanity = dict(thresholds)
+
+    # ---- A1 实时服务：场景级 reset（新回合；seq 不归零） ----
+    def reset(self, h: Handle) -> None:
+        """整场景复位到 load_scene 时的初始位形 + 时钟归零（**不重编译**）。
+
+        初始状态在 load_scene 末尾按名抓取（`migrate.capture_state`）→ recompile
+        之后仍按名可用（与 B14 同一条按名路径）。新建 `MjData` 后按名回写，
+        再 `mj_forward`（位置导出/传感器刷新）。`seq` 保留并 +1（协议 §2.4：
+        state 的 seq 必须严格递增——reset 后发的那一帧不能与上一帧同 seq）。
+        """
+        h.check_valid()
+        sess: _Session = h.impl
+        from . import migrate
+        init = sess.initial_state
+        if init is None:
+            raise CapabilityError("该会话无初始状态快照（load_scene 未记录）")
+        d = mujoco.MjData(sess.model)
+        cap = {"joints": init["joints"], "ctrls": init["ctrls"], "time": 0.0}
+        migrate.apply_state(sess.model, d, cap)
+        mujoco.mj_forward(sess.model, d)
+        sess.data = d
+        sess.events = []
+        sess.tick_ms = None
+        sess.seq += 1                    # reset 占位帧：seq 严格递增（非物理步）
 
     # ---- 步进（B11 sanity 包装） ----
     def step(self, h: Handle, n: int = 1) -> None:

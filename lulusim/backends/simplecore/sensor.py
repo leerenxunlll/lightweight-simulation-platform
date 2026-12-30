@@ -17,7 +17,12 @@ class GraySensorArray:
         self.track = track
         self.n = n
         self.noise_std = noise_std
-        self._rng = np.random.default_rng(seed)
+        self._seed = int(seed)
+        self._rng = np.random.default_rng(self._seed)
+
+    def reset(self) -> None:
+        """复位噪声 rng 到初始种子（A1 reset 用；同种子可复现）。"""
+        self._rng = np.random.default_rng(self._seed)
 
     def read(self, positions: np.ndarray) -> np.ndarray:
         """positions (n,2) 世界坐标 → 灰度值 (n,)，0=黑线 1=白底。"""

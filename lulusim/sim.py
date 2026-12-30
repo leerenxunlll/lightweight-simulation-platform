@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .backends import get_backend, route_backend
 from .core.snapshot import build_scene_msg
-from .core.types import Command, Scene, State
+from .core.types import CapabilityError, Command, Scene, State
 from .record import SimrecWriter, make_meta
 
 __version__ = "0.1.0.dev0"
@@ -47,6 +47,11 @@ class Sim:
     @property
     def capabilities(self):
         return self._backend.capabilities
+
+    @property
+    def revision(self) -> int:
+        """当前场景内容版本（协议 §2.1：每次场景变更 +1；live 服务据此重发 scene）。"""
+        return int(self._handle.revision)
 
     @property
     def time(self) -> float:
@@ -211,3 +216,27 @@ class Sim:
         if self.engine_name == "mujoco":
             return float(impl.model.opt.timestep)
         return float(impl.world.cfg.dt)
+
+    @property
+    def physics_dt(self) -> float:
+        """物理步长（s）：MuJoCo=model.opt.timestep；SimpleCore=WorldConfig.dt。
+
+        实时推帧（`lulusim.live`）按它把「墙钟 × rate」换算成整数物理步。
+        """
+        return float(self._backend_dt())
+
+    # ---- A1 实时服务：场景级 reset（新回合） ----
+    def reset(self) -> None:
+        """**整场景**复位到搭建初始位形 + 仿真时钟归零（新回合）。
+
+        作用域显式声明（L5 草案 §2.6 口径，与 `robot.reset("home")` 严格区分）：
+          - `robot.reset("home")` 只复位该机器人关节段，不动场上物体（API-025）；
+          - `sim.reset()` 是**场景级**：所有实体回搭建声明位形（含 freejoint 物体）、
+            events 清空、`sim_time` 归 0；**`seq` 不归零**（协议 §2.4 的 seq 是
+            会话级单调时钟，reset 后继续递增 → 前端丢帧检测不会误报倒退）。
+        """
+        fn = getattr(type(self._backend), "reset", None)
+        if fn is None:
+            raise CapabilityError(
+                f"后端 {self.engine_name!r} 未实现 reset（缺能力显式报错）")
+        fn(self._backend, self._handle)
