@@ -2,7 +2,7 @@
 
 - **文档**：docs/quickstart.md · 产品与项目部 · 许清楚 · 2026-12-30（V1 首版）
 - **前提**：已完成 README「第 1 步」安装（`pip install lulusim`，或预发布 wheel）。
-- **诚实纪律**：**arm / car 两段代码在开发机（Win11 / Python 3.13 / mujoco 4.2.0 / 无独显）逐字跑通**，预期输出为真实采集值；**drone 段为 API 占位**（`Scene.add_quad` 等签名按主理人 20:02 转达的艾皮安定名写入，**代码尚未入库，当前不可运行**，落地后回填实测输出——见 §3 顶部标注）。
+- **诚实纪律**：**arm / car 两段代码在开发机（Win11 / Python 3.13 / mujoco 4.2.0 / 无独显）逐字跑通**，预期输出为真实采集值；**drone 段为 API 占位**（签名按艾皮安 2026-12-30 MuJoCo 真动力学改道后的口径，此前 SimpleCore 预告作废；**代码尚未入库、当前不可运行**，落地后回填实测输出——见 §3 顶部标注）。
 
 ---
 
@@ -105,24 +105,27 @@ car pos=(-0.68, 0.50) 距中心线 0.001 m
 
 ---
 
-## 3. drone · 四旋翼悬停/航点（SimpleCore）【占位——当前不可运行】
+## 3. drone · 四旋翼悬停/航点（MuJoCoCore 真动力学）【占位——当前不可运行】
 
-> ⚠️ **状态标注（诚实口径）**：`quad` 库内产品化由研发线（任务 #37/#41）实施中，
+> ⚠️ **状态标注（诚实口径）**：`quad` 库内产品化由研发线（任务 #37）实施中，
 > 截至本版 **`lulusim` 尚无 `Scene.add_quad`、`--preset quad` 未入库**（main 的 `PRESETS` 仍为 `("so101", "track")`，已核对 1f6310e/0c35721）。
-> 本节按主理人 20:02 转达的定稿签名预留，**落地后由产品部重跑并回填真实预期输出**。
-> M0 阶段四旋翼能力已在 `spike/showcase/quadrotor_demo.py` 实证（悬停 ±2.5cm 内），正式库 API 以 #37 合入为准。
+> **路线更正（艾皮安 2026-12-30 通知，替代此前「SimpleCore 运动学」预告）**：quad 走 **MuJoCo 真动力学**
+> （thruster 执行器 + 姿态可读，与外部视角 T3 实测 2.10cm 验收线同源）；`command(kind="thrusts")` 新命令**作废**，
+> 控制复用契约 ARCH-RT-001 §3 现成的 `set_ctrl`——**live 协议不加新命令**。
+> 落地后由产品部重跑并回填真实预期输出。M0 阶段四旋翼已在 `spike/showcase/quadrotor_demo.py` 实证（悬停 ±2.5cm）。
 
 ```python
 # 【待 #37 落地后可运行——现在跑会 AttributeError】
 import lulusim
 
 scene = lulusim.Scene()
-scene.add_ground()
-scene.add_quad("drone")                     # 简化四旋翼（SimpleCore 运动学）
+scene.add_quad("drone", pos=(0, 0, 0.5), target=(0, 0, 1.2))  # MuJoCo 真动力学资产（asset_id="quad"），auto 路由 MuJoCo
 sim = lulusim.Sim(scene)
 
-sim.command("drone", "thrusts", t1=..., t2=..., t3=..., t4=...)   # 四转子推力
-# 悬停/航点用法与预期输出：待研发合入后实测回填
+# 四转子推力，单位牛顿 N（每电机 ctrlrange 0..6N，超限自动 clamp）：
+sim.robot("drone").set_ctrl({"t1": 1.5, "t2": 1.5, "t3": 1.5, "t4": 1.5})
+# 悬停/航点闭环 helper 用法与预期输出：待合入后按 examples/quad_hover.py 实测回填
+# 姿态/位置读取：read_state() 的 qpos 中 drone 段 7 维（命名见 sim.scene_message()["qpos_layout"]，勿裸切）
 ```
 
 替代路径（现在就能体验无人机渲染）：
@@ -140,7 +143,7 @@ node spike/demo/serve.mjs --with-live
 ```
 
 > 【#42 合入 main 前的两步法】终端 1：`python -m lulusim.live --preset so101 --port 8675`；终端 2：`node spike/demo/serve.mjs`（不带 flag，live.html 默认连 8675）。
-> 端口占用换 `PORT=9002 node spike/demo/serve.mjs --with-live`。现状以前端分支 e33b931 为准。
+> 端口占用：页面端口用 `PORT=9002 node spike/demo/serve.mjs --with-live`（页面地址跟着 PORT 变）；**仿真后端端口（8675/8676）冲突用 `LIVE_PRESETS` 改**，如 `LIVE_PRESETS=so101=8775,track=8776 node spike/demo/serve.mjs --with-live`——本机其它服务占了 8675 时页面会连不上，就改这里。现状以前端分支 e33b931 为准。
 
 - **可选场景**：preset 选择器提供 **so101 / track** 两个（quad 即将加入，届时产品部回填）。注意 **track 当前无 3D 几何体**——页面显示占位提示，小车位置与 5 通道灰度数值在传感器面板实时可见，这是设计行为不是 bug。
 - **V1 页面边界**（如实告知）：可暂停/单步/倍速/重置 + 视角操作；**关节/轮速指令按钮 V1 不在页面上**——控制请走 Python API（本文 §1/§2）；paused 是全局态；每个 preset 一个服务进程。
@@ -157,7 +160,7 @@ node spike/demo/serve.mjs --with-live
 |---|---|
 | `NameNotFoundError ... 可用名：[...]` | 报错里就带可用名清单，照抄改正即可（执行器/传感器/site 名） |
 | `CapabilityError` | 该内核不支持此任务（如 SimpleCore 抓取），换场景或按提示用 MuJoCoCore |
-| live 页面连不上 | 先 `curl http://127.0.0.1:8675/health` 确认服务活着；Origin 非回环会被拒（403 E_ORIGIN，安全红线） |
+| live 页面连不上 | 先 `curl http://127.0.0.1:8675/health` 确认服务活着；活着仍连不上→多半 8675 被本机其它服务占（health 回的不是 lulusim），按 §4 用 `LIVE_PRESETS` 换后端端口；Origin 非回环会被拒（403 E_ORIGIN，安全红线） |
 | 端口占用 | live 会给出友好报错非裸 traceback（280a696 起）；换 `--port` |
 | 求解器告警刷屏 | 看 `solver_warning` 事件的 `threshold` 双值，对照 docs/m1-api-contract-checklist.md §2c |
 

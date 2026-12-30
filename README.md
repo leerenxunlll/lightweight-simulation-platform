@@ -46,7 +46,7 @@ print("engine:", sim.engine_name, "| t = %.1f s" % sim.time)
 engine: mujoco | t = 10.0 s
 ```
 
-引擎自动路由：机械臂接触任务走 MuJoCoCore，小车/无人机运动学走 SimpleCore（查 `sim.engine_name`）。
+引擎自动路由：机械臂/无人机（真动力学）走 MuJoCoCore，小车运动学走 SimpleCore（查 `sim.engine_name`）。
 四条典型路径——**小车循迹 / 机械臂抓放 / 无人机悬停 / 实时 3D 页面**——见 [docs/quickstart.md](docs/quickstart.md)。
 
 ### 第 3 步 · 开实时 3D 页面（浏览器渲染，核显可跑）

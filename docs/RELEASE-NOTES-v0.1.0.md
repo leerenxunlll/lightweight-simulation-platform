@@ -24,7 +24,7 @@
 
 | 能力 | API | 凭证 |
 |---|---|---|
-| 引擎无关场景模型与纯 API 搭建 | `Scene()`：`add_ground/add_table/add_object/add_track/add_car/add_quad(进行中#37)/place_robot/mount_sensor` + `save`/`load_scene`（JSON） | `tests_lulusim/test_b1_scene.py`；FR-23 |
+| 引擎无关场景模型与纯 API 搭建 | `Scene()`：`add_ground/add_table/add_object/add_track/add_car/place_robot/mount_sensor` + `save`/`load_scene`（JSON）；`add_quad` 进行中（#37，MuJoCo 真动力学路线） | `tests_lulusim/test_b1_scene.py`；FR-23 |
 | 双内核自动路由（能力缺失显式报错） | `Sim(scene)`，`engine="auto"/"mujoco"/"simplecore"`，查 `sim.engine_name/capabilities` | `test_a2_mujoco.py` / `test_a2_simplecore.py` |
 | 统一状态读取/指令下发 | `read_state()/read_sensor()/command()/step()` | 同上；`NameNotFoundError` 带可用名清单（B9） |
 | 录制与回放 | `sim.run(t, record="x.simrec")` → `lulusim.parse_simrec()` | `test_a3_record.py`；快照协议 v1.0-frozen |
@@ -72,7 +72,7 @@
 
 ## 3. 已知限制（诚实列表，汇总各线报告）
 
-1. **无人机库内 API 未落地**：`--preset` 当前仅 `so101/track`；`Scene.add_quad / command("drone","thrusts") / --preset quad` 由 #37 实施中，合入前 quickstart §3 为占位（M0 实证：悬停 ±2.5cm 见 spike/showcase）。
+1. **无人机库内 API 未落地**：`--preset` 当前仅 `so101/track`；quad 由 #37 实施中，**路线为 MuJoCo 真动力学**（艾皮安 2026-12-30 更正，此前 SimpleCore 运动学预告作废）：`Scene.add_quad(name,pos,target)` + `robot.set_ctrl({"t1".."t4"})`（单位 N，每电机 0..6N 超限 clamp），live 不加新命令，`--preset quad`（建议 8677）。合入前 quickstart §3 为占位（M0 实证：spike/showcase 悬停 ±2.5cm；T3 外部验收线 2.10cm）。
 2. **硬件非理想参数包（FR-27）未交付**：噪声注入点已预留（`noise_hook`，默认 None，与基线比特级一致），参数包本体在 b9/b10（M1b/M1c）。
 3. **圈数/完赛判定 API 未落地**（B3）：需按弧长自解缠绕，参考 `spike/simplecore/demo_line_follow.py` 圈数逻辑。
 4. **B14 运行时场景编辑不完整**：backend 层 `edit_scene` 已起步，Sim 门面与 set_option 在 b6（进行中）；GUI 拖拽依赖它。
