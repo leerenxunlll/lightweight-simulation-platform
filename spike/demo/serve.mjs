@@ -174,7 +174,9 @@ if (WITH_LIVE) {
   for (const { preset, port } of LIVE_PRESETS) {
     if (await healthOk(port)) { live.already.push({ preset, port }); continue; }
     if (!live.py) {
-      live.failed.push({ preset, port, why: NO_SPAWN ? '未运行且 --no-spawn（请手动起）' : '未检测到能 import lulusim 的 python' });
+      live.failed.push({ preset, port, why: NO_SPAWN ? '未运行且 --no-spawn（请手动起）'
+        : `未检测到能 import lulusim 的 python（探测目录=${LULUSIM_DIR}；候选解释器 python / py -3 / LULUSIM_PYTHON。`
+        + '可设 LULUSIM_DIR=<lulusim 仓库根> 或 LULUSIM_PYTHON=<解释器路径> 覆盖，或手动起 python -m lulusim.live）' });
       continue;
     }
     if (NO_SPAWN) { live.failed.push({ preset, port, why: '未运行且 --no-spawn' }); continue; }
