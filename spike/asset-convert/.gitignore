@@ -17,6 +17,12 @@ web_so101/
 web_rebot/
 web_multi4/
 web_multi8/
+# a5 回归装配目录（同上，可一条命令重建）
+web_so101_v2/
+web_rebot_v2/
+web_xarm7_v2/
+web_so101_g4_v2/
+web_ur5e_v2/
 
 # web/ 只入 index.html（其余为产物副本）
 web/*
@@ -24,3 +30,12 @@ web/*
 
 # Python 缓存
 __pycache__/
+
+# a5 工程化：v2 回归产物目录（JSON/PNG 入库，GLB 由上面全局规则排除）
+# 缓存清单是运行态（键含本机路径语义），不入库
+convert_cache.json
+
+# 回归装配目录的 GLB 副本（out_*/glb 已被上面 glb/ 规则排除）
+web_*_v2/glb/
+# CI 断言脚本产出（机器产物，每次跑重新生成）
+ci_assert.json

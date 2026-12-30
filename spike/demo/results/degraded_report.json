@@ -1,0 +1,113 @@
+{
+ "mode": "demo_degraded_verify",
+ "generated_at": "2026-12-30T07:43:47.138Z",
+ "glb_dir": "C:\\Users\\XUN\\WorkBuddy\\lulu-wt-qian\\spike\\demo\\results\\_no_such_glb_dir",
+ "preflight": {
+  "vendor": {
+   "three.module.min.js": "present",
+   "loaders/GLTFLoader.js": "present",
+   "utils/BufferGeometryUtils.js": "present"
+  },
+  "glb": {
+   "dir": "C:\\Users\\XUN\\WorkBuddy\\lulu-wt-qian\\spike\\demo\\results\\_no_such_glb_dir",
+   "ok": false,
+   "missing": [
+    "base_motor_holder_so101_v1.glb",
+    "base_so101_v2.glb",
+    "sts3215_03a_v1.glb",
+    "waveshare_mounting_plate_so101_v2.glb",
+    "motor_holder_so101_base_v1.glb",
+    "rotation_pitch_so101_v1.glb",
+    "upper_arm_so101_v1.glb",
+    "under_arm_so101_v1.glb",
+    "motor_holder_so101_wrist_v1.glb",
+    "sts3215_03a_no_horn_v1.glb",
+    "wrist_roll_pitch_so101_v2.glb",
+    "wrist_roll_follower_so101_v1.glb",
+    "wrist_roll_follower_so101_gripper_part0_v1.glb",
+    "wrist_roll_follower_so101_camera_mount.glb",
+    "moving_jaw_so101_v1.glb",
+    "moving_jaw_so101_gripper_part0_v1.glb",
+    "moving_jaw_so101_gripper_part1_v1.glb"
+   ],
+   "need": 17
+  }
+ },
+ "dom": {
+  "errShown": true,
+  "errText": "缺 17/17 个 GLB（机械臂会显示不全）：base_motor_holder_so101_v1.glb, base_so101_v2.glb, sts3215_03a_v1.glb, waveshare_mounting_plate_so101_v2.glb …\nGLB 不入库，请生成：cd spike/asset-convert && python -m mjcf_convert C:/Users/XUN/WorkBuddy/lulu-wt-ai/assets/vendor/robotstudio_so101 ./out_so101 --asset-id so101\n或设 DEMO_GLB_DIR 指向已有 glb 目录（如 out_so101_g4/glb）。\n（视口会少画这些零件；补好 GLB 后刷新页面即恢复）",
+  "badge": "GLB 缺失 · 请按上方提示生成",
+  "hasCanvas": true,
+  "hasSeek": true,
+  "hasStatus": true,
+  "brand": "噜噜仿真平台·so101 机械臂抓取回放",
+  "viewportH": 730
+ },
+ "consoleErrors": [
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ],
+ "checks": [
+  {
+   "name": "preflight 报 glb.ok=false 且列出缺失清单（不静默）",
+   "pass": true,
+   "detail": {
+    "ok": false,
+    "need": 17,
+    "missing": 17,
+    "dir": "C:\\Users\\XUN\\WorkBuddy\\lulu-wt-qian\\spike\\demo\\results\\_no_such_glb_dir"
+   }
+  },
+  {
+   "name": "缺 GLB 请求 → 404 JSON（error=GLB_MISSING + hint 怎么补）",
+   "pass": true,
+   "detail": {
+    "status": 404,
+    "hint": "GLB 不入库，需由资产管线生成：python -m mjcf_convert <vendor>/robotstudio_so101 ./out_so101 --asset-id so101（在 spike/asset-convert 下跑），或用 DEMO_GLB_DIR 指定已有目录"
+   }
+  },
+  {
+   "name": "页面不是白屏：品牌 / 3D canvas / 时间轴 / 状态条都在",
+   "pass": true,
+   "detail": {
+    "hasCanvas": true,
+    "hasSeek": true,
+    "hasStatus": true,
+    "viewportH": 730
+   }
+  },
+  {
+   "name": "页内黄条写明缺多少 GLB + 文件名 + 生成命令",
+   "pass": true,
+   "detail": "缺 17/17 个 GLB（机械臂会显示不全）：base_motor_holder_so101_v1.glb, base_so101_v2.glb, sts3215_03a_v1.glb, waveshare_mounting_plate_so101_v2.glb …\nGLB 不入库，请生成：cd spike/asset-convert && python -m mjcf_convert C:/Users/XUN/WorkBuddy/lulu-wt-ai/assets/vendor/robotstudio_so101 ./out_so101 --asset-id so101\n或设 DEMO_GLB_DIR 指向已有 glb 目录（如 out_so101_g4/glb）。\n（视口会少画这些零件；补好 GLB 后刷新页面即恢复）"
+  },
+  {
+   "name": "引擎徽标不再停在「读取中…」",
+   "pass": true,
+   "detail": "GLB 缺失 · 请按上方提示生成"
+  },
+  {
+   "name": "无未捕获 JS 异常（asset_missing 走 onWarning 不抛；17 条 404 网络日志属预期）",
+   "pass": true,
+   "detail": {
+    "uncaught": [],
+    "expected404Logs": 17
+   }
+  }
+ ]
+}

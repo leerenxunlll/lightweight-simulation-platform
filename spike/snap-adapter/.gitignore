@@ -1,0 +1,9 @@
+# e2e 运行产物（夹具/GLB/three vendor 不入库，make_fixtures.py + asset-convert 管线随时重建）
+web/fixtures/
+web/glb/
+web/three.module.min.js
+web/loaders/
+web/utils/
+results_e2e/*.png
+__pycache__/
+node_modules/

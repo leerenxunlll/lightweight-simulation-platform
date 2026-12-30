@@ -1,0 +1,144 @@
+{
+ "mode": "verify",
+ "generated_at": "2026-12-30T07:38:25.398Z",
+ "checks": [
+  {
+   "name": "正向：scene 构建（8 body 含 world）",
+   "pass": true,
+   "detail": {
+    "revision": 1,
+    "bodies": 8,
+    "rebuilds": 1
+   }
+  },
+  {
+   "name": "seek(1.0s)：three 世界位姿 = xfrc 槽位独立换算（pos≤1e-6, quat≤1e-6）",
+   "pass": true,
+   "detail": {
+    "body": "upper_arm_link",
+    "sim_time": 1,
+    "posErr": 3.6193294319702626e-17,
+    "quatErr": 4.871083751574258e-16
+   }
+  },
+  {
+   "name": "实时回放 2s：seq 推进且零协议错误",
+   "pass": true,
+   "detail": {
+    "seq": 119,
+    "sim_time": 1.983333,
+    "errors": [],
+    "gaps": 0
+   }
+  },
+  {
+   "name": "4× 变速播完：末帧 seq=179 / sim_time≈2.983",
+   "pass": true,
+   "detail": {
+    "seq": 179,
+    "sim_time": 2.983333,
+    "errors": 0
+   }
+  },
+  {
+   "name": "拾取选中返回 body name（按 body 投影点，命中非 world）",
+   "pass": true,
+   "detail": {
+    "ok": "base",
+    "tried": [
+     {
+      "body": "base",
+      "hit": "base"
+     }
+    ]
+   }
+  },
+  {
+   "name": "solver_warning：onWarning 回调 + 红色横幅可见且含 body/位移/速度",
+   "pass": true,
+   "detail": {
+    "warnings": 1,
+    "bannerVisible": true,
+    "text": "⚠ 求解器告警（sim_time=1.50s）：body \"wrist_3_link\" 单步位移 1.8 m / 速度 62 m/s 超阈值。e2e 注入告警："
+   }
+  },
+  {
+   "name": "中途编辑：revision=2 / 9 body / cube 直摆到位 / 相机不被重置 / 零错误",
+   "pass": true,
+   "detail": {
+    "revision": 2,
+    "bodies": 9,
+    "rebuilds": 2,
+    "cube": [
+     0.4,
+     0.030000000000000044,
+     -0.2
+    ],
+    "camMoved": false
+   }
+  },
+  {
+   "name": "负向 bad_missing_world.simrec → E_XFRC_LEN 显式报错",
+   "pass": true,
+   "detail": [
+    {
+     "code": "E_XFRC_LEN",
+     "message": "[E_XFRC_LEN] xfrc 长度 49 ≠ 7×bodies.length=56。常见根因：上游漏 world 槽位（SimpleCore 适配层未补 id 0）或 body 数与 scene 不同步"
+    },
+    {
+     "code": "E_XFRC_LEN",
+     "message": "[E_XFRC_LEN] xfrc 长度 49 ≠ 7×bodies.length=56。常见根因：上游漏 world 槽位（SimpleCore 适配层未补 id 0）或 body 数与 scene 不同步"
+    }
+   ]
+  },
+  {
+   "name": "负向 bad_quat_order.simrec → E_WORLD_POSE 显式报错",
+   "pass": true,
+   "detail": [
+    {
+     "code": "E_WORLD_POSE",
+     "message": "[E_WORLD_POSE] world 槽位位姿 [0,0,0,0,0,0,1] ≠ 恒等 [0,0,0,1,0,0,0]（协议 §2.2）"
+    },
+    {
+     "code": "E_WORLD_POSE",
+     "message": "[E_WORLD_POSE] world 槽位位姿 [0,0,0,0,0,0,1] ≠ 恒等 [0,0,0,1,0,0,0]（协议 §2.2）"
+    }
+   ]
+  },
+  {
+   "name": "负向 bad_seq.simrec → E_SEQ_MONO 显式报错",
+   "pass": true,
+   "detail": [
+    {
+     "code": "E_SEQ_MONO",
+     "message": "[E_SEQ_MONO] 第 3 行 seq=0 ≤ 前值 1（seq 必须严格单调递增；回放定位依赖它）"
+    },
+    {
+     "code": "E_SEQ_MONO",
+     "message": "[E_SEQ_MONO] 第 3 行 seq=0 ≤ 前值 1（seq 必须严格单调递增；回放定位依赖它）"
+    }
+   ]
+  },
+  {
+   "name": "负向 bad_version.simrec → E_VERSION 显式报错",
+   "pass": true,
+   "detail": [
+    {
+     "code": "E_VERSION",
+     "message": "[E_VERSION] schema version=99 不受支持（本适配层实现 v1；协议冻结纪律：版本升级须前端消费面复核）"
+    },
+    {
+     "code": "E_VERSION",
+     "message": "[E_VERSION] schema version=99 不受支持（本适配层实现 v1；协议冻结纪律：版本升级须前端消费面复核）"
+    }
+   ]
+  },
+  {
+   "name": "运行期无未捕获 JS 错误",
+   "pass": true,
+   "detail": []
+  }
+ ],
+ "errors": [],
+ "PASS": true
+}
