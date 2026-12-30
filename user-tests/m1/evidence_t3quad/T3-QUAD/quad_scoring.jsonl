@@ -1,0 +1,6 @@
+{"item": "N1", "z_start": 1.06, "z_start_is_1p06": true, "z_at_0p2s": 0.86184, "expect": 0.8638, "freefall_ok": true, "z_landed": 0.04996, "landed_ok": true, "no_nan": true}
+{"item": "N2", "get_ctrl_readback": [6.0, 0.0, 3.0, 6.0], "state_ctrl": [6.0, 0.0, 3.0, 6.0], "clamp_ok": true, "events_on_clamp": 0, "note": "读回双通道=可观测下限成立（艾皮安口径）；无 events 痕迹，静默 clamp 是否必出声→留高裁（API-033 候选，不预设立场）"}
+{"item": "N3", "normal_hover_warnings": 0, "drain_second_read": 0, "drain_ok": true, "tightened_disp_m": 0.0001, "alive_warnings": 3, "alive_ok": true}
+{"item": "N4", "tau_pred_increment": [0.5, -0.085, -0.085, 0.008], "qvel_dq": [-0.049342, 0.049058, 0.06963, -1.94585, -1.960153, 0.094439], "sign_pred": [-1, -1, 1], "sign_meas": [-1, -1, 1], "n4_ok": true, "note": "m4=(+L,-L),k=-0.016→预测 τx=−L·F,τy=−L·F,τz=−k·F（行3=tau_z）；qvel[3:6]=free 体角速度增量对照。site 位置与约定不符则立新缺陷"}
+{"item": "H1", "dev_max_m": 0.0, "pass": true, "solver_warnings": 0}
+{"item": "H2", "wp_err_m": [0.0015, 0.0013, 0.0013], "pass": true, "solver_warnings": 0}

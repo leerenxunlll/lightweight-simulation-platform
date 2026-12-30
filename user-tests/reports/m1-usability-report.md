@@ -188,3 +188,11 @@ actuator_names=[t1..t4]、QuadController.verify_against() 给 mix(4×4)/params/m
 
 **结论**：T3' 判分 PASS（H1 自写控制器与 H2 平台对照双过），quad 外部可用性达标；
 API-033（clamp 静默性）待高见远裁。证据：user-tests/m1/t3p_quad_results.json。
+
+**API-033 处置（高见远 033dbc5 批裁①现状合规关单）**：滤波改读数、clamp 改写值
+且读回通道如实反映终值——劣化可自证，总则一不适用。我 N2 双通道读回断言即正确
+出证姿势；「clamp 场景 events==0」由艾皮安写进 quad 单测锁死 + events 契约显式
+例外（与 gravcomp 并列）→ 复测清单加一条核对；V1.1 统一限流版 ctrl_clamped
+notice 进 backlog。T3' 证据已按 QA-M1-C-EVIDENCE 整改为正式包（严过关四条：
+四键/manifest/全量 jsonl 1523 条+首末原文+z_peak 22.64m excess 18.04m/旁证定位），
+目录 evidence_t3quad/T3-QUAD/，被测态 sha=ada3985（勿与 c9f4ad6 混）。
