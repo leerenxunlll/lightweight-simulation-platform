@@ -37,6 +37,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -88,6 +89,74 @@ def load_env_and_bg():
     return env, b
 
 
+# ------------------------------------------------- ⓪ 采集前置：资产面一致性
+def available_presets() -> list[str]:
+    """直接问 lulusim.live.PRESETS，不靠解析报错文本判断 preset 存不存在。"""
+    try:
+        from lulusim.live import PRESETS
+        return list(PRESETS)
+    except Exception as e:                # pragma: no cover
+        print(f"[warn] 读取 PRESETS 失败（按名单判断将回落为未知）：{e}")
+        return []
+
+
+def classify_absent(preset: str, known: list[str] | None = None) -> tuple[str, str]:
+    """preset 跑不起来时，判 not_available / error —— 唯一依据是 PRESETS 名单。
+
+    教训：关键词猜「未实现」会误指控上游。quad 已交付，只因我包内 assets/
+    是过期 build 产物而起不来时，凭证写的是「preset 尚未实现，待上游交付后
+    补测」——同一轮 attribution 又跑通了，自相矛盾还冤枉同事。
+    """
+    kn = available_presets() if known is None else known
+    if not kn:
+        return ("error", f"读不到 lulusim.live.PRESETS 名单，无法判定 {preset!r} "
+                         f"是未交付还是故障，按 error 处理（不得声称未交付）")
+    if preset not in kn:
+        return ("not_available",
+                f"preset {preset!r} 不在 lulusim.live.PRESETS（实测名单 {kn}）"
+                f"——确属未交付，不猜数，待上游交付后补测")
+    return ("error",
+            f"preset {preset!r} **已在 PRESETS 名单里**（上游已交付），本次跑不起来"
+            f"是我这侧环境/资产/服务问题，**不得记 not_available**")
+
+
+def preflight_assets() -> dict:
+    """把仓库根 assets/ 同步到包内 lulusim/assets/，并记录同步前状态。
+
+    为什么必须有（我自己踩出来的坑）：`lulusim/assets/` 是 **build 产物**
+    （gitignore，由 scripts/build_wheel.py 拷入）。第一次带 quad 采集时，
+    rtf/live/coldstart 三项把 quad 判成「preset 未实现」，而同一次运行里
+    **排在 wheel 之后**的 attribution 却跑通了——因为 measure_wheel() 触发
+    build 顺手把 quad_platform.xml 拷进了包里。也就是说同一张凭证里，前后
+    用的是**两份不同的代码/资产状态**，前面的 not_available 是对上游的
+    **误指控**。所以测量开始前必须先把资产面拉齐到被测版本，并把"同步前
+    缺了什么"如实记进凭证。
+    """
+    src = ROOT / "assets"
+    dst = ROOT / "lulusim" / "assets"
+    before, synced = [], []
+    if not src.exists():
+        return {"status": "warn", "detail": f"源资产目录不存在 {src}"}
+    dst.mkdir(parents=True, exist_ok=True)
+    for xml in sorted(src.glob("*_platform.xml")):
+        target = dst / xml.name
+        same = (target.exists()
+                and target.read_bytes() == xml.read_bytes())
+        if not same:
+            before.append(xml.name)
+            shutil.copy2(xml, target)
+            synced.append(xml.name)
+    vend_src, vend_dst = src / "vendor", dst / "vendor"
+    if vend_src.exists() and not vend_dst.exists():
+        before.append("vendor/")
+        shutil.copytree(vend_src, vend_dst, dirs_exist_ok=True)
+        synced.append("vendor/")
+    return {"status": "ok", "dst": str(dst),
+            "missing_before_sync": before, "synced": synced,
+            "note": ("lulusim/assets/ 是 build 产物（gitignore）；测量前拉齐到"
+                     "被测版本，避免同一次运行前后资产状态不一致")}
+
+
 # ---------------------------------------------------------------- ① RTF（离线）
 RTF_METHOD_VERSION = "v2-wall-target"     # v1 = 固定 10s 仿真窗（快场景墙钟仅
 #                                          13–19ms，落在自家 §2.3 判定的噪声区）
@@ -110,17 +179,34 @@ def measure_rtf(presets, repeats: int, min_sim_seconds: float,
         if probe.returncode != 0:
             tail = (probe.stderr or probe.stdout or "").strip().splitlines()[-3:]
             detail = " | ".join(tail)
-            # 「preset 尚未实现」不是错误，是**上游未交付**——三张表统一判
-            # not_available，避免同一 preset 在 rtf 表记 error、live 表记
-            # not_available（复核方会当成数据不一致来问）。
-            unknown = ("未知 preset" in detail) or ("可用：" in detail) \
-                or ("构建失败" in detail) or probe.returncode == 3
-            results[p] = {
-                "status": "not_available" if unknown else "error",
-                "returncode": probe.returncode,
-                "detail": (f"preset {p!r} 尚未实现（lulusim.live.PRESETS 未收录），"
-                           f"不猜数——待上游交付后补测" if unknown else detail)}
-            print(f"[rtf] {p}: {results[p]['status']}（不填数）")
+            # 判「未交付」还是「我这侧跑不起来」，**只以 lulusim.live.PRESETS
+            # 为准**，绝不靠报错关键词猜。第一版把 worker 的「构建失败」也算进
+            # unknown，于是 quad 已交付、只因我包内资产目录是过期 build 产物而
+            # 起不来时，凭证写下的是「preset 尚未实现（PRESETS 未收录），待上游
+            # 交付后补测」——**对上游的误指控**，而且同一次运行里 attribution
+            # 又跑通了，自相矛盾。误指控同事比少测一行严重得多。
+            known = available_presets()
+            declared = p in known if known else None
+            if declared is False:
+                results[p] = {"status": "not_available",
+                              "returncode": probe.returncode,
+                              "preset_declared": False,
+                              "detail": f"preset {p!r} 不在 lulusim.live.PRESETS"
+                                        f"（实测名单 {known}）——未交付，不猜数，"
+                                        f"待上游交付后补测"}
+            elif declared is None:
+                results[p] = {"status": "error", "returncode": probe.returncode,
+                              "preset_declared": None,
+                              "detail": "读不到 PRESETS 名单，无法判定未交付/故障，"
+                                        f"按 error 处理：{detail}"}
+            else:
+                results[p] = {"status": "error", "returncode": probe.returncode,
+                              "preset_declared": True,
+                              "detail": (f"preset {p!r} **已在 PRESETS 里**（已交付），"
+                                         f"本次跑不起来是我这侧环境/资产问题，"
+                                         f"不得记 not_available：{detail}")}
+            print(f"[rtf] {p}: {results[p]['status']}（不填数）— "
+                  f"{results[p]['detail'][:90]}")
             continue
         try:
             r = json.loads(probe.stdout.strip().splitlines()[-1])
@@ -193,6 +279,7 @@ def measure_live(presets, seconds: float, hz: float, rate: float,
         return {"status": "error",
                 "detail": "需要 websockets：python -m pip install websockets"}
     out = {}
+    known = available_presets()
     for p in presets:
         port = _free_port()
         proc = subprocess.Popen(
@@ -223,12 +310,10 @@ def measure_live(presets, seconds: float, hz: float, rate: float,
                 log = (proc.stdout.read() or "")[-400:] if proc.stdout else ""
             except Exception:
                 pass
-            out[p] = ({"status": "not_available",
-                       "detail": f"preset {p!r} 尚未实现（CLI 报「未知 preset」），"
-                                 f"不猜数——待上游交付后补测"}
-                      if "未知 preset" in log or "not found" in log.lower() else
-                      {"status": "error",
-                       "detail": f"preset {p!r} 服务未就绪（rc={rc}）：{log.strip()}"})
+            st, why = classify_absent(p, known)
+            out[p] = {"status": st, "preset_declared": p in known if known else None,
+                      "detail": (f"{why}；服务日志（rc={rc}）：{log.strip()[-300:]}"
+                                 if st == "error" else why)}
             print(f"[live] {p}: {out[p]['status']} — 未起服务，不填数")
             continue
         ticks, frame_gaps, seqs, sim_times = [], [], [], []
@@ -330,6 +415,7 @@ def measure_live(presets, seconds: float, hz: float, rate: float,
 def measure_coldstart(presets, runs: int) -> dict:
     """子进程起服务 → /health 首次 200 的墙钟耗时（runs 次，median）。"""
     out = {}
+    known = available_presets()
     for p in presets:
         lat, statuses = [], []
         for _ in range(runs):
@@ -363,9 +449,10 @@ def measure_coldstart(presets, runs: int) -> dict:
             except Exception:
                 proc.kill()
         if not lat:
-            out[p] = {"status": "not_available", "runs": runs,
-                      "detail": f"{runs} 次均未应答：{statuses}"}
-            print(f"[cold] {p}: not_available（不填数）")
+            st, why = classify_absent(p, known)
+            out[p] = {"status": st, "runs": runs,
+                      "detail": f"{why}；{runs} 次均未应答：{statuses}"}
+            print(f"[cold] {p}: {st}（不填数）")
             continue
         out[p] = {
             "status": "ok", "runs": runs, "ok_runs": len(lat),
@@ -443,6 +530,7 @@ def measure_attribution(presets, steps: int, small: int, repeats: int) -> dict:
     而不是平台拖慢；同时 B vs E 给出 live 取帧的真实余量。
     """
     out = {}
+    known = available_presets()
     for p in presets:
         r = subprocess.run(
             [sys.executable, str(HERE / "attribute_rtf.py"), p,
@@ -451,9 +539,10 @@ def measure_attribution(presets, steps: int, small: int, repeats: int) -> dict:
             cwd=str(ROOT), capture_output=True, text=True)
         txt = (r.stdout or "").strip()
         if r.returncode != 0 or not txt:
-            out[p] = {"status": "not_available",
-                      "detail": (r.stderr or txt or "")[-300:].strip()
-                                or "无输出（preset 可能未实现）"}
+            st, why = classify_absent(p, known)
+            out[p] = {"status": st,
+                      "detail": f"{why}：" + ((r.stderr or txt or "")[-300:].strip()
+                                              or "无输出")}
             print(f"[attr] {p}: {out[p]['status']}")
             continue
         out[p] = {"status": "ok", "raw_output": txt,
@@ -822,6 +911,10 @@ def main() -> int:
         sw = sweep_orphans(args.sweep_min_age)
         print(f"[sweep] terminated={len(sw.get('terminated', []))} "
               f"kept_young={len(sw.get('kept_young', []))}")
+    pre = preflight_assets()
+    if pre.get("synced"):
+        print(f"[preflight] 包内资产拉齐：补入 {pre['synced']}"
+              f"（lulusim/assets/ 是 build 产物，不同步会让同一轮采集前后状态不一致）")
     env, bg_before = load_env_and_bg()
     bg_after = None
     t0 = time.perf_counter()
@@ -842,6 +935,8 @@ def main() -> int:
                    "attr_steps": args.steps, "attr_small": args.small,
                    "percentile_method": "linear interpolation (numpy-equivalent)"},
         "serialization": "full_float64_str",
+        "presets_declared": available_presets(),
+        "preflight_assets": pre,
         "env": env,
         "measures": {},
     }

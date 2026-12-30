@@ -16,12 +16,17 @@
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 HERE = Path(__file__).parent
+
+
+def utc_stamp() -> str:
+    return time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
 
 
 def main() -> int:
@@ -44,8 +49,10 @@ def main() -> int:
     t0 = time.time()
     hits = 0
     last = None
+    samples = []
     while time.time() - t0 < args.timeout:
         last = psutil.cpu_percent(interval=1.0)
+        samples.append({"t_offset_s": round(time.time() - t0, 1), "cpu_percent": last})
         hits = hits + 1 if last < args.threshold else 0
         print(f"[wait] cpu={last:5.1f}% hits={hits}/{args.consecutive} "
               f"elapsed={time.time()-t0:5.0f}s", flush=True)
@@ -57,12 +64,41 @@ def main() -> int:
             else:
                 cmd = [sys.executable, str(HERE / "bench_physics.py")]
             rc = subprocess.run(cmd).returncode
-            # 门控只保证"起跑瞬间空闲"；v1 脚本自己会在凭证里再记一次
+            # 门控只保证"起跑瞬间空闲"；被测脚本自己会在凭证里再记一次
             # before/after background_load（严过关条件①），长跑中途被占用
             # 会照实记 idle_condition_met=false，不靠外层门控背书。
             return rc
+    # **超时不产假绿，但也不能只留一行 stderr**：严过关条件①明确「夜间门控
+    # 仍失败时，把退出码 3 的日志作为凭证归档」——门控失败本身是环境证据，
+    # 是他上报调整阈值/换机的依据。落一份 append-only 的尝试记录。
+    gate_dir = Path(__file__).resolve().parents[2] / "output" / "credentials"
+    gate_dir.mkdir(parents=True, exist_ok=True)
+    HERE_GATE = gate_dir
+    rec = HERE_GATE / f"idle_gate_attempt_{utc_stamp()}.json"
+    rec.write_text(json.dumps({
+        "gate": "collect_idle", "exit_code": 3, "outcome": "timeout_not_collected",
+        "attempted_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "params": {"threshold_percent": args.threshold,
+                   "consecutive": args.consecutive, "timeout_seconds": args.timeout,
+                   "target": args.target},
+        "waited_seconds": round(time.time() - t0, 1),
+        "samples": samples,
+        "sample_stats": {
+            "n": len(samples),
+            "cpu_min": min((s["cpu_percent"] for s in samples), default=None),
+            "cpu_median": (sorted(s["cpu_percent"] for s in samples)
+                           [len(samples) // 2] if samples else None),
+            "cpu_max": max((s["cpu_percent"] for s in samples), default=None),
+            "below_threshold_count": sum(1 for s in samples
+                                         if s["cpu_percent"] < args.threshold),
+        },
+        "note": ("超时未采集任何凭证（不产假绿）。本机为多人并发开发机，"
+                 "空闲门控属环境条件而非脚本缺陷；按 QA 裁决（严过关 ⑫/条件①），"
+                 "连续门控失败应作为证据上报以调整阈值或换机跑正式基线。"),
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[timeout] {args.timeout}s 内未满足空闲条件（最后 cpu={last}%）——"
-          f"未采集任何凭证（不产假绿）", file=sys.stderr)
+          f"未采集任何凭证（不产假绿）；门控失败记录已落 {rec.name}",
+          file=sys.stderr)
     return 3
 
 
