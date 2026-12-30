@@ -21,6 +21,7 @@ import pytest
 import lulusim
 from lulusim.core.types import Scene
 from lulusim.live import PRESETS, LiveServer, preset_scene
+from lulusim.tasks.quad import QuadController, QuadParams
 
 
 # ---------------------------------------------------------------- 场景/资产面
@@ -65,9 +66,67 @@ def test_quad_run_5s_no_exception_and_frames():
 
 
 # ---------------------------------------------------------------- 悬停/航点
+def test_quad_hover_convergence_under_5cm():
+    """起飞→1m 定点悬停 5s：最大高度偏差 < 5cm（AC-H1；T3 实测 2.10cm 同源）。"""
+    sim = lulusim.Sim(preset_scene("quad"))
+    qc = QuadController(sim.robot("drone"))
+    dt4 = 4 * sim.physics_dt
+    n_climb = int(4.0 / dt4)
+    for i in range(n_climb):                      # 爬升段不判
+        qc.step([0.0, 0.0, 1.0])
+        sim.step(4)
+    for i in range(int(5.0 / dt4)):               # 悬停段记录
+        qc.step([0.0, 0.0, 1.0], record_hover=True)
+        sim.step(4)
+    err = np.array(qc.hover_z_errors)
+    assert err.max() < 0.05, f"悬停最大偏差 {err.max()*100:.2f}cm ≥ 5cm"
+    # 姿态可读 + 水平漂移有界
+    p = np.array(qc.r.get_pose()["pos"])
+    assert np.hypot(p[0], p[1]) < 0.02
+    q = qc.r.get_pose()["quat"]
+    assert abs(q[0]) > 0.99                       # 基本水平（qw 主导）
 
 
+def test_quad_waypoints_rectangle_reached():
+    """矩形航线 3 航点：每点到位误差 < 2cm（showcase③ 实测 ~1cm 同源）。"""
+    sim = lulusim.Sim(preset_scene("quad"))
+    qc = QuadController(sim.robot("drone"))
+    dt4 = 4 * sim.physics_dt
+    for w in [[0, 0, 1.0]]:
+        for _ in range(int(4.0 / dt4)):
+            qc.step(w)
+            sim.step(4)
+    for w in [[1.2, 0.0, 1.0], [1.2, 1.0, 1.0], [0.0, 1.0, 1.0]]:
+        for _ in range(int(6.0 / dt4)):
+            qc.step(w)
+            sim.step(4)
+        p = np.array(qc.r.get_pose()["pos"])
+        assert np.linalg.norm(p - np.array(w)) < 0.02, f"航点 {w} 未达：{p}"
 
+
+def test_quad_events_channel_clean_and_alive():
+    """严过关口径：全流程循环收 events=0 solver_warning + 活通道防永真自检。
+
+    排空式通道（read_state().events 读一次即清）——循环收才是真 0；
+    自检：同会话把 disp_m 收到 1e-4 必须立刻报（通道死掉测不出）。
+    """
+    sim = lulusim.Sim(preset_scene("quad"))
+    qc = QuadController(sim.robot("drone"))
+    dt4 = 4 * sim.physics_dt
+    ev = []
+    for _ in range(int(6.0 / dt4)):
+        qc.step([0.4, 0.2, 0.9])
+        sim.step(4)
+        ev += list(sim.read_state().events)
+    assert [e for e in ev if e["kind"] == "solver_warning"] == []
+    # 活通道自检：阈值收紧 → 立刻报
+    sim.set_sanity_thresholds(disp_m=1e-4, speed_mps=1e-4)
+    sim.step(10)
+    ev2 = list(sim.read_state().events)
+    assert any(e["kind"] == "solver_warning" for e in ev2), "sanity 通道失效（永真假 0）"
+
+
+# ---------------------------------------------------------------- 负向面
 def test_quad_motors_off_freefall_negative():
     """N1 对照：推力=0 → 受重力下坠（gravcomp 关闭生效证明）+ 无 NaN + 落地静停。"""
     s = Scene()
