@@ -463,13 +463,14 @@ def measure_attribution(presets, steps: int, small: int, repeats: int) -> dict:
             "note": "原始 stdout 全文入档，报告引用不作二次加工"}
 
 
-# ---------------------------------------------------------------- ⑥ 跨运行核对
+# ---------------------------------------------------------------- ⑥ 跨轮核对
 def cross_run_summary(current: dict) -> dict:
     """扫本目录全部 v1 凭证，对每个 preset 汇总多次独立采集的 RTF median。
 
-    为什么必须有：同机同场景**跨运行**本身有波动（实测 track 两轮 722× / 598×，
-    差 17%）。对外引用单一数字会被复跑打脸。按 QA-M1-LIB-001 v1.4 口径⑧，
-    D-04 参照值 = 各轮 median 的**较低值**，对外同样给保守值，并把区间摊开。
+    为什么必须有：同机同场景**跨轮**采集本身有波动（实测 track 两轮 722× / 598×，
+    差 17%）。对外引用单一数字会被复跑打脸。按 QA-M1-LIB-001 v1.4 口径⑧
+    （v1.7 errata：取较低值的作用是**防基线跨轮波动造成假告警**，不是「更严格」
+    一侧，故不再称保守值），D-04 参照值 = 各轮 median 的**较低值**，并把区间摊开。
 
     这是**纯聚合**（数据源=磁盘凭证），不是新测量；故 --only crossrun 时
     不产新凭证，只重建快照与人读表。
@@ -490,7 +491,7 @@ def cross_run_summary(current: dict) -> dict:
             mv = r.get("method_version")
             if mv != RTF_METHOD_VERSION:
                 # v1（固定仿真窗）与 v2（墙钟目标）不是同分布：前者 track 单轮
-                # 墙钟仅 13–19ms，被 OS 调度噪声主导。跨运行聚合必须按方法版本
+                # 墙钟仅 13–19ms，被 OS 调度噪声主导。跨轮聚合必须按方法版本
                 # 切分，否则"外部引用值 = 各轮较低值"会被废弃方法拖偏。
                 skipped_other.setdefault(p, []).append({
                     "credential": f.name, "rtf_median": r.get("rtf_median"),
@@ -514,6 +515,28 @@ def cross_run_summary(current: dict) -> dict:
         vals = [r["rtf_median"] for r in rows if r.get("rtf_median")]
         if not vals:
             continue
+        # 口径⑫（严过关 v1.7 选 A）：background_load 差 <15pp 才视为可比；
+        # 任一参与样本缺 before/after 字段 → 该 preset 聚合值判「待验证」。
+        # 注意 idle_condition_met 只是**正式基线重采**的要求，不是本聚合的门槛
+        # （已确认接受），所以非空闲样本允许进池，但负载量级必须彼此可比。
+        loads = [(r.get("cpu_before"), r.get("cpu_after")) for r in rows]
+        missing = [r["credential"] for r, ld in zip(rows, loads)
+                   if ld[0] is None or ld[1] is None]
+        means = [(a + b) / 2 for a, b in loads
+                 if a is not None and b is not None]
+        load_pp = round(max(means) - min(means), 1) if len(means) > 1 else 0.0
+        if missing:
+            comparability = {"status": "待验证",
+                             "reason": f"样本缺 background_load 字段：{missing}",
+                             "clause": "⑫：双方缺字段→该批待验证"}
+        elif load_pp >= 15.0:
+            comparability = {"status": "待验证",
+                             "reason": f"各轮负载均值极差 {load_pp}pp ≥ 15pp，不可比",
+                             "clause": "⑫：差 <15pp 才可比"}
+        else:
+            comparability = {"status": "comparable",
+                             "reason": f"各轮负载均值极差 {load_pp}pp < 15pp",
+                             "clause": "⑫：差 <15pp 视为可比"}
         out[p] = {
             "runs": len(rows),
             "method_version": RTF_METHOD_VERSION,
@@ -521,13 +544,16 @@ def cross_run_summary(current: dict) -> dict:
             "rtf_external_claim": round(min(vals), 1),      # 口径⑧：取较低值
             "rtf_spread_pct": round((max(vals) / min(vals) - 1) * 100, 1),
             "all_runs_non_idle": all(r.get("idle") is False for r in rows),
+            "load_comparability": comparability,
             "excluded_samples": skipped_other.get(p, []),
             "detail": rows,
         }
     return {"presets": out,
             "rule": (f"仅聚合 method_version=={RTF_METHOD_VERSION} 的样本；"
-                     "对外引用值 = 各轮 median 的较低值（QA-M1-LIB-001 v1.4 口径⑧）；"
-                     "spread 为跨运行波动，非回归"),
+                     "对外引用值 = 各轮 median 的较低值（口径⑧，v1.7 errata：取"
+                     "较低值防跨轮波动假告警，非「保守/严格」侧）；"
+                     "可比性按⑫判定（负载均值极差 <15pp、缺字段即待验证）；"
+                     "spread 为跨轮波动，非回归"),
             "excluded_methods": {p: v for p, v in skipped_other.items()
                                  if p not in out},
             "current_credential": current.get("source_credential")}
@@ -595,7 +621,7 @@ def render_consumer(payload: dict) -> dict:
 
     与 `measures`（我的可重算全精度结构）分文件放：那份是审计面，层级深、
     字段随实现变动，不能当对外契约；这份只保证许清楚要的 5 个键稳定可读。
-    取数一律走 `crossrun`（口径⑧保守值），无 crossrun 才回落本次。
+    取数一律走 `crossrun`（口径⑧较低值），无 crossrun 才回落本次。
     """
     m = payload.get("measures") or {}
     rtf = (m.get("rtf") or {}).get("presets") or {}
@@ -614,7 +640,7 @@ def render_consumer(payload: dict) -> dict:
         out[f"rtf_median[{p}]"] = {
             "value": num(x.get("rtf_external_claim") or r.get("rtf_median")),
             "preset": p,
-            "note": ("跨运行保守值（口径⑧，取各轮 median 较低者）" if x else
+            "note": ("跨轮较低值（口径⑧：取较低值防跨轮波动假告警，非严格侧）" if x else
                      ("待补测：preset 未实现，不猜数" if na else "本次采集 median（无历史可比）"))}
         out[f"engine_tick_p50_ms[{p}]"] = {
             "value": num(l.get("engine_tick_ms_p50")), "preset": p,
@@ -823,7 +849,7 @@ def main() -> int:
     cred.write_text(json.dumps(cred_payload, ensure_ascii=False, indent=2),
                     encoding="utf-8")
 
-    # ② 跨运行聚合（纯聚合、不产新测量；此时磁盘已含本张）
+    # ② 跨轮聚合（纯聚合、不产新测量；此时磁盘已含本张）
     try:
         n_cred = len(list(CREDS.glob("v1_numbers_*.json")))
         cross = cross_run_summary(payload)
@@ -983,7 +1009,7 @@ def render_md(payload: dict, cred_name: str) -> str:
               "",
               "> 为什么改方法：第一版按固定 10s 仿真窗取步数，track 单轮墙钟仅 "
               "13–19ms，正好落在 `spike/perf-baseline/REPORT.md` §2.3 已判定不可靠的 "
-              "OS 调度噪声区，导致 track 跨运行 722/598/578×（±25%）无法对外。"
+              "OS 调度噪声区，导致 track 跨轮 722/598/578×（±25%）无法对外。"
               "RTF 是比值、与步数无关，拉长墙钟只降噪不改定义。"
               "**旧 v1 方法凭证的 RTF 行不作对外数字**，仅留作方法演进证据。",
               "",
@@ -1074,15 +1100,27 @@ def render_md(payload: dict, cred_name: str) -> str:
               "说明取帧路径（而非物理）是 SimpleCore live 的主要瓶颈——已作为优化候选上报。",
               ""]
     if "crossrun" in m and m["crossrun"].get("presets"):
-        L += ["## ⑥ 跨运行核对（同机多轮独立采集，对外引用取保守值）", "",
-              "| preset | 采集轮数 | 各轮 RTF median | **对外引用值** | 跨运行波动 | 全为非空闲采 |",
-              "|---|---|---|---|---|---|"]
+        L += ["## ⑥ 跨轮核对（同机多轮独立采集，对外引用取各轮较低值）", "",
+              "| preset | 采集轮数 | 各轮 RTF median | **对外引用值** | 跨轮波动 | 全为非空闲采 | 负载可比性(⑫) | 剔除旧方法样本 |",
+              "|---|---|---|---|---|---|---|---|"]
         for p, r in m["crossrun"]["presets"].items():
+            lc = r.get("load_comparability") or {}
+            ex = r.get("excluded_samples") or []
             L.append(f"| {p} | {r['runs']} | " +
                      " / ".join(f"{v:g}×" for v in r["rtf_median_values"]) +
                      f" | **{r['rtf_external_claim']}×** | ±{r['rtf_spread_pct']}% | "
-                     f"{r['all_runs_non_idle']} |")
+                     f"{r['all_runs_non_idle']} | {lc.get('status')} "
+                     f"({lc.get('reason','')}) | {len(ex)} 条 |")
         L += ["", f"> 引用规则：{m['crossrun']['rule']}", ""]
+        _ex_all = [(p, e) for p, r in m["crossrun"]["presets"].items()
+                   for e in (r.get("excluded_samples") or [])]
+        if _ex_all:
+            L += ["", "> **已剔除、不参与对外数字的历史样本**（方法不同分布，仅作方法演进证据）：",
+                  ">", ""]
+            L += [f"> - `{e['credential']}` {p}：RTF {e['rtf_median']}× "
+                  f"（`{e['method_version']}`）" for p, e in _ex_all]
+            L += ["", "> 剔除理由：这些凭证按固定 10s 仿真窗取样，track 单轮墙钟仅 "
+                  "13–19ms（噪声区），与当前 ≥2s 墙钟法不同分布，混池会把对外值拖偏。", ""]
     L += ["## 4. 诚实边界（对外表述必须带）",
           "",
           "1. **参考机型**：本机 Ryzen 7 8745HS / 16 逻辑核 / 38.4GB / 无独显 / "
