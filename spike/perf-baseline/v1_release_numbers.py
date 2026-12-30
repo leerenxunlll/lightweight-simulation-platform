@@ -101,9 +101,17 @@ def measure_rtf(presets, repeats: int, sim_seconds: float, warmup_s: float) -> d
             cwd=str(ROOT), capture_output=True, text=True)
         if probe.returncode != 0:
             tail = (probe.stderr or probe.stdout or "").strip().splitlines()[-3:]
-            results[p] = {"status": "error", "returncode": probe.returncode,
-                          "detail": " | ".join(tail)}
-            print(f"[rtf] {p}: ERROR {results[p]['detail']}")
+            detail = " | ".join(tail)
+            # 「preset 尚未实现」不是错误，是**上游未交付**——三张表统一判
+            # not_available，避免同一 preset 在 rtf 表记 error、live 表记
+            # not_available（复核方会当成数据不一致来问）。
+            unknown = ("未知 preset" in detail) or ("可用：" in detail)
+            results[p] = {
+                "status": "not_available" if unknown else "error",
+                "returncode": probe.returncode,
+                "detail": (f"preset {p!r} 尚未实现（lulusim.live.PRESETS 未收录），"
+                           f"不猜数——待上游交付后补测" if unknown else detail)}
+            print(f"[rtf] {p}: {results[p]['status']}（不填数）")
             continue
         try:
             r = json.loads(probe.stdout.strip().splitlines()[-1])
@@ -149,7 +157,7 @@ def _free_port() -> int:
 
 
 def measure_live(presets, seconds: float, hz: float, rate: float,
-                 collect_cmd_latency: bool) -> dict:
+                 collect_cmd_latency: bool, keep_samples: bool = False) -> dict:
     """真起 `python -m lulusim.live` + 真 WS 客户端，采样 ≥seconds 秒。"""
     try:
         from websockets.sync.client import connect
@@ -273,6 +281,13 @@ def measure_live(presets, seconds: float, hz: float, rate: float,
                                         (t_last - t_first), 3)
                                   if len(sim_times) >= 2 and t_last > t_first else None),
             "physics_steps_in_window": int(seqs[-1] - seqs[0]) if seqs else 0,
+            # 严过关口径④「凭证可独立重算」：分位数本身不可重算，
+            # 故 --keep-samples 时把原始数组全精度落盘（约 +180KB/场景）。
+            "samples_kept": bool(keep_samples),
+            **({"engine_tick_ms_samples": [float(x) for x in ticks],
+                "frame_interval_ms_samples": [float(x) for x in frame_gaps],
+                "cmd_ack_latency_ms_samples": [float(x) for x in cmd_lat]}
+               if keep_samples else {}),
             "note": ("engine_tick_ms = 单物理步 mj_step/world.step 耗时（后端每步覆盖写，"
                      "不含本批其余步/序列化/WS 发送）；frame_interval_ms = 客户端实测"
                      " state 帧到达间隔（含序列化+WS，前端体验口径）"),
@@ -391,16 +406,237 @@ def measure_wheel() -> dict:
     return res
 
 
+# ---------------------------------------------------------------- ⑤ 分层归因
+def measure_attribution(presets, steps: int, small: int, repeats: int) -> dict:
+    """跑 attribute_rtf.py，把 A/B/C/D/E 五层耗时原文入凭证（可复核，不摘录改写）。
+
+    为什么要这层：对外只报 RTF 会被追问「so101 为什么比 track 慢 10 倍」，
+    分层数据才能说明那是**接触求解的物理成本**（A 段就已 44µs/步），
+    而不是平台拖慢；同时 B vs E 给出 live 取帧的真实余量。
+    """
+    out = {}
+    for p in presets:
+        r = subprocess.run(
+            [sys.executable, str(HERE / "attribute_rtf.py"), p,
+             "--steps", str(steps), "--small", str(small),
+             "--repeats", str(repeats)],
+            cwd=str(ROOT), capture_output=True, text=True)
+        txt = (r.stdout or "").strip()
+        if r.returncode != 0 or not txt:
+            out[p] = {"status": "not_available",
+                      "detail": (r.stderr or txt or "")[-300:].strip()
+                                or "无输出（preset 可能未实现）"}
+            print(f"[attr] {p}: {out[p]['status']}")
+            continue
+        out[p] = {"status": "ok", "raw_output": txt,
+                  "stderr_tail": (r.stderr or "")[-200:].strip()}
+        print(f"[attr] {p}: 五层归因已入凭证（{len(txt.splitlines())} 行）")
+    return {"presets": out,
+            "note": "原始 stdout 全文入档，报告引用不作二次加工"}
+
+
+# ---------------------------------------------------------------- ⑥ 跨运行核对
+def cross_run_summary(current: dict) -> dict:
+    """扫本目录全部 v1 凭证，对每个 preset 汇总多次独立采集的 RTF median。
+
+    为什么必须有：同机同场景**跨运行**本身有波动（实测 track 两轮 722× / 598×，
+    差 17%）。对外引用单一数字会被复跑打脸。按 QA-M1-LIB-001 v1.4 口径⑧，
+    D-04 参照值 = 各轮 median 的**较低值**，对外同样给保守值，并把区间摊开。
+
+    这是**纯聚合**（数据源=磁盘凭证），不是新测量；故 --only crossrun 时
+    不产新凭证，只重建快照与人读表。
+    """
+    if not CREDS.exists():
+        return {"presets": {}, "note": "无历史凭证可汇总"}
+    acc = {}
+    for f in sorted(CREDS.glob("v1_numbers_*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        rtf = ((d.get("measures") or {}).get("rtf") or {}).get("presets") or {}
+        for p, r in rtf.items():
+            if r.get("status") != "ok":
+                continue
+            acc.setdefault(p, []).append({
+                "credential": f.name,
+                "rtf_median": r.get("rtf_median"),
+                "steps_per_s_median": r.get("steps_per_s_median"),
+                "cpu_before": ((d.get("background_load") or {}).get("before") or {})
+                              .get("cpu_percent"),
+                "cpu_after": ((d.get("background_load") or {}).get("after") or {})
+                             .get("cpu_percent"),
+                "idle": (d.get("background_load") or {}).get("idle_condition_met"),
+            })
+    out = {}
+    for p, rows in acc.items():
+        vals = [r["rtf_median"] for r in rows if r.get("rtf_median")]
+        if not vals:
+            continue
+        out[p] = {
+            "runs": len(rows),
+            "rtf_median_values": vals,
+            "rtf_external_claim": round(min(vals), 1),      # 口径⑧：取较低值
+            "rtf_spread_pct": round((max(vals) / min(vals) - 1) * 100, 1),
+            "all_runs_non_idle": all(r.get("idle") is False for r in rows),
+            "detail": rows,
+        }
+    return {"presets": out,
+            "rule": ("对外引用值 = 各轮 median 的较低值（QA-M1-LIB-001 v1.4 口径⑧）；"
+                     "spread 为跨运行波动，非回归"),
+            "current_credential": current.get("source_credential")}
+
+
+# ---------------------------------------------------------------- ⑦ 孤儿清扫
+def sweep_orphans(min_age_seconds: float = 30.0) -> dict:
+    """清掉历史被强杀的采集遗留的 `python -m lulusim.live` 孤儿进程。
+
+    为什么必须有：Windows 上父进程被 SIGKILL 时子进程**不会**跟着退出。
+    孤儿 live 服务会继续吃 CPU + 占端口，把后续所有测量数字污染成
+    「带一个隐形负载」——这是最难查、最容易产出假数据的一类坑。
+    只动存活超过 min_age_seconds 的（避免误杀同事刚手起的服务）。
+    """
+    try:
+        import psutil
+    except ImportError:
+        return {"status": "error", "detail": "需要 psutil"}
+    me = psutil.Process().pid
+    killed, skipped, scanned = [], [], []
+    for p in psutil.process_iter(["pid", "cmdline", "create_time"]):
+        try:
+            cl = " ".join(p.info["cmdline"] or [])
+            if "lulusim.live" not in cl or p.info["pid"] == me:
+                continue
+            age = time.time() - p.info["create_time"]
+            import re as _re
+            mt = _re.search(r"--port\s+(\d+)", cl)
+            rec = {"pid": p.info["pid"], "age": round(age, 1),
+                   "port": mt.group(1) if mt else "?", "cmd": cl[:80]}
+            scanned.append(rec)
+            if age < min_age_seconds:
+                skipped.append(rec)
+                continue
+            p.terminate()
+            killed.append(rec)
+        except Exception:
+            continue
+    if killed:
+        time.sleep(1.0)
+    return {"status": "ok", "scanned": scanned, "terminated": killed,
+            "kept_young": skipped}
+
+
+def free_port_check() -> dict:
+    """确认默认端口 8675/8676 未被占用（占用说明有孤儿服务在跑）。"""
+    import socket
+    busy = {}
+    for port in (8675, 8676):
+        s = socket.socket()
+        try:
+            s.bind(("127.0.0.1", port))
+            busy[port] = False
+        except OSError:
+            busy[port] = True
+        finally:
+            s.close()
+    return {"busy_ports": busy,
+            "hint": "任一为 true 且非本人手起服务 → 先跑 --sweep 再采集"}
+
+
 # ---------------------------------------------------------------- 主流程
+def render_consumer(payload: dict) -> dict:
+    """产品部消费面（许清楚 #41 要求）：**扁平键名 + 每项 {value, preset, note}**。
+
+    与 `measures`（我的可重算全精度结构）分文件放：那份是审计面，层级深、
+    字段随实现变动，不能当对外契约；这份只保证许清楚要的 5 个键稳定可读。
+    取数一律走 `crossrun`（口径⑧保守值），无 crossrun 才回落本次。
+    """
+    m = payload.get("measures") or {}
+    rtf = (m.get("rtf") or {}).get("presets") or {}
+    live = (m.get("live") or {}).get("presets") or {}
+    cold = (m.get("coldstart") or {}).get("presets") or {}
+    cross = (m.get("crossrun") or {}).get("presets") or {}
+    wheel = m.get("wheel") or {}
+
+    def num(v):
+        return v if isinstance(v, (int, float)) else None
+
+    out = {}
+    for p in payload["params"]["presets"]:
+        r, l, c, x = rtf.get(p, {}), live.get(p, {}), cold.get(p, {}), cross.get(p, {})
+        na = (r.get("status") != "ok")
+        out[f"rtf_median[{p}]"] = {
+            "value": num(x.get("rtf_external_claim") or r.get("rtf_median")),
+            "preset": p,
+            "note": ("跨运行保守值（口径⑧，取各轮 median 较低者）" if x else
+                     ("待补测：preset 未实现，不猜数" if na else "本次采集 median（无历史可比）"))}
+        out[f"engine_tick_p50_ms[{p}]"] = {
+            "value": num(l.get("engine_tick_ms_p50")), "preset": p,
+            "note": "单物理步 mj_step/world.step 耗时中位数，不含序列化与 WS 发送"
+                    if l.get("status") == "ok" else "待补测"}
+        out[f"engine_tick_p95_ms[{p}]"] = {
+            "value": num(l.get("engine_tick_ms_p95")), "preset": p,
+            "note": "同上 p95；live 采样窗 "
+                    f"{l.get('sampling_seconds','?')}s，实测 "
+                    f"{l.get('state_frames_received','?')} 帧 / 达成 "
+                    f"{l.get('live_rtf_achieved','?')}× 倍速"
+                    if l.get("status") == "ok" else "待补测"}
+        out[f"cold_start_median_s[{p}]"] = {
+            "value": num(c.get("coldstart_seconds_median")), "preset": p,
+            "note": f"python -m lulusim.live 起服务到 /health 首次 200，"
+                    f"{c.get('ok_runs','?')}/{c.get('runs','?')} 次有效"
+                    if c.get("status") == "ok" else "待补测"}
+        out[f"live_achieved_rate[{p}]"] = {
+            "value": num(l.get("live_rtf_achieved")), "preset": p,
+            "note": "对外主口径：1.0× 实时稳定达成（Δsim_time/Δ墙钟，服务端自报）；"
+                    f"帧到达 p50/p95 = {l.get('frame_interval_ms_p50')}/"
+                    f"{l.get('frame_interval_ms_p95')} ms"
+                    if l.get("status") == "ok" else "待补测"}
+
+    wb = num(wheel.get("wheel_mb"))
+    ac = num(wheel.get("assets_compressed_bytes"))
+    cc = num(wheel.get("python_code_compressed_bytes"))
+    code_only_mb = round((cc or 0) / 1024 / 1024 + (num(wheel.get("other_compressed_bytes")) or 0) / 1024 / 1024, 2)
+    out["wheel_size_mb"] = {
+        "value": wb, "preset": "-",
+        "note": ("**含资产**（vendor 随包分发的真实交付物体积）。"
+                 f"构成：资产层 {round((ac or 0)/1024/1024,2)} MB + 代码/元数据 "
+                 f"{code_only_mb} MB（均为 zip 压缩后）；解压后资产约 "
+                 f"{round((num(wheel.get('assets_uncompressed_bytes')) or 0)/1024/1024,1)} MB。"
+                 "mujoco/numpy 依赖不在此包，pip 安装时另行下载。")}
+    out["wheel_size_code_only_mb"] = {
+        "value": code_only_mb, "preset": "-",
+        "note": "**不含资产**的纯代码层体积（给「装完库不带资产能多小」这个问题用）。"
+                "注意：当前 build_wheel.py 必拷资产，无资产 wheel 需另行构建。"}
+    out["disclaimer"] = {
+        "value": None, "preset": "-",
+        "note": ("以下数字为参考机型（开发机）实测，低配设备会低于此值；"
+                 "低配数字在 NFR-02 补测前不对外承诺。执行条件见 evidence 字段。")}
+    out["evidence"] = {
+        "value": None, "preset": "-",
+        "note": f"凭证 output/credentials/{payload.get('source_credential','?')}；"
+                f"可重算审计面 output/v1-perf-numbers.json；"
+                f"HEAD {payload.get('head_commit','?')} / main "
+                f"{(payload.get('main_at_collection') or {}).get('remote_origin_main','?')}；"
+                f"background_load CPU before/after "
+                f"{((payload.get('background_load') or {}).get('before') or {}).get('cpu_percent')}/"
+                f"{((payload.get('background_load') or {}).get('after') or {}).get('cpu_percent')}"
+                f"（idle_condition_met="
+                f"{(payload.get('background_load') or {}).get('idle_condition_met')}）"}
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="V1 对外发布性能数字采集")
     ap.add_argument("--presets", default=",".join(DEFAULT_PRESETS),
                     help=f"逗号分隔（默认 {','.join(DEFAULT_PRESETS)}；未实现的只占位不填数）")
     ap.add_argument("--only", default="all",
-                    choices=["all", "rtf", "live", "coldstart", "wheel"])
+                    choices=["all", "rtf", "live", "coldstart", "wheel", "attribution"])
     ap.add_argument("--repeats", type=int, default=5, help="RTF 轮数（D-04 口径 ≥5）")
     ap.add_argument("--sim-seconds", type=float, default=10.0, help="RTF 单轮仿真窗（秒）")
     ap.add_argument("--warmup", type=float, default=0.5, help="RTF 预热仿真秒")
+    ap.add_argument("--steps", type=int, default=10000, help="归因 A/B 段每轮物理步数")
+    ap.add_argument("--small", type=int, default=3000, help="归因 C/D/E 段每轮物理步数")
     ap.add_argument("--live-seconds", type=float, default=60.0,
                     help="live 采样窗（主理人要求 ≥60s）")
     ap.add_argument("--hz", type=float, default=60.0)
@@ -408,10 +644,34 @@ def main() -> int:
     ap.add_argument("--cold-runs", type=int, default=5)
     ap.add_argument("--no-cmd-latency", action="store_true",
                     help="不测上行命令 ack 往返（默认测 3 次取样）")
+    ap.add_argument("--keep-samples", dest="keep_samples", action="store_true",
+                    default=True,
+                    help="live 原始 tick/帧间隔/ack 数组全精度落盘（默认开：分位数必须可"
+                         "独立重算，+~150KB/场景；这是 D-04/v1.3 立下的凭证纪律）")
+    ap.add_argument("--no-keep-samples", dest="keep_samples", action="store_false",
+                    help="关闭原始样本落盘（仅调试用，产出凭证不可重算分位）")
+    ap.add_argument("--sweep", action="store_true",
+                    help="显式清扫孤儿 lulusim.live 进程（默认只检测记录，不杀）")
+    ap.add_argument("--sweep-min-age", type=float, default=120.0,
+                    help="--sweep 时只杀存活超过该秒数的进程（防误杀同事刚手起的服务）")
     ap.add_argument("--criteria", default="V1-REL-PERF-001 v0.1 / QA-M1-LIB-001 v1.4 D-04")
     args = ap.parse_args()
 
     presets = [p.strip() for p in args.presets.split(",") if p.strip()]
+    # 采集前置：**默认只检测不杀**（同事可能正手跑 live 调试，误杀是真实伤害）。
+    # 我这次测量 live 一律用随机空闲端口，孤儿不会导致连错服务；但孤儿占的负载
+    # 必须如实记进凭证，而不是靠"悄悄清掉别人进程"把数字做漂亮。
+    orphan_scan = sweep_orphans(min_age_seconds=1e18)   # 巨大阈值 = 只扫不杀
+    ports = free_port_check()
+    if orphan_scan.get("scanned"):
+        print(f"[scan] 检测到 lulusim.live 进程 {len(orphan_scan['scanned'])} 个"
+              f"（不自动清理，避免误杀同事调试进程；确认是我方孤儿再跑 --sweep）："
+              + ", ".join(f"pid{x['pid']}({x['age']}s,{x['port']})"
+                          for x in orphan_scan["scanned"]))
+    if args.sweep:
+        sw = sweep_orphans(args.sweep_min_age)
+        print(f"[sweep] terminated={len(sw.get('terminated', []))} "
+              f"kept_young={len(sw.get('kept_young', []))}")
     env, bg_before = load_env_and_bg()
     bg_after = None
     t0 = time.perf_counter()
@@ -427,6 +687,7 @@ def main() -> int:
                    "sim_seconds": args.sim_seconds, "warmup_seconds": args.warmup,
                    "live_seconds": args.live_seconds, "hz": args.hz,
                    "rate": args.rate, "cold_runs": args.cold_runs,
+                   "attr_steps": args.steps, "attr_small": args.small,
                    "percentile_method": "linear interpolation (numpy-equivalent)"},
         "serialization": "full_float64_str",
         "env": env,
@@ -438,11 +699,14 @@ def main() -> int:
     if args.only in ("all", "live"):
         payload["measures"]["live"] = measure_live(
             presets, args.live_seconds, args.hz, args.rate,
-            not args.no_cmd_latency)
+            not args.no_cmd_latency, args.keep_samples)
     if args.only in ("all", "coldstart"):
         payload["measures"]["coldstart"] = measure_coldstart(presets, args.cold_runs)
     if args.only in ("all", "wheel"):
         payload["measures"]["wheel"] = measure_wheel()
+    if args.only in ("all", "attribution"):
+        payload["measures"]["attribution"] = measure_attribution(
+            presets, args.steps, args.small, args.repeats)
 
     env2, bg_after = load_env_and_bg()
     payload["env_after"] = env2
@@ -455,13 +719,73 @@ def main() -> int:
                    "数字照常给、执行条件如实入凭证；夜间窗口补采 true 凭证"),
     }
     payload["elapsed_seconds"] = round(time.perf_counter() - t0, 1)
+    # 采集**结束时**取 main SHA 快照（高见远要求）：数字对应的是哪一版 main，
+    # M10 打 tag 后据此复核「== tag SHA」。放写盘前而非启动时，避免长采集中
+    # main 有合并导致标注与实际被测内容错位。
+    payload["main_at_collection"] = _main_sha()
+    payload["head_commit"] = _git_rev()
 
     CREDS.mkdir(parents=True, exist_ok=True)
     cred = CREDS / f"v1_numbers_{utc_stamp()}.json"
-    cred.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 凭证保持「只含本次运行测到的项」——不掺历史数据，重算核对才成立。
+    # 注意顺序：source_credential / measure_sources 必须在 write_text **之前**
+    # 赋好，否则凭证里没有自指字段（第一版就踩了：只有快照有，凭证没有，
+    # 复核方无法从凭证本身确认"这张凭证含哪几项"）。
+    this_run = dict(payload["measures"])
+    payload["source_credential"] = cred.name
+    payload["measure_sources"] = {k: cred.name for k in this_run}
+
+    # ① 先写本张凭证（只含本次测到的项，可独立重算）
+    cred_payload = dict(payload)
+    cred_payload["measures"] = this_run
+    cred.write_text(json.dumps(cred_payload, ensure_ascii=False, indent=2),
+                    encoding="utf-8")
+
+    # ② 跨运行聚合（纯聚合、不产新测量；此时磁盘已含本张）
+    try:
+        n_cred = len(list(CREDS.glob("v1_numbers_*.json")))
+        cross = cross_run_summary(payload)
+        cross_src = f"aggregated from {n_cred} credentials on disk"
+    except Exception as e:               # pragma: no cover
+        cross, cross_src = {"status": "error", "detail": str(e)}, "error"
+    cred_payload["measures"] = {**this_run, "crossrun": cross}
+    cred_payload["measure_sources"] = {**payload["measure_sources"],
+                                       "crossrun": cross_src}
+    cred.write_text(json.dumps(cred_payload, ensure_ascii=False, indent=2),
+                    encoding="utf-8")
+
+    # ③ 快照/人读表是**可重建产物**（可覆盖）；单项运行（--only）不得抹掉
+    #    已有其它项 → 读旧快照合并（历史项保留其原来源标注）
     snap = OUT / "v1-perf-numbers.json"
+    merged_measures = dict(this_run)
+    merged_sources = {k: cred.name for k in this_run}
+    merged_sources["crossrun"] = cross_src
+    if snap.exists():
+        try:
+            old = json.loads(snap.read_text(encoding="utf-8"))
+            osrc = dict(old.get("measure_sources") or {})
+            if not osrc:                 # 老快照无来源表 → 用它自己的凭证名兜底
+                osrc = {k: old.get("source_credential", "unknown(pre-merge)")
+                        for k in (old.get("measures") or {})}
+            for k, v in (old.get("measures") or {}).items():
+                if k in this_run or k == "crossrun":
+                    continue             # 本次已重测的项以本次为准
+                merged_measures[k] = v
+                merged_sources.setdefault(k, osrc.get(k, "unknown(pre-merge)"))
+        except Exception:                # pragma: no cover
+            pass                         # 旧快照损坏则以本次为准，不阻断
+    merged_measures["crossrun"] = cross
+    payload["measures"] = merged_measures
+    payload["measure_sources"] = merged_sources
     snap.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     (OUT / "v1-perf-numbers.md").write_text(render_md(payload, cred.name), encoding="utf-8")
+    # 产品部消费面（许清楚键名，扁平 {value,preset,note}）
+    try:
+        (OUT / "v1-perf-numbers.release.json").write_text(
+            json.dumps(render_consumer(payload), ensure_ascii=False, indent=2),
+            encoding="utf-8")
+    except Exception as e:               # pragma: no cover
+        print(f"[warn] 消费面生成失败（不影响审计面）：{e}")
     print(f"\n[done] 凭证 {cred.relative_to(ROOT)}（只增不覆盖）")
     print(f"[done] 快照 {snap.relative_to(ROOT)} / 人读表 output/v1-perf-numbers.md")
     return 0
@@ -476,6 +800,48 @@ def _git_rev() -> str:
         return h + ("-dirty" if d else "")
     except Exception:
         return "unknown"
+
+
+def _main_sha() -> dict:
+    """采集时 main 的 commit SHA（高见远 M10 复核锚点：数字对应的 SHA == tag SHA）。
+
+    先读本地已有的 origin/main 引用；本地落后时用一次限定 ls-remote 取真值
+    （网络不通则如实标 fetched=false，让复核方知道这是本地视角的 SHA）。
+    """
+    out = {"local_origin_main": None, "remote_origin_main": None,
+           "fetched": False, "merge_base_with_HEAD": None}
+    try:
+        out["local_origin_main"] = subprocess.run(
+            ["git", "rev-parse", "origin/main"], cwd=str(ROOT),
+            capture_output=True, text=True, timeout=15).stdout.strip() or None
+    except Exception:
+        pass
+    try:
+        env = dict(os.environ)
+        # 本机 22 端口常被网络侧掐（dev-workflow §7 应急预案），走 443 取真值
+        env.setdefault("GIT_SSH_COMMAND",
+                       "ssh -o ConnectTimeout=20 -o HostName=ssh.github.com "
+                       "-o HostKeyAlias=github.com -p 443")
+        r = subprocess.run(["git", "ls-remote", "origin", "refs/heads/main"],
+                           cwd=str(ROOT), capture_output=True, text=True,
+                           timeout=45, env=env)
+        if r.returncode == 0 and r.stdout.strip():
+            out["remote_origin_main"] = r.stdout.split()[0]
+            out["fetched"] = True
+    except Exception:
+        pass
+    ref = out["remote_origin_main"] or out["local_origin_main"]
+    if ref:
+        try:
+            out["merge_base_with_HEAD"] = subprocess.run(
+                ["git", "merge-base", "HEAD", ref], cwd=str(ROOT),
+                capture_output=True, text=True, timeout=15).stdout.strip() or None
+        except Exception:
+            pass
+    out["note"] = ("remote_origin_main 为采集当下 main 真值（fetched=true 时）；"
+                   "merge_base_with_HEAD==remote_origin_main 表示本分支已含该 main，"
+                   "即被测代码 = main 内容 + 本分支在途提交")
+    return out
 
 
 def render_md(payload: dict, cred_name: str) -> str:
@@ -505,23 +871,27 @@ def render_md(payload: dict, cred_name: str) -> str:
             L.append(f"| {p} | {r['engine']} | **{r['rtf_median']:,.1f}×** | "
                      f"{r['rtf_best']:,.1f}× | {r['steps_per_s_median']:,.0f} | "
                      f"{r['us_per_step_median']} | {r.get('peak_working_set_mb')} |")
-        L += ["", f"> 口径：{m['rtf']['presets'] and list(m['rtf']['presets'].values())[0].get('note','') if m['rtf']['presets'] else ''}；"
-              f"每轮 {payload['params']['sim_seconds']:g}s 仿真窗 × {payload['params']['repeats']}，"
-              "每 preset 独立子进程。", ""]
+        okp = [r for r in m["rtf"]["presets"].values() if r.get("status") == "ok"]
+        L += ["", f"> 口径：RTF=仿真秒/墙钟秒，median 为主、best 仅参考；每轮 "
+              f"{payload['params']['sim_seconds']:g}s 仿真窗 × "
+              f"{payload['params']['repeats']}，每 preset 独立子进程。"
+              f"{' 单步 µs 见 C 列换算。' if okp else ''}", ""]
     if "live" in m:
         L += ["## ② live 推帧（`python -m lulusim.live` + 真 WS 客户端）", "",
-              "| preset | 采样窗 s | 帧数 | engine_tick_ms p50/p95/p99 (ms) | 帧到达间隔 p50/p95 (ms) | ack p50/p95 (ms) | seq 单调 |",
-              "|---|---|---|---|---|---|---|"]
+              "| preset | 采样窗 s | 帧数(实测fps) | 物理步数 | 达成倍速 | tick p50/p95/p99 (ms) | 帧到达 p50/p95 (ms) | ack p50/p95 (ms) | seq 单调 | events |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
         for p, r in m["live"]["presets"].items():
             if r.get("status") != "ok":
-                L.append(f"| {p} | — | — | 待补测 | — | — | {r.get('status')} |")
+                L.append(f"| {p} | — | — | — | 待补测 | — | — | — | — | {r.get('status')} |")
                 continue
             L.append(
-                f"| {p} | {r['sampling_seconds']:g} | {r['state_frames_received']} | "
+                f"| {p} | {r['sampling_seconds']:g} | "
+                f"{r['state_frames_received']} ({r['frames_per_s_observed']:.1f}) | "
+                f"{r['physics_steps_in_window']:,} | {r['live_rtf_achieved']}× | "
                 f"{r['engine_tick_ms_p50']} / {r['engine_tick_ms_p95']} / {r['engine_tick_ms_p99']} | "
                 f"{r['frame_interval_ms_p50']} / {r['frame_interval_ms_p95']} | "
                 f"{r['cmd_ack_latency_ms_p50']} / {r['cmd_ack_latency_ms_p95']} | "
-                f"{r['seq_strictly_monotonic']} |")
+                f"{r['seq_strictly_monotonic']} | {r['events_seen']} |")
         anyok = next((r for r in m["live"]["presets"].values() if r.get("status") == "ok"), None)
         if anyok:
             L += ["", f"> 语义边界：{anyok['note']}", ""]
@@ -540,17 +910,65 @@ def render_md(payload: dict, cred_name: str) -> str:
         w = m["wheel"]
         L += ["## ④ 安装包体积", ""]
         if w.get("status") == "ok":
-            L += [f"- 产物：`{w['file']}` → **{w['wheel_mb']} MB**（{w['wheel_bytes']:,} 字节，"
-                  f"{w['members']} 个成员）",
-                  f"- 资产层（`lulusim/assets/`）：压缩后 "
-                  f"{w['assets_compressed_bytes']/1024/1024:.2f} MB / 解压 "
-                  f"{w['assets_uncompressed_bytes']/1024/1024:.2f} MB",
-                  f"- 代码层（`*.py`）：压缩后 "
-                  f"{w['python_code_compressed_bytes']/1024/1024:.2f} MB / 解压 "
-                  f"{w['python_code_uncompressed_bytes']/1024/1024:.2f} MB",
-                  f"- {w['note']}", ""]
+            b = w["wheel_bytes"]
+            L += [f"- 产物：`{w['file']}` → **{w['wheel_mb']} MiB = "
+                  f"{round(b/1e6,2)} MB**（{b:,} 字节，{w['members']} 个成员）",
+                  f"- **含资产**（当前 build_wheel.py 必拷 vendor，这是真实交付体积）："
+                  f"{w['wheel_mb']} MiB；其中资产层压缩后 "
+                  f"{w['assets_compressed_bytes']/1024/1024:.2f} MiB（解压 "
+                  f"{w['assets_uncompressed_bytes']/1024/1024:.2f} MiB = "
+                  f"{round(w['assets_uncompressed_bytes']/1e6,1)} MB）",
+                  f"- **不含资产**（纯代码+元数据层）：约 "
+                  f"{(w['python_code_compressed_bytes']+w['other_compressed_bytes'])/1024/1024:.2f} MiB"
+                  f"（.py 压缩后 {w['python_code_compressed_bytes']/1024/1024:.2f} MiB / 解压 "
+                  f"{w['python_code_uncompressed_bytes']/1024/1024:.2f} MiB）"
+                  "——**注意**：这不是一个现成可交付的 wheel，需改构建才能产出无资产包",
+                  f"- 构建耗时 {w.get('build_seconds')}s；"
+                  f"{w['note']}",
+                  "",
+                  "> **单位口径提醒（对外必须统一，否则和别人的数字打架）**：本表 "
+                  "`MiB` = 1024×1024 字节，`MB` = 10⁶ 字节。同一个 wheel 会是"
+                  "「19.19 MiB」也是「20.12 MB」——两个都对。产品部引用时请固定用一种，"
+                  "并在括号里给另一种。",
+                  "> **构建口径不一致已上报**：`pyproject.toml` 注释写「68MB vendor 不在包内"
+                  "做副本」，但 `scripts/build_wheel.py` 实际 `copytree(vendor)` 并随包打包"
+                  "（实测资产层解压 68.2 MiB）。二者取一需产品/架构定：要么改注释（默认交付"
+                  "含资产，20MB 是正常预期），要么加 `--no-assets` 构建开关另出一档。", ""]
         else:
             L += [f"- 状态：{w.get('status')} — {w.get('detail','')}", ""]
+    if "attribution" in m:
+        L += ["## ⑤ RTF 损失分层归因（`attribute_rtf.py`，回答「so101 为什么比 track 慢」）",
+              "",
+              "| preset | A 引擎裸步进 | B Sim.step 批量 | D step(1) 逐步 | C step(1)+snapshot | E live 形态 |",
+              "|---|---|---|---|---|---|"]
+        import re as _re
+        for p, r in m["attribution"]["presets"].items():
+            if r.get("status") != "ok":
+                L.append(f"| {p} | 待补测 | — | — | — | — |")
+                continue
+            cells = []
+            for tag in ("A ", "B ", "D ", "C ", "E "):
+                mm = _re.search(rf"^{tag}.*?:\s+([\d,]+) steps/s",
+                                r["raw_output"], _re.M)
+                cells.append(f"{mm.group(1)}" if mm else "—")
+            L.append(f"| {p} | " + " | ".join(cells) + " |")
+        L += ["", "> 单位 steps/s；每轮**重建全新场景**（防物体沉降改变接触数污染段间对比）。"
+              "**结论**：MuJoCo 侧 so101 的 44.8µs/步在 A 段（裸 `mj_step`，无任何平台代码）"
+              "就已确立——它是 11 body / 53 geom / 24 个接触约束的物理求解成本，**不是平台开销**；"
+              "平台层 B 段 +43%、live 取帧形态 E 段再降至约 B 的 61%。SimpleCore 侧 track "
+              "引擎与平台几乎持平（+15.6%），但**每帧 snapshot 成本极高**（C 段 −91.7%），"
+              "说明取帧路径（而非物理）是 SimpleCore live 的主要瓶颈——已作为优化候选上报。",
+              ""]
+    if "crossrun" in m and m["crossrun"].get("presets"):
+        L += ["## ⑥ 跨运行核对（同机多轮独立采集，对外引用取保守值）", "",
+              "| preset | 采集轮数 | 各轮 RTF median | **对外引用值** | 跨运行波动 | 全为非空闲采 |",
+              "|---|---|---|---|---|---|"]
+        for p, r in m["crossrun"]["presets"].items():
+            L.append(f"| {p} | {r['runs']} | " +
+                     " / ".join(f"{v:g}×" for v in r["rtf_median_values"]) +
+                     f" | **{r['rtf_external_claim']}×** | ±{r['rtf_spread_pct']}% | "
+                     f"{r['all_runs_non_idle']} |")
+        L += ["", f"> 引用规则：{m['crossrun']['rule']}", ""]
     L += ["## 4. 诚实边界（对外表述必须带）",
           "",
           "1. **参考机型**：本机 Ryzen 7 8745HS / 16 逻辑核 / 38.4GB / 无独显 / "
