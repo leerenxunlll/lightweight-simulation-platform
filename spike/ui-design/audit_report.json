@@ -1,0 +1,50 @@
+{
+ "ratios": {
+  "1280x800": 62.1,
+  "1366x768": 61.2,
+  "1440x900": 60.5,
+  "1920x1080": 68
+ },
+ "overflow": {
+  "1280x800": {
+   "hScroll": false,
+   "scrollW": 1280,
+   "innerW": 1280
+  },
+  "1366x768": {
+   "hScroll": false,
+   "scrollW": 1366,
+   "innerW": 1366
+  },
+  "1440x900": {
+   "hScroll": false,
+   "scrollW": 1440,
+   "innerW": 1440
+  },
+  "1920x1080": {
+   "hScroll": false,
+   "scrollW": 1920,
+   "innerW": 1920
+  }
+ },
+ "clipped": {},
+ "redlines": {
+  "has_low_spec_claim": false,
+  "has_minutes_promise": false,
+  "has_blockly_entry": null,
+  "has_mock_claim": false
+ },
+ "contrast": {
+  "dark": {
+   "tx_on_bg1": 6.02,
+   "tx2_on_bg1": 6.02,
+   "tx3_on_bg1": 6.02
+  },
+  "light": {
+   "tx_on_bg1": 5.75,
+   "tx2_on_bg1": 5.75,
+   "tx3_on_bg1": 5.75
+  }
+ },
+ "errors": []
+}

@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<title>噜噜仿真平台 · 桌面工作区 UI 设计稿（M2 预研 · 静态可开）</title>
+<!--
+  M2 桌面 UI 设计稿（轻量预研，不占 M1 验收）
+  - 纯静态单文件，无外部依赖（无 CDN / 无字体下载 / 无图片），双击即可打开
+  - 约束来源：output/PRD-simulation-platform.md §5b UX 规范（v3.0.1）+ FR-25 桌面形态
+  - 逐条遵循清单见同目录 README.md
+  - 本稿中的数值（TCP / 关节限位 / 稳态误差 / FPS）为设计示意占位，非实测数据
+-->
+<style>
+/* ===================== 设计令牌 ===================== */
+:root{
+  --font-ui: "Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+  --font-mono: "Cascadia Code","JetBrains Mono","Consolas","SFMono-Regular",ui-monospace,monospace;
+  --r-sm: 4px; --r-md: 8px; --r-lg: 12px;
+  --dur: .16s;
+  /* 曲线配色：Okabe-Ito 色盲友好 8 色（§5b.1 数据可读性） */
+  --c1:#0072B2; --c2:#E69F00; --c3:#009E73; --c4:#CC79A7;
+  --c5:#56B4E9; --c6:#D55E00; --c7:#F0E442; --c8:#8C8C8C;
+}
+html[data-theme="dark"]{
+  --bg:#0e1116; --bg-1:#141920; --bg-2:#1a212b; --bg-3:#212a36;
+  --line:#26303d; --line-2:#33404f;
+  --tx:#e7ecf3; --tx-2:#9fadbf; --tx-3:#8b98a9;
+  --acc:#4c9ff5; --acc-bg:rgba(76,159,245,.14); --acc-line:rgba(76,159,245,.42);
+  --ok:#35c08f; --ok-bg:rgba(53,192,143,.13);
+  --warn:#f0a63a; --warn-bg:rgba(240,166,58,.14); --warn-line:rgba(240,166,58,.45);
+  --danger:#ff5f56; --danger-bg:rgba(255,95,86,.14); --danger-line:rgba(255,95,86,.5);
+  --vp-1:#0d141c; --vp-2:#152030; --grid:rgba(120,160,200,.16); --grid-2:rgba(120,160,200,.07);
+  --arm-1:#3f6f9e; --arm-2:#5b93c7; --arm-hi:#8fc4ef;
+  --shadow: 0 8px 24px rgba(0,0,0,.45);
+  --code-k: #c792ea; --code-s: #a5d6a7; --code-n: #f5a97f; --code-c: #5f7387; --code-f: #82aaff;
+}
+html[data-theme="light"]{
+  --bg:#eef1f5; --bg-1:#ffffff; --bg-2:#f5f7fa; --bg-3:#eaeef4;
+  --line:#dbe2ea; --line-2:#c6d0db;
+  --tx:#1a2129; --tx-2:#53606f; --tx-3:#5d6773;
+  /* 浅色语义色按 WCAG AA 四点五核算（contrast_report.json）：四底（bg/1/2/3）全部 ≥4.5 */
+  --acc:#175fbb; --acc-bg:rgba(23,95,187,.10); --acc-line:rgba(23,95,187,.35);
+  --ok:#087a54; --ok-bg:rgba(8,122,84,.10);
+  --warn:#8a5200; --warn-bg:rgba(138,82,0,.10); --warn-line:rgba(138,82,0,.35);
+  --danger:#b8291f; --danger-bg:rgba(184,41,31,.09); --danger-line:rgba(184,41,31,.35);
+  --vp-1:#e8eef6; --vp-2:#d7e2ef; --grid:rgba(40,80,120,.16); --grid-2:rgba(40,80,120,.06);
+  --arm-1:#4a7fb5; --arm-2:#79aad8; --arm-hi:#b7d6f2;
+  --shadow: 0 8px 24px rgba(20,40,70,.12);
+  --code-k: #8250df; --code-s: #116329; --code-n: #953800; --code-c: #6e7781; --code-f: #0550ae;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--tx);
+  font-family:var(--font-ui); font-size:13px; line-height:1.55;
+  -webkit-font-smoothing:antialiased; overflow:hidden;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;background:none;border:none;cursor:pointer}
+/* 键盘可达：焦点可见（T-05） */
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+#scene :focus-visible{outline:none;stroke:var(--acc);stroke-width:2}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:6px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===================== 骨架 ===================== */
+#app{display:grid;grid-template-rows:46px 1fr 26px;height:100vh;min-width:1080px}
+@media (max-width:1360px){#app{grid-template-rows:42px 1fr 24px}}
+#main{display:grid;grid-template-columns:clamp(168px,13.6vw,204px) 1fr clamp(220px,17.5vw,264px);min-height:0;gap:1px;background:var(--line)}
+/* 教学机常见 1366×768：侧栏与 dock 条再收一档，保证默认态视口仍 ≥60%（L-01/L-09 实测） */
+@media (max-width:1400px){
+  #main{grid-template-columns:clamp(156px,12.6vw,204px) 1fr clamp(206px,16vw,264px)}
+  .dock-bar{height:30px}
+}
+
+/* ---------- 顶栏 ---------- */
+#top{display:flex;align-items:center;gap:18px;padding:0 14px;background:var(--bg-1);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;letter-spacing:.2px;white-space:nowrap}
+.logo{width:22px;height:22px;border-radius:6px;background:linear-gradient(140deg,var(--acc),#22b8a0);display:grid;place-items:center;color:#fff;font-size:12px;font-weight:800}
+.brand small{font-weight:500;color:var(--tx-3);font-size:11px;letter-spacing:.6px}
+#stepper{display:flex;align-items:center;gap:2px;margin-left:6px}
+.step{display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:var(--r-md);color:var(--tx-3);white-space:nowrap;transition:background var(--dur)}
+.step b{width:18px;height:18px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;font-size:11px;font-weight:600}
+.step.done{color:var(--tx-2)}
+.step.done b{background:var(--ok-bg);border-color:transparent;color:var(--ok)}
+.step.on{background:var(--acc-bg);color:var(--acc);font-weight:600}
+.step.on b{background:var(--acc);border-color:transparent;color:#fff}
+.step-sep{color:var(--line-2);margin:0 1px}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.engine-badge{display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:99px;background:var(--bg-3);border:1px solid var(--line);font-size:12px;white-space:nowrap}
+.engine-badge i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px var(--ok-bg)}
+.icon-btn{padding:6px 10px;border-radius:var(--r-md);border:1px solid var(--line);color:var(--tx-2);white-space:nowrap;transition:all var(--dur)}
+.icon-btn:hover{background:var(--bg-3);color:var(--tx)}
+
+/* ---------- 通用面板 ---------- */
+.panel{background:var(--bg-1);display:flex;flex-direction:column;min-height:0;min-width:0}
+.phead{display:flex;align-items:center;gap:8px;padding:9px 12px 7px;font-size:11px;font-weight:700;letter-spacing:.9px;color:var(--tx-3);text-transform:uppercase}
+.phead .right{margin-left:auto;letter-spacing:0;text-transform:none;font-weight:500}
+.sect{border-top:1px solid var(--line);padding:10px 12px}
+.sect-h{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--tx-3);letter-spacing:.5px;margin-bottom:8px}
+.sect-h .en{font-weight:500;color:var(--tx-3);opacity:.75;letter-spacing:0;font-size:10.5px}
+.hint{color:var(--tx-3);font-size:11.5px}
+
+/* ---------- 左栏：资产/装配树 ---------- */
+#left{overflow:hidden}
+.search{margin:0 10px 8px;display:flex;align-items:center;gap:6px;background:var(--bg-2);border:1px solid var(--line);border-radius:var(--r-md);padding:6px 9px}
+.search input{all:unset;flex:1;color:var(--tx);font-size:12px}
+.search input::placeholder{color:var(--tx-3)}
+.tree{padding:0 8px 10px;overflow:auto;flex:1}
+.tnode{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:var(--r-sm);color:var(--tx-2);cursor:default;font-size:12.5px}
+.tnode:hover{background:var(--bg-2);color:var(--tx)}
+.tnode.sel{background:var(--acc-bg);color:var(--tx);box-shadow:inset 2px 0 0 var(--acc)}
+.tnode .car{width:10px;color:var(--tx-3);font-size:9px}
+.tnode .ico{width:14px;text-align:center;font-size:11px;opacity:.9}
+.tnode .tag{margin-left:auto;font-size:10.5px;color:var(--tx-3);font-family:var(--font-mono)}
+.d1{padding-left:6px}.d2{padding-left:22px}.d3{padding-left:38px}
+.engine-pick{padding:10px 12px;border-top:1px solid var(--line);background:var(--bg-2)}
+.engine-pick label{display:flex;align-items:center;gap:7px;padding:3px 0;color:var(--tx-2);font-size:12.5px;cursor:pointer}
+.engine-pick label.on{color:var(--tx);font-weight:600}
+.radio{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--line-2);display:grid;place-items:center;flex:none}
+.engine-pick label.on .radio{border-color:var(--acc)}
+.engine-pick label.on .radio::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--acc)}
+
+/* ---------- 中央：视口 + 底部 dock ---------- */
+#center{display:grid;grid-template-rows:1fr auto;min-height:0;background:var(--bg-1)}
+#viewport{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 18%,var(--vp-2),var(--vp-1) 72%)}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+.vp-tl{position:absolute;top:10px;left:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.vp-tr{position:absolute;top:10px;right:10px;display:flex;gap:6px}
+.chip{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:99px;font-size:11.5px;background:color-mix(in srgb,var(--bg-1) 78%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);color:var(--tx-2);transition:all var(--dur);white-space:nowrap}
+.chip:hover{color:var(--tx);border-color:var(--line-2)}
+.chip.on{color:var(--acc);border-color:var(--acc-line);background:color-mix(in srgb,var(--acc) 14%,var(--bg-1))}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--tx-3)}
+.chip.on .dot{background:var(--acc)}
+
+/* solver_warning 横幅（§5b.4 硬约束：必须显著，非静默日志） */
+#warn{
+  position:absolute;top:52px;left:50%;transform:translateX(-50%) translateY(-8px);
+  width:min(560px,calc(100% - 32px));z-index:6;opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;
+}
+#warn.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+.warn-box{background:color-mix(in srgb,var(--danger) 16%,var(--bg-1));border:1px solid var(--danger-line);
+  border-left:4px solid var(--danger);border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:hidden}
+.warn-top{display:flex;align-items:flex-start;gap:10px;padding:11px 12px}
+.warn-ico{width:20px;height:20px;border-radius:50%;background:var(--danger);color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}
+.warn-title{font-weight:700;color:var(--tx)}
+.warn-sub{color:var(--tx-2);font-size:11.5px;font-family:var(--font-mono);margin-top:2px}
+.warn-body{padding:0 12px 11px 42px;display:grid;gap:6px}
+.warn-row{display:grid;grid-template-columns:64px 1fr;gap:8px;font-size:12px;color:var(--tx-2)}
+.warn-row b{color:var(--tx);font-weight:600}
+.warn-link{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+.warn-close{position:absolute;top:8px;right:9px;color:var(--tx-3);font-size:15px;line-height:1;padding:3px 5px;border-radius:var(--r-sm)}
+.warn-close:hover{background:var(--bg-3);color:var(--tx)}
+.warn-pulse{position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--danger);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* 运行控制条（常驻） */
+.vp-bc{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;
+  padding:6px 8px;border-radius:14px;background:color-mix(in srgb,var(--bg-1) 86%,transparent);
+  backdrop-filter:blur(10px);border:1px solid var(--line);box-shadow:var(--shadow)}
+.rc{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;color:var(--tx-2);transition:all var(--dur);font-size:13px}
+.rc:hover{background:var(--bg-3);color:var(--tx)}
+.rc.main{width:38px;height:38px;border-radius:50%;background:var(--acc);color:#fff;font-size:15px;margin:0 2px}
+.rc.main:hover{filter:brightness(1.1)}
+.rc.on{color:var(--acc);background:var(--acc-bg)}
+.rc-sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.speed{display:flex;gap:1px;background:var(--bg-2);border-radius:8px;padding:2px}
+.sp{padding:4px 7px;border-radius:6px;font-size:11.5px;color:var(--tx-3);font-family:var(--font-mono)}
+.sp:hover{color:var(--tx)}
+.sp.on{background:var(--bg-1);color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:700}
+.rec{display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:8px;color:var(--tx-3);font-size:11.5px}
+.rec.on{color:var(--danger);background:var(--danger-bg)}
+.rec i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.rec.on i{animation:blink 1.1s infinite}
+@keyframes blink{50%{opacity:.25}}
+.tclock{font-family:var(--font-mono);font-size:12.5px;color:var(--tx-2);padding:0 8px;min-width:72px;text-align:right;font-variant-numeric:tabular-nums}
+.vp-bl{position:absolute;left:12px;bottom:16px;display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--tx-3)}
+.vp-bl .kbd{font-family:var(--font-mono);border:1px solid var(--line-2);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:10px}
+.vp-br{position:absolute;right:12px;bottom:16px;text-align:right;font-size:11px;color:var(--tx-3);font-family:var(--font-mono)}
+
+/* 底部 dock：数据曲线（默认折叠为条，一键展开；§5b.2 不得默认挤压视口） */
+#dock{background:var(--bg-1);border-top:1px solid var(--line)}
+.dock-bar{display:flex;align-items:center;gap:2px;padding:0 8px;height:34px;user-select:none}
+.dock-tab{display:flex;align-items:center;gap:6px;padding:0 10px;height:100%;font-size:11.5px;font-weight:600;color:var(--tx-3);
+  border-bottom:2px solid transparent;white-space:nowrap;transition:all var(--dur)}
+.dock-tab:hover{color:var(--tx-2)}
+.dock-tab.on{color:var(--tx);border-bottom-color:var(--acc)}
+.dock-tab .cnt{font-family:var(--font-mono);font-size:10.5px;color:var(--tx-3);background:var(--bg-3);border-radius:99px;padding:0 5px}
+.legend{display:flex;gap:10px;margin-left:10px;overflow:hidden}
+.lg{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--tx-2);white-space:nowrap;padding:2px 5px;border-radius:5px;transition:all var(--dur)}
+.lg:hover{background:var(--bg-2)}
+.lg.off{color:var(--tx-3);text-decoration:line-through}
+.lg i{width:14px;height:3px;border-radius:2px}
+.lg input{display:none}
+.dock-bar .right{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--tx-3);font-size:11.5px}
+#dockToggle{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:7px;color:var(--tx-3);font-size:11.5px}
+#dockToggle:hover{background:var(--bg-3);color:var(--tx)}
+#btnCvd{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:7px;color:var(--tx-3);font-size:11.5px}
+#btnCvd:hover{background:var(--bg-3);color:var(--tx)}
+#btnCvd.on{color:var(--acc);background:var(--acc-bg)}
+/* 色盲模拟（V-03）：对曲线画布与图例套 Machado 2009 绿色弱（deuteranopia, severity 1.0）矩阵 */
+body.cvd #curveWrap, body.cvd #legend{filter:url(#cvdDeuter)}
+#cvdSvg{position:absolute;width:0;height:0;pointer-events:none}
+.dock-body{height:0;overflow:hidden;transition:height .2s;border-top:1px solid transparent}
+#dock.open .dock-body{height:170px;border-top-color:var(--line)}
+.dock-pane{display:none;height:170px;overflow:auto}
+.dock-pane.on{display:block}
+#curve{width:100%;height:170px;display:block}
+#curveWrap{height:170px;position:relative}
+.cbnote{position:absolute;right:10px;top:6px;font-size:11px;color:var(--tx-3);font-family:var(--font-mono)}
+.code{display:grid;grid-template-columns:38px 1fr;font-family:var(--font-mono);font-size:12px;line-height:1.72;padding:8px 0}
+.code .ln{color:var(--tx-3);text-align:right;padding-right:10px;user-select:none}
+.code pre{margin:0;white-space:pre-wrap;color:var(--tx-2)}
+.k{color:var(--code-k)}.s{color:var(--code-s)}.n{color:var(--code-n)}.c{color:var(--code-c)}.f{color:var(--code-f)}
+.ev{display:grid;grid-template-columns:70px 84px 1fr auto;gap:10px;align-items:center;padding:5px 14px;font-size:12px;border-bottom:1px dashed var(--line);color:var(--tx-2)}
+.ev:hover{background:var(--bg-2);color:var(--tx)}
+.ev .t{font-family:var(--font-mono);color:var(--tx-3);font-variant-numeric:tabular-nums}
+.ev .lv{font-size:11px;font-weight:700}
+.ev .lv.w{color:var(--warn)}.ev .lv.e{color:var(--danger)}.ev .lv.i{color:var(--acc)}
+.ev .jump{color:var(--acc);font-size:11.5px;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.dock-empty{padding:0 12px 10px;display:flex;gap:14px;align-items:center;color:var(--tx-3);font-size:11.5px}
+
+/* ---------- 右栏：检查器 ---------- */
+#right{overflow:hidden}
+.tabs{display:flex;gap:2px;padding:0 8px;background:var(--bg-1);border-bottom:1px solid var(--line)}
+.tab{padding:8px 10px;font-size:12.5px;color:var(--tx-3);border-bottom:2px solid transparent;transition:all var(--dur);white-space:nowrap}
+.tab:hover{color:var(--tx-2)}
+.tab.on{color:var(--tx);border-bottom-color:var(--acc);font-weight:600}
+.tabpane{display:none;overflow:auto;flex:1;min-height:0}
+.tabpane.on{display:block}
+.kv{display:grid;grid-template-columns:1fr;gap:4px}
+.kv-row{display:flex;align-items:baseline;gap:8px;font-size:12.5px}
+.kv-row .k{color:var(--tx-3);min-width:70px}
+.kv-row .v{font-family:var(--font-mono);color:var(--tx);font-variant-numeric:tabular-nums}
+.kv-row .u{color:var(--tx-3);font-size:11px;font-family:var(--font-mono)}
+.mono-box{font-family:var(--font-mono);font-size:11.5px;color:var(--tx-2);background:var(--bg-2);border:1px solid var(--line);border-radius:var(--r-md);padding:7px 9px;line-height:1.7;overflow-x:auto;white-space:pre-wrap;word-break:break-word}
+.jt{width:100%;border-collapse:collapse;font-size:11.5px}
+.jt th{text-align:left;color:var(--tx-3);font-weight:600;padding:3px 4px;border-bottom:1px solid var(--line)}
+.jt td{padding:3px 4px;border-bottom:1px dashed var(--line);font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.jt td:first-child{color:var(--tx-2)}
+.jt td.dir{color:var(--acc)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--tx-3)}
+.badge.ok{color:var(--ok);border-color:transparent;background:var(--ok-bg)}
+.badge.warn{color:var(--warn);border-color:transparent;background:var(--warn-bg)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:var(--r-md);color:var(--tx-2);font-size:12px;transition:all var(--dur)}
+.btn:hover{background:var(--bg-3);color:var(--tx);border-color:var(--line-2)}
+.btn.primary{background:var(--acc);border-color:transparent;color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+/* 评分面板：跨引擎不可比提示（L-06 硬条款），黄底醒目 */
+.score-note{margin-top:8px;padding:7px 9px;border-radius:var(--r-md);background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--tx-2);font-size:11.5px;line-height:1.5}
+.score-note b{color:var(--warn)}
+.jt .jump{color:var(--acc);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+
+/* 拖拽摆放（S-01 四态）：悬停 / 拖拽中 / 落位 / 冲突 */
+.cube-drag{cursor:grab;transition:opacity var(--dur)}
+.cube-drag:hover{filter:drop-shadow(0 0 6px var(--acc))}
+.cube-drag.dragging{cursor:grabbing;opacity:.85;filter:drop-shadow(0 0 10px var(--acc))}
+.cube-drag.conflict{filter:drop-shadow(0 0 8px var(--danger))}
+.cube-drag.placed{filter:drop-shadow(0 0 8px var(--ok))}
+.drag-hint{position:absolute;left:50%;transform:translateX(-50%);bottom:70px;padding:5px 12px;border-radius:99px;font-size:11.5px;
+  background:color-mix(in srgb,var(--bg-1) 88%,transparent);border:1px solid var(--line);color:var(--tx-2);backdrop-filter:blur(8px);
+  opacity:0;pointer-events:none;transition:opacity var(--dur);z-index:7;white-space:nowrap}
+.drag-hint.show{opacity:1}
+.drag-hint.bad{border-color:var(--danger-line);color:var(--danger)}
+.cam-mock{aspect-ratio:4/3;border-radius:var(--r-md);border:1px solid var(--line);background:linear-gradient(180deg,#cfd6dd,#aab4bf);position:relative;overflow:hidden}
+.cam-mock .line{position:absolute;left:-10%;right:-10%;top:56%;height:16%;background:#12161c;transform:rotate(-4deg)}
+.cam-mock .blob{position:absolute;top:22%;left:38%;width:22%;height:26%;background:#2255cc;border-radius:3px}
+.cam-mock .lbl{position:absolute;left:6px;bottom:5px;font-size:10px;font-family:var(--font-mono);color:#0d1117;background:rgba(255,255,255,.7);padding:0 4px;border-radius:3px}
+
+/* ---------- 状态栏 ---------- */
+#status{display:flex;align-items:center;gap:0;background:var(--bg-1);border-top:1px solid var(--line);font-size:11.5px;color:var(--tx-2);overflow:hidden}
+.sitem{display:flex;align-items:center;gap:5px;padding:0 11px;height:100%;border-right:1px solid var(--line);white-space:nowrap}
+.sitem b{font-weight:600;color:var(--tx);font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.sitem .en{color:var(--tx-3)}
+.sitem.grow{margin-left:auto;border-right:none;border-left:1px solid var(--line);color:var(--tx-3)}
+.dot-ok{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+
+/* ---------- 内置 Python 编辑器抽屉（L-07） ---------- */
+#editor{position:fixed;top:46px;left:0;bottom:26px;width:440px;background:var(--bg-1);border-right:1px solid var(--line);
+  box-shadow:var(--shadow);transform:translateX(-100%);transition:transform .2s;z-index:20;display:flex;flex-direction:column}
+#editor.open{transform:translateX(0)}
+#editor .phead{border-bottom:1px solid var(--line)}
+.ed-bar{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--bg-2);font-size:11.5px}
+.ed-file{font-family:var(--font-mono);color:var(--tx)}
+.ed-note{margin-left:auto;color:var(--tx-3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-body{flex:1;overflow:auto;min-height:0}
+.ed-foot{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--bg-2)}
+
+/* ---------- 任务向导抽屉（G-01/G-02） ---------- */
+#wizard{position:fixed;top:46px;left:50%;transform:translate(-50%,-110%);bottom:auto;width:min(560px,calc(100vw - 40px));
+  max-height:calc(100vh - 90px);background:var(--bg-1);border:1px solid var(--line-2);border-radius:var(--r-lg);
+  box-shadow:var(--shadow);z-index:24;display:flex;flex-direction:column;transition:transform .22s}
+#wizard.open{transform:translate(-50%,0)}
+#wizard .phead{border-bottom:1px solid var(--line)}
+.wz-steps{display:flex;gap:2px;padding:0 10px;background:var(--bg-2);border-bottom:1px solid var(--line)}
+.wz-step{display:flex;align-items:center;gap:6px;padding:8px 9px;font-size:11.5px;color:var(--tx-3);border-bottom:2px solid transparent;white-space:nowrap}
+.wz-step b{width:16px;height:16px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;font-size:10px}
+.wz-step.on{color:var(--tx);border-bottom-color:var(--acc);font-weight:600}
+.wz-step.on b{background:var(--acc);border-color:transparent;color:#fff}
+.wz-body{padding:4px 14px 10px;overflow:auto}
+.wz-pane{display:none;padding:8px 0}
+.wz-pane.on{display:block}
+.wz-opt{display:flex;align-items:center;gap:9px;padding:8px 10px;margin-bottom:6px;border:1px solid var(--line);border-radius:var(--r-md);
+  font-size:12.5px;color:var(--tx-2);cursor:pointer;background:var(--bg-2)}
+.wz-opt:hover{border-color:var(--line-2);color:var(--tx)}
+.wz-opt.on{border-color:var(--acc-line);background:var(--acc-bg);color:var(--tx)}
+.wz-opt input{margin:0;accent-color:var(--acc)}
+.wz-opt b{color:var(--tx);font-weight:600;white-space:nowrap}
+.wz-opt span{margin-left:auto;font-size:11px;color:var(--tx-3);text-align:right}
+.wz-foot{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);background:var(--bg-2)}
+
+/* ---------- 导入体检抽屉（E-05） ---------- */
+#checkup{position:fixed;top:46px;right:0;bottom:26px;width:min(480px,calc(100vw - 40px));background:var(--bg-1);border-left:1px solid var(--line);
+  box-shadow:var(--shadow);transform:translateX(100%);transition:transform .2s;z-index:22;display:flex;flex-direction:column}
+#checkup.open{transform:translateX(0)}
+#checkup .phead{border-bottom:1px solid var(--line)}
+.ck-body{flex:1;overflow:auto;padding:6px 14px 12px}
+.ck-row{padding:9px 0;border-bottom:1px dashed var(--line)}
+.ck-t{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--tx);font-weight:600}
+.ck-t .lv{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:3px}
+.ck-t .lv.e{background:var(--danger-bg);color:var(--danger)}
+.ck-t .lv.w{background:var(--warn-bg);color:var(--warn)}
+.ck-d{margin-top:4px;font-size:11.5px;color:var(--tx-2);line-height:1.6}
+.ck-d b{color:var(--tx)}
+.ck-foot{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);background:var(--bg-2)}
+
+/* ---------- 设计说明抽屉 ---------- */
+#notes{position:fixed;top:46px;right:0;bottom:26px;width:392px;background:var(--bg-1);border-left:1px solid var(--line);
+  box-shadow:var(--shadow);transform:translateX(100%);transition:transform .2s;z-index:20;display:flex;flex-direction:column}
+#notes.open{transform:translateX(0)}
+#notes .phead{border-bottom:1px solid var(--line)}
+#notes .body{overflow:auto;padding:4px 14px 18px}
+.note{display:grid;grid-template-columns:18px 1fr;gap:9px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:12px;color:var(--tx-2)}
+.note .ref{font-family:var(--font-mono);font-size:11px;color:var(--acc)}
+.note b{color:var(--tx);display:block;font-weight:600;margin-bottom:2px}
+.note .tagline{display:inline-block;font-size:10px;padding:0 5px;border-radius:3px;margin-left:5px;vertical-align:1px}
+.tag-ok{background:var(--ok-bg);color:var(--ok)}
+.tag-dev{background:var(--warn-bg);color:var(--warn)}
+.ci{font-family:var(--font-mono);font-size:11.5px;color:var(--tx-3)}
+</style>
+</head>
+<body>
+<!-- 色盲模拟滤镜（V-03）：Machado 2009 绿色弱 deuteranopia severity 1.0 线性 RGB 矩阵 -->
+<svg id="cvdSvg" aria-hidden="true">
+  <defs>
+    <filter id="cvdDeuter" color-interpolation-filters="linearRGB">
+      <feColorMatrix type="matrix"
+        values="0.367322 0.860646 -0.227968 0 0
+                0.280085 0.672501  0.047413 0 0
+               -0.011820 0.042940  0.968881 0 0
+                0 0 0 1 0"/>
+    </filter>
+  </defs>
+</svg>
+<div id="app">
+
+  <!-- ===================== 顶栏 ===================== -->
+  <header id="top">
+    <div class="brand">
+      <span class="logo">噜</span>
+      <span>噜噜仿真平台 <small>LULU SIM</small></span>
+    </div>
+
+    <nav id="stepper" aria-label="四步工作流导航">
+      <button class="step done"><b>✓</b>场景</button><span class="step-sep">›</span>
+      <button class="step done"><b>✓</b>机器人</button><span class="step-sep">›</span>
+      <button class="step on"><b>3</b>算法</button><span class="step-sep">›</span>
+      <button class="step"><b>4</b>运行分析</button>
+    </nav>
+
+    <div class="top-right">
+      <span class="engine-badge" title="当前引擎标识（§5b.2 状态透明）；跨引擎评分仅同引擎内可比"><i></i>MuJoCoCore</span>
+      <button class="icon-btn" id="btnEditor" title="打开内置 Python 编辑器（算法步骤：编辑并运行当前工程）">⌨ 编辑器</button>
+      <button class="icon-btn" id="btnWizard" title="首次启动任务向导：选任务 → 选机器人 → 选传感器 → 生成带注释骨架（G-01/G-02）">✦ 新建向导</button>
+      <button class="icon-btn" id="btnCheckup" title="资产/工程导入体检（E-05）：逐条给修复建议">⊕ 导入体检</button>
+      <button class="icon-btn" id="btnNotes">设计说明</button>
+      <button class="icon-btn" id="btnTheme">☀︎ 浅色</button>
+    </div>
+  </header>
+
+  <!-- ===================== 主体三栏 ===================== -->
+  <div id="main">
+
+    <!-- ---------- 左：资产 / 装配树 ---------- -->
+    <aside id="left" class="panel">
+      <div class="phead">资产 · 装配<span class="right">3 项</span></div>
+      <div class="search"><span style="color:var(--tx-3)">⌕</span><input placeholder="搜索资产 / 关节 / 传感器"></div>
+      <div class="tree">
+        <div class="tnode d1"><span class="car">▾</span><span class="ico">▣</span>桌面抓取 A3<span class="tag">场景</span></div>
+        <div class="tnode d2"><span class="car">▾</span><span class="ico">◫</span>场地：桌面 + 放置区<span class="tag">FR-28a</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">▭</span>table_top<span class="tag">box</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">▭</span>place_zone_A<span class="tag">box</span></div>
+        <div class="tnode d2"><span class="car">▾</span><span class="ico">⬡</span>SO-101 臂 #1<span class="tag">6 DOF</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">◌</span>shoulder_pan<span class="tag">±110°</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">◌</span>shoulder_lift<span class="tag">±100°</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">◌</span>elbow_flex<span class="tag">±100°</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">◌</span>wrist_flex<span class="tag">±95°</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">◌</span>wrist_roll<span class="tag">±180°</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">▷</span>gripper<span class="tag">0–255</span></div>
+        <div class="tnode d2"><span class="car">▾</span><span class="ico">◎</span>传感器<span class="tag">2</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">▣</span>wrist_camera<span class="tag">64×48</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">↕</span>joint_positions<span class="tag">FR-11</span></div>
+        <div class="tnode d2"><span class="car">▾</span><span class="ico">◇</span>物件<span class="tag">3</span></div>
+        <div class="tnode d3 sel"><span class="car"></span><span class="ico">◻</span>cube_1<span class="tag">selected</span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">◻</span>cube_2<span class="tag"></span></div>
+        <div class="tnode d3"><span class="car"></span><span class="ico">◻</span>cube_3<span class="tag"></span></div>
+      </div>
+      <div class="engine-pick">
+        <div class="sect-h" style="margin-bottom:6px">仿真引擎<span class="en">ENGINE</span></div>
+        <label class="on" title="刚体接触动力学（MuJoCo 4.2.0）"><span class="radio"></span>MuJoCoCore</label>
+        <label title="教学轻量内核（纯 Python / NumPy，无接触动力学）"><span class="radio"></span>SimpleCore</label>
+        <div class="hint" style="margin-top:6px">切换引擎将重置运行状态；<b style="color:var(--warn);font-weight:600">评分仅同引擎内可比</b></div>
+      </div>
+    </aside>
+
+    <!-- ---------- 中：3D 视口 + 曲线 dock ---------- -->
+    <section id="center">
+      <div id="viewport">
+        <!-- 视口画面（静态 SVG 示意，非真实渲染） -->
+        <svg id="scene" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-label="3D 视口示意">
+          <defs>
+            <linearGradient id="gArm" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--arm-hi)"/><stop offset="1" stop-color="var(--arm-1)"/>
+            </linearGradient>
+            <linearGradient id="gArm2" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="var(--arm-2)"/><stop offset="1" stop-color="var(--arm-1)"/>
+            </linearGradient>
+            <radialGradient id="gFloor" cx="50%" cy="50%" r="60%">
+              <stop offset="0" stop-color="var(--grid)"/><stop offset="1" stop-color="transparent"/>
+            </radialGradient>
+          </defs>
+
+          <!-- 地面网格（透视示意） -->
+          <g id="gridLayer" opacity=".9">
+            <ellipse cx="600" cy="520" rx="560" ry="150" fill="url(#gFloor)"/>
+            <g stroke="var(--grid)" stroke-width="1" fill="none">
+              <path d="M60 520 H1140"/><path d="M120 455 H1080"/><path d="M190 400 H1010"/><path d="M270 352 H930"/>
+              <path d="M600 520 L600 300"/><path d="M480 520 L520 300"/><path d="M720 520 L680 300"/>
+              <path d="M360 520 L440 300"/><path d="M840 520 L760 300"/>
+              <path d="M240 520 L370 300"/><path d="M960 520 L830 300"/>
+            </g>
+          </g>
+
+          <!-- 桌面与放置区 -->
+          <g id="tableLayer">
+            <path d="M360 470 L760 440 L860 470 L460 500 Z" fill="var(--bg-3)" stroke="var(--line-2)" stroke-width="1.2"/>
+            <path d="M460 500 L860 470 L860 486 L460 516 Z" fill="var(--bg-2)" stroke="var(--line-2)" stroke-width="1.2"/>
+            <path d="M256 440 L556 410 L656 440 L356 470 Z" fill="color-mix(in srgb,var(--acc) 22%,transparent)" stroke="var(--acc-line)" stroke-width="1.2" stroke-dasharray="6 4"/>
+            <text x="612" y="452" fill="var(--tx-3)" font-size="13" font-family="var(--font-mono)">table_top</text>
+            <text x="392" y="446" fill="var(--acc)" font-size="12" font-family="var(--font-mono)">place_zone_A</text>
+          </g>
+
+          <!-- 方块物件 -->
+          <g id="cubes">
+            <g id="cube1" class="cube-drag" tabindex="0" role="button" aria-label="cube_1 可拖拽（S-01）">
+              <path d="M300 452 L316 440 L348 446 L332 458 Z" fill="color-mix(in srgb,var(--warn) 70%,var(--bg-1))" stroke="var(--line-2)"/>
+              <path d="M300 452 L332 458 L332 476 L300 470 Z" fill="color-mix(in srgb,var(--warn) 46%,var(--bg-1))"/>
+              <path d="M332 458 L348 446 L348 464 L332 476 Z" fill="color-mix(in srgb,var(--warn) 30%,var(--bg-1))"/>
+            </g>
+            <g opacity=".55">
+              <path d="M410 434 L426 422 L458 428 L442 440 Z" fill="color-mix(in srgb,var(--warn) 70%,var(--bg-1))"/>
+              <path d="M410 434 L442 440 L442 458 L410 452 Z" fill="color-mix(in srgb,var(--warn) 46%,var(--bg-1))"/>
+              <path d="M442 440 L458 428 L458 446 L442 458 Z" fill="color-mix(in srgb,var(--warn) 30%,var(--bg-1))"/>
+            </g>
+          </g>
+
+          <!-- 机械臂（关节角度随仿真时间轻微摆动） -->
+          <g id="arm">
+            <!-- 底座 -->
+            <ellipse cx="560" cy="452" rx="46" ry="16" fill="var(--bg-3)" stroke="var(--line-2)"/>
+            <path d="M524 452 L524 432 Q560 416 596 432 L596 452 Z" fill="url(#gArm2)" stroke="var(--line-2)"/>
+            <!-- 肩 -->
+            <g id="j1">
+              <rect x="546" y="404" width="30" height="34" rx="9" fill="url(#gArm)" stroke="var(--line-2)"/>
+              <!-- 大臂 -->
+              <g id="j2">
+                <rect x="552" y="286" width="20" height="124" rx="10" fill="url(#gArm)" stroke="var(--line-2)"/>
+                <circle cx="562" cy="290" r="11" fill="var(--bg-2)" stroke="var(--line-2)"/>
+                <!-- 小臂 -->
+                <g id="j3">
+                  <rect x="466" y="264" width="106" height="17" rx="8.5" fill="url(#gArm2)" stroke="var(--line-2)"/>
+                  <circle cx="470" cy="272" r="10" fill="var(--bg-2)" stroke="var(--line-2)"/>
+                  <!-- 腕 + 夹爪 -->
+                  <g id="j4">
+                    <rect x="446" y="258" width="30" height="28" rx="7" fill="url(#gArm)" stroke="var(--line-2)"/>
+                    <path d="M446 264 L420 256 L420 266 L446 272 Z" fill="var(--arm-hi)" stroke="var(--line-2)"/>
+                    <path d="M446 280 L420 288 L420 278 L446 272 Z" fill="var(--arm-hi)" stroke="var(--line-2)"/>
+                    <circle cx="410" cy="272" r="4" fill="var(--acc)"/>
+                    <text x="366" y="250" fill="var(--tx-3)" font-size="12" font-family="var(--font-mono)">tcp</text>
+                    <path d="M384 252 L404 270" stroke="var(--line-2)" stroke-width="1" stroke-dasharray="3 3"/>
+                  </g>
+                </g>
+              </g>
+            </g>
+          </g>
+
+          <!-- 坐标轴 -->
+          <g id="axesLayer" transform="translate(96 600)">
+            <path d="M0 0 L52 0" stroke="#e0503f" stroke-width="2.5"/><text x="56" y="4" fill="#e0503f" font-size="12" font-family="var(--font-mono)">X</text>
+            <path d="M0 0 L0 -46" stroke="#3fbf6f" stroke-width="2.5"/><text x="-4" y="-52" fill="#3fbf6f" font-size="12" font-family="var(--font-mono)">Y</text>
+            <path d="M0 0 L-30 18" stroke="#3f8ce0" stroke-width="2.5"/><text x="-52" y="30" fill="#3f8ce0" font-size="12" font-family="var(--font-mono)">Z</text>
+          </g>
+
+          <!-- 比例尺 -->
+          <g transform="translate(96 660)" opacity=".8">
+            <path d="M0 0 H120" stroke="var(--tx-3)" stroke-width="1.5"/>
+            <path d="M0 -4 V4 M120 -4 V4" stroke="var(--tx-3)" stroke-width="1.5"/>
+            <text x="128" y="4" fill="var(--tx-3)" font-size="11" font-family="var(--font-mono)">0.10 m</text>
+          </g>
+        </svg>
+
+        <!-- 视口左上：视角与显示开关 -->
+        <div class="vp-tl">
+          <button class="chip on" id="chipPersp"><span class="dot"></span>透视</button>
+          <button class="chip" id="chipTop"><span class="dot"></span>2D 俯视</button>
+          <button class="chip on" id="chipAxes"><span class="dot"></span>坐标轴</button>
+          <button class="chip on" id="chipGrid"><span class="dot"></span>网格</button>
+        </div>
+
+        <!-- 视口右上：视图工具 -->
+        <div class="vp-tr">
+          <button class="chip" id="btnWarn" title="演示 solver_warning 显著提示（§5b.4）">⚠ 告警示例</button>
+          <button class="chip" title="复位视角">⟲ 复位视角</button>
+          <button class="chip" title="截取当前画面">⌸ 截图</button>
+        </div>
+
+        <!-- solver_warning 显著提示 -->
+        <div id="warn" role="alert" aria-live="assertive">
+          <div class="warn-box">
+            <div class="warn-pulse"></div>
+            <button class="warn-close" id="warnClose" aria-label="收起告警">✕</button>
+            <div class="warn-top">
+              <div class="warn-ico">!</div>
+              <div>
+                <div class="warn-title">求解器告警 · 状态量超出物理合理界（solver_warning）</div>
+                <div class="warn-sub">t = 3.420 s ｜ body = cube_1 ｜ 位移 5.72 m ｜ 速度 38.4 m/s</div>
+              </div>
+            </div>
+            <div class="warn-body">
+              <div class="warn-row"><b>可能原因</b><span>接触穿透 / 增益与步长不匹配导致数值发散；本步位移或速度超过设定阈值（1.0 m / 20 m/s）</span></div>
+              <div class="warn-row"><b>下一步</b><span>① 检查 cube_1 的初始位姿是否与桌面重叠 ② 降低控制增益或改用较小步长 ③ 只回看该帧：<a class="warn-link" href="#">跳到 t = 3.42 s</a></span></div>
+              <div class="warn-row"><b>文档</b><span><a class="warn-link" href="#">B11 求解器告警 · 排查指南</a> ｜ 阈值配置 <span class="ci">sim.set_warning_thresholds()</span></span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 视口底部：运行控制常驻 -->
+        <div class="vp-bc" role="group" aria-label="运行控制">
+          <button class="rc" id="btnHome" title="重置到 HOME 位形（B8：回到资产 HOME keyframe，不用手凑）">⏮</button>
+          <button class="rc main" id="btnPlay" title="播放 / 暂停（空格）">▶</button>
+          <button class="rc" id="btnStep" title="单步（→）">⏭</button>
+          <span class="rc-sep"></span>
+          <div class="speed" role="group" aria-label="倍速">
+            <button class="sp" data-sp="0.5">0.5×</button>
+            <button class="sp on" data-sp="1">1×</button>
+            <button class="sp" data-sp="2">2×</button>
+            <button class="sp" data-sp="4">4×</button>
+          </div>
+          <span class="rc-sep"></span>
+          <button class="rec" id="btnRec" title="录制 .simrec（回放与实时同源同解析器）"><i></i>录制</button>
+          <span class="tclock" id="clock">3.420 s</span>
+        </div>
+
+        <div class="vp-bl">
+          <div><span class="kbd">空格</span> 播放/暂停 　<span class="kbd">→</span> 单步 　<span class="kbd">R</span> HOME</div>
+        </div>
+        <div class="vp-br" id="vpInfo">渲染 17 draw call · 86,281 面</div>
+        <div class="drag-hint" id="dragHint" role="status"></div>
+      </div>
+
+      <!-- 底部 dock：四页签（曲线 / 事件 / 等价代码 / 终端）；默认折叠，不挤压 3D 视口 -->
+      <div id="dock">
+        <div class="dock-bar" role="tablist">
+          <button class="dock-tab on" data-dock="d-curve">数据曲线</button>
+          <button class="dock-tab" data-dock="d-events">事件<span class="cnt">4</span></button>
+          <button class="dock-tab" data-dock="d-code">等价代码<span class="cnt">API</span></button>
+          <button class="dock-tab" data-dock="d-term">终端输出</button>
+
+          <div class="legend" id="legend">
+            <label class="lg" title="点击隐藏/显示该通道"><input type="checkbox" checked data-series="0"><i style="background:var(--c1)"></i>shoulder_pan</label>
+            <label class="lg" title="点击隐藏/显示该通道"><input type="checkbox" checked data-series="1"><i style="background:var(--c2)"></i>shoulder_lift</label>
+            <label class="lg" title="点击隐藏/显示该通道"><input type="checkbox" checked data-series="2"><i style="background:var(--c3)"></i>tcp_z</label>
+            <label class="lg" title="点击隐藏/显示该通道"><input type="checkbox" checked data-series="3"><i style="background:var(--c4)"></i>gripper</label>
+          </div>
+
+          <div class="right">
+            <button id="btnCvd" title="色盲模拟：以红绿色弱视角预览曲线配色（V-03）">◐ 色盲模拟</button>
+            <button id="dockToggle" title="展开 / 折叠底部面板（默认折叠，不挤压 3D 视口）">展开 ▴</button>
+          </div>
+        </div>
+
+        <div class="dock-body">
+          <!-- ① 曲线：与仿真步进同步；重采样到屏幕刷新率（降采样策略见 README） -->
+          <div class="dock-pane on" id="d-curve">
+            <div id="curveWrap">
+              <canvas id="curve" width="1400" height="340"></canvas>
+              <div class="cbnote" id="cbNote">重采样：每 2 帧取 1 点（降采样，不阻塞物理步进）</div>
+            </div>
+          </div>
+
+          <!-- ② 事件列表：点击跳到该时刻（失败可定位） -->
+          <div class="dock-pane" id="d-events">
+            <div class="ev"><span class="t">0.000 s</span><span class="lv i">信息</span><span>仿真启动 · 引擎 MuJoCoCore · HOME 位形载入（qpos 6 项）</span><span class="jump" data-jump="0">跳到时刻</span></div>
+            <div class="ev"><span class="t">1.240 s</span><span class="lv i">信息</span><span>脚本开始执行：task.pick_and_place(cube_1 → place_zone_A)</span><span class="jump" data-jump="1.24">跳到时刻</span></div>
+            <div class="ev"><span class="t">1.900 s</span><span class="lv w">警告</span><span>夹爪闭合时物体打滑（接触法向力不足 <span class="ci">12.4 N &lt; 阈值 15 N</span>）</span><span class="jump" data-jump="1.9">跳到时刻</span></div>
+            <div class="ev"><span class="t">3.420 s</span><span class="lv e">错误</span><span><b>solver_warning</b> · cube_1 位移 5.72 m / 速度 38.4 m/s 超出阈值（1.0 m / 20 m/s）</span><span class="jump" data-jump="3.42">跳到时刻</span></div>
+          </div>
+
+          <!-- ③ 等价代码：拖拽/界面操作 ↔ API 同源，可复制 -->
+          <div class="dock-pane" id="d-code">
+            <div class="code">
+<div class="ln">1</div><pre><span class="c"># 当前场景的等价 API（界面操作与这段代码产出同一份场景 JSON）</span></pre>
+<div class="ln">2</div><pre><span class="k">from</span> lulusim <span class="k">import</span> World</pre>
+<div class="ln">3</div><pre></pre>
+<div class="ln">4</div><pre>world = <span class="f">World</span>(<span class="s">"桌面抓取 A3"</span>)                       <span class="c"># revision 7</span></pre>
+<div class="ln">5</div><pre>world.<span class="f">add_table</span>(name=<span class="s">"table_top"</span>, size=[<span class="n">0.6</span>, <span class="n">0.6</span>, <span class="n">0.02</span>])</pre>
+<div class="ln">6</div><pre>world.<span class="f">add_zone</span>(name=<span class="s">"place_zone_A"</span>, center=[<span class="n">-0.08</span>, <span class="n">0.0</span>, <span class="n">0.76</span>], size=[<span class="n">0.12</span>, <span class="n">0.12</span>])</pre>
+<div class="ln">7</div><pre>arm = world.<span class="f">place_robot</span>(<span class="s">"so101"</span>, name=<span class="s">"arm_1"</span>, pos=[<span class="n">0.0</span>, <span class="n">0.0</span>, <span class="n">0.75</span>])</pre>
+<div class="ln">8</div><pre>world.<span class="f">add_box</span>(name=<span class="s">"cube_1"</span>, pos=[<span class="n">0.28</span>, <span class="n">-0.05</span>, <span class="n">0.76</span>], size=<span class="n">0.04</span>, mass=<span class="n">0.05</span>)</pre>
+<div class="ln">9</div><pre>world.<span class="f">select</span>(<span class="s">"cube_1"</span>)                             <span class="c"># ← 你当前在界面选中的对象</span></pre>
+            </div>
+            <div class="dock-empty" style="border-top:1px solid var(--line);padding-top:8px">
+              <button class="btn" id="btnCopyCode" title="复制等价代码">复制代码</button>
+              <button class="btn" title="把代码导出为 .py 工程文件">导出 .py</button>
+              <span>界面操作 = 这段 API；反过来，把 .py 导入也得到同一场景（GUI ↔ API 双向等价）</span>
+            </div>
+          </div>
+
+          <!-- ④ 终端输出：库形态同一套 API 的 stdout（与 GUI 同源） -->
+          <div class="dock-pane" id="d-term">
+            <div class="code">
+<div class="ln">1</div><pre><span class="c">[sim] engine=mujoco-core  dt=2ms  steps=1710  sim_time=3.420s</span></pre>
+<div class="ln">2</div><pre><span class="c">[sim] 录制已开始 → run_0001.simrec（同源同解析器，回放与实时一致）</span></pre>
+<div class="ln">3</div><pre><span class="c">[warn] t=1.900  夹爪接触法向力 12.4N &lt; 15N：物体正在打滑</span></pre>
+<div class="ln">4</div><pre><span class="c">[warn] t=3.420  solver_warning body=cube_1 disp=5.72m speed=38.4m/s</span></pre>
+<div class="ln">5</div><pre><span class="c">[sim] 已暂停：发现数值发散，建议检查 cube_1 初始位姿与增益</span></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 右：检查器 ---------- -->
+    <aside id="right" class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab on" data-pane="p-info">资产信息</button>
+        <button class="tab" data-pane="p-prop">属性</button>
+        <button class="tab" data-pane="p-sensor">传感器</button>
+        <button class="tab" data-pane="p-score">评分</button>
+      </div>
+
+      <!-- 资产信息：总则一「物理约定必须可查询」的界面落点 -->
+      <div class="tabpane on" id="p-info">
+        <div class="sect">
+          <div class="sect-h">SO-101 臂 #1<span class="en">ASSET</span><span class="badge ok" style="margin-left:auto">Apache-2.0</span></div>
+          <div class="kv">
+            <div class="kv-row"><span class="k">来源</span><span class="v" style="font-family:inherit">robotstudio_so101</span></div>
+            <div class="kv-row"><span class="k">网格</span><span class="v">18 mesh</span><span class="u">/ 401,340 面</span></div>
+          </div>
+        </div>
+
+        <div class="sect">
+          <div class="sect-h">TCP 位姿<span class="en">TOOL CENTER POINT</span></div>
+          <div class="mono-box" id="tcpBox">x 0.4120  y −0.0310  z 0.1860  m
+rpy 0.000°  0.000°  90.000°
+相对 base_link，世界系 z-up</div>
+          <div class="btn-row">
+            <button class="btn" title="复制当前位置">复制</button>
+            <button class="btn" title="把 TCP 移到目标点（由平台给显式误差与可达性提示）">移到此处…</button>
+          </div>
+          <div class="hint" style="margin-top:7px">末端包络：半径 <span class="ci">0.62 m</span> 球 · 关节限位与正方向见下表（可查询，不靠试）</div>
+        </div>
+
+        <div class="sect">
+          <div class="sect-h">关节限位与正方向<span class="en">JOINT LIMITS</span></div>
+          <table class="jt">
+            <thead><tr><th>关节</th><th>下限</th><th>上限</th><th>正方向</th></tr></thead>
+            <tbody>
+              <tr><td>shoulder_pan</td><td>−110°</td><td>110°</td><td class="dir">+z 逆时针</td></tr>
+              <tr><td>shoulder_lift</td><td>−100°</td><td>100°</td><td class="dir">+y 抬臂</td></tr>
+              <tr><td>elbow_flex</td><td>−100°</td><td>100°</td><td class="dir">+y 屈肘</td></tr>
+              <tr><td>wrist_flex</td><td>−95°</td><td>95°</td><td class="dir">+y 屈腕</td></tr>
+              <tr><td>wrist_roll</td><td>−180°</td><td>180°</td><td class="dir">+z 滚转</td></tr>
+              <tr><td>gripper</td><td>0</td><td>255</td><td class="dir">0 张 / 255 合</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="sect">
+          <div class="sect-h">HOME 位形<span class="en">KEYFRAME 0</span></div>
+          <div class="mono-box">qpos = [ 0.00, −1.57, 0.00, 0.90, 0.00, 1.20 ]</div>
+          <div class="btn-row">
+            <button class="btn primary" id="btnHome2">⏮ 回到 HOME</button>
+            <button class="btn" title="在 3D 视口中高亮该位形">查看</button>
+          </div>
+          <div class="hint" style="margin-top:7px">重置即回到资产 HOME keyframe，不需要手凑位形（B8）</div>
+        </div>
+
+        <div class="sect">
+          <div class="sect-h">控制调参指南<span class="en">TUNING</span></div>
+          <div class="hint">重力静差量级 <span class="ci">≈ 10 mm</span>（kp 1500 带载）· 增益带宽匹配 · 积分器 × 增益交互注意点<br>
+            <a href="#" style="color:var(--acc)">打空调参指南 →</a></div>
+        </div>
+
+        <div class="sect" id="sectThresh">
+          <div class="sect-h">告警阈值<span class="en">API-021a · 可配可查</span><span class="badge" style="margin-left:auto">P1</span></div>
+          <div class="kv">
+            <div class="kv-row"><span class="k">单步位移</span><span class="v">1.0</span><span class="u">m</span></div>
+            <div class="kv-row"><span class="k">单步速度</span><span class="v">20.0</span><span class="u">m/s</span></div>
+            <div class="kv-row"><span class="k">场景尺度</span><span class="v">50.0</span><span class="u">m</span></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn" title="打开阈值配置文件（阈值随场景保存，可复现）">查看 / 修改阈值…</button>
+          </div>
+          <div class="hint" style="margin-top:6px">当前值可查、可配；越界即触发 <span class="ci">solver_warning</span>（与告警横幅同源）</div>
+        </div>
+
+        <div class="sect" id="sectDomain">
+          <div class="sect-h">仿真有效域<span class="en">VALIDITY · NFR-08</span></div>
+          <div class="hint" style="line-height:1.65">
+            · <b>SimpleCore</b>：运动学 + 简化动力学，<b>无接触动力学</b>（抓取会显式警告，不静默假结果）<br>
+            · <b>四旋翼</b>：简化动力学（推力 / 重力 / 阻力），非桨叶级气动<br>
+            · <b>不承诺</b>与特定真机一致；不仿真 MCU / 电路层<br>
+            · 3D 视口为<b>可视化示意</b>，物理结论以引擎状态量为准，不作「像素级一致」承诺
+          </div>
+        </div>
+      </div>
+
+      <!-- 属性：选中物件 -->
+      <div class="tabpane" id="p-prop">
+        <div class="sect">
+          <div class="sect-h">cube_1<span class="en">BODY</span><span class="badge" style="margin-left:auto">world 子节点</span></div>
+          <div class="kv">
+            <div class="kv-row"><span class="k">尺寸</span><span class="v">0.040 × 0.040 × 0.040</span><span class="u">m</span></div>
+            <div class="kv-row"><span class="k">质量</span><span class="v">0.050</span><span class="u">kg</span></div>
+            <div class="kv-row"><span class="k">摩擦</span><span class="v">0.80 / 0.02</span><span class="u">滑动 / 扭转</span></div>
+            <div class="kv-row"><span class="k">位置</span><span class="v">0.28 −0.05 0.76</span><span class="u">m</span></div>
+          </div>
+        </div>
+        <div class="sect">
+          <div class="sect-h">场景版本<span class="en">REVISION</span></div>
+          <div class="kv"><div class="kv-row"><span class="k">revision</span><span class="v">7</span><span class="u">上次编辑 00:42 前</span></div></div>
+          <div class="hint" style="margin-top:6px">运行时编辑会使 revision +1，视口会重建并保持当前 sim 时间</div>
+        </div>
+        <div class="sect">
+          <div class="sect-h">变换<span class="en">TRANSFORM · S-01</span></div>
+          <div class="btn-row">
+            <button class="btn" id="btnRotate" title="绕 z 轴旋转 90°（Esc 可撤销）">旋转 90°</button>
+            <button class="btn" id="btnCopyObj" title="复制物件（偏移 0.05 m 落位）">复制物件</button>
+          </div>
+          <div class="hint" style="margin-top:7px">拖动 / 旋转 / 复制 / 删除均走同一套 <span class="ci">scene.edit</span> 语义，revision +1</div>
+        </div>
+        <div class="sect">
+          <div class="sect-h">危险操作<span class="en">DANGER</span></div>
+          <div class="btn-row">
+            <button class="btn" title="删除物件">删除物件</button>
+            <button class="btn" title="撤销上次编辑">撤销编辑</button>
+          </div>
+          <div class="hint" style="margin-top:7px">删除/重置有确认或可撤销（§5b.4 危险操作）；撤销栈 20 步</div>
+        </div>
+      </div>
+
+      <!-- 传感器 -->
+      <div class="tabpane" id="p-sensor">
+        <div class="sect">
+          <div class="sect-h">腕部相机<span class="en">wrist_camera · 64×48</span><span class="badge ok" style="margin-left:auto">实时</span></div>
+          <div class="cam-mock">
+            <div class="blob"></div><div class="line"></div>
+            <div class="lbl">camera_rgb[0] 3.42s</div>
+          </div>
+          <div class="hint" style="margin-top:7px">图像序 <span class="ci">H×W×C</span> · 通道 <span class="ci">RGB</span> · 单位 <span class="ci">uint8</span></div>
+        </div>
+        <div class="sect">
+          <div class="sect-h">关节位置<span class="en">joint_positions</span></div>
+          <div class="mono-box">shoulder_pan   −0.412  rad
+shoulder_lift  −1.508  rad
+elbow_flex      0.603  rad
+wrist_flex      0.871  rad
+wrist_roll      0.000  rad
+gripper         0.980  norm</div>
+          <div class="hint" style="margin-top:6px">读数带单位；与 API 同名字段一致</div>
+        </div>
+      </div>
+
+      <!-- 评分面板（L-06：跨引擎仅同引擎内可比提示必须出现在面板内；D-04：明细可导出+回放联动） -->
+      <div class="tabpane" id="p-score">
+        <div class="sect">
+          <div class="sect-h">评分结果<span class="en">SCORER PLUGIN</span><span class="badge" style="margin-left:auto">抓取搬运 · FR-06</span></div>
+          <div class="kv">
+            <div class="kv-row"><span class="k">总分</span><span class="v">78</span><span class="u">/ 100</span></div>
+            <div class="kv-row"><span class="k">引擎</span><span class="v" style="font-family:inherit">MuJoCoCore</span><span class="u">mujoco 4.2.0</span></div>
+          </div>
+          <div class="score-note" role="note">
+            <b>仅同引擎内可比</b>：本分数只在 <span class="ci">MuJoCoCore</span> 内可与同配置成绩比较；
+            与 SimpleCore 分数<b>不可比</b>（SimpleCore 无接触动力学，NFR-03/NFR-08）。
+          </div>
+        </div>
+        <div class="sect">
+          <div class="sect-h">判分明细<span class="en">BREAKDOWN</span></div>
+          <table class="jt">
+            <thead><tr><th>项</th><th>得分</th><th>依据</th><th>回放</th></tr></thead>
+            <tbody>
+              <tr><td>读码正确性</td><td>20 / 20</td><td>码值 3 正确</td><td><span class="jump" data-jump="1.24">1.240 s</span></td></tr>
+              <tr><td>抓取顺序</td><td>18 / 20</td><td>第 2 抓失败重试</td><td><span class="jump" data-jump="1.9">1.900 s</span></td></tr>
+              <tr><td>放置环数</td><td>30 / 40</td><td>2 / 3 环</td><td><span class="jump" data-jump="3.42">3.420 s</span></td></tr>
+              <tr><td>回位时间</td><td>10 / 20</td><td>超时 1.2 s</td><td><span class="jump" data-jump="0">0.000 s</span></td></tr>
+            </tbody>
+          </table>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="btn" title="导出评分明细（JSON/CSV），含引擎标识与录制文件名">导出明细…</button>
+            <button class="btn" title="评分随回放可审计：跳到扣分帧">随回放审计</button>
+          </div>
+          <div class="hint" style="margin-top:6px">评分器为纯 Python 插件：师生可自定义规则（FR-06）；明细含 <span class="ci">engine</span> 与 <span class="ci">simrec</span> 溯源字段</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================== 状态栏 ===================== -->
+  <footer id="status">
+    <span class="sitem"><i class="dot-ok"></i>仿真运行中</span>
+    <span class="sitem">引擎 <b>MuJoCoCore</b></span>
+    <span class="sitem">仿真时间 <b id="sTime">3.420</b> s</span>
+    <span class="sitem">倍速 <b id="sSpeed">1.0×</b></span>
+    <span class="sitem">录制 <b id="sRec">关</b></span>
+    <span class="sitem">帧率 <b>59.8</b> FPS</span>
+    <span class="sitem">场景 <b>revision 7</b></span>
+    <span class="sitem grow">视口占比 <b id="sRatio">—</b> · 设计稿（示意数据）</span>
+  </footer>
+</div>
+
+<!-- ===================== 任务向导抽屉（G-01/G-02/G-04：首次启动首跑体验） ===================== -->
+<aside id="wizard" aria-label="任务向导">
+  <div class="phead">任务向导<span class="right"><button class="icon-btn" id="wizardClose">关闭 ✕</button></span></div>
+  <div class="wz-steps" role="tablist">
+    <button class="wz-step on" data-wz="wz1"><b>1</b>选任务</button>
+    <button class="wz-step" data-wz="wz2"><b>2</b>选机器人</button>
+    <button class="wz-step" data-wz="wz3"><b>3</b>选传感器</button>
+    <button class="wz-step" data-wz="wz4"><b>4</b>生成骨架</button>
+  </div>
+  <div class="wz-body">
+    <div class="wz-pane on" id="wz1">
+      <div class="sect-h">赛事 / 任务模板<span class="en">TEMPLATE · FR-05</span></div>
+      <label class="wz-opt on"><input type="radio" name="wzTask" checked><b>桌面抓取搬运</b><span>机械臂 · 读码 / 抓取 / 放置 / 码垛（工创赛计分结构）</span></label>
+      <label class="wz-opt"><input type="radio" name="wzTask"><b>循迹竞速</b><span>小车 · 黑线循迹 + 出界判定（智能车赛 PVC 赛道）</span></label>
+      <label class="wz-opt"><input type="radio" name="wzTask"><b>室内避障</b><span>四旋翼 · 起飞 / 航点 / 避障（超声测距）</span></label>
+      <div class="hint" style="margin-top:10px">模板自带默认场地与参数，全部可改（FR-05）</div>
+    </div>
+    <div class="wz-pane" id="wz2">
+      <div class="sect-h">机器人<span class="en">ROBOT · FR-07</span></div>
+      <label class="wz-opt on"><input type="radio" name="wzRob" checked><b>SO-101 机械臂</b><span>6 DOF + 夹爪 · Apache-2.0 · 预置资产</span></label>
+      <label class="wz-opt"><input type="radio" name="wzRob"><b>UR5e 机械臂</b><span>6 DOF · BSD-3-Clause · 预置资产</span></label>
+      <label class="wz-opt"><input type="radio" name="wzRob"><b>导入自己的机器人模型…</b><span>支持 URDF（机器人描述文件，ROS 通用格式）· 先体检再导入</span></label>
+      <div class="hint" style="margin-top:10px">换机器人不改变任务模板；夹具/末端可后续换装（FR-09）</div>
+    </div>
+    <div class="wz-pane" id="wz3">
+      <div class="sect-h">传感器<span class="en">SENSOR · FR-11</span></div>
+      <label class="wz-opt on"><input type="checkbox" checked><b>腕部相机</b><span>64×48 彩色图 · 由当前引擎出图（MuJoCoCore 离屏渲染 / SimpleCore 2D 投影）</span></label>
+      <label class="wz-opt"><input type="checkbox" checked><b>关节位置 / 速度</b><span>状态直读，上数据曲线</span></label>
+      <label class="wz-opt"><input type="checkbox"><b>超声 / 测距（TOF）</b><span>射线求交测距（传感器装在哪、朝向哪，都在资产信息里可查）</span></label>
+      <div class="hint" style="margin-top:10px">传感器读数走统一总线：固定采样率、带时间戳、读无副作用</div>
+    </div>
+    <div class="wz-pane" id="wz4">
+      <div class="sect-h">生成的骨架（带注释，改一个参数就能跑）<span class="en">SKELETON</span></div>
+      <div class="code">
+<div class="ln">1</div><pre><span class="c"># 桌面抓取搬运 · SO-101 · 骨架（原样可运行）</span></pre>
+<div class="ln">2</div><pre><span class="k">import</span> lulusim <span class="k">as</span> ls</pre>
+<div class="ln">3</div><pre>sim = ls.<span class="f">from_template</span>(<span class="s">"pick_place_contest"</span>)  <span class="c"># 场地+机器人已就位</span></pre>
+<div class="ln">4</div><pre>arm = sim.<span class="f">robot</span>(<span class="s">"arm_1"</span>)</pre>
+<div class="ln">5</div><pre><span class="c"># ↓ 只改这一个参数就能跑：目标放料环号</span></pre>
+<div class="ln">6</div><pre>TARGET_RING = <span class="n">1</span>   <span class="c"># 1 / 2 / 3</span></pre>
+<div class="ln">7</div><pre>arm.<span class="f">pick</span>(<span class="s">"cube_1"</span>); arm.<span class="f">place</span>(ring=TARGET_RING)</pre>
+<div class="ln">8</div><pre>sim.<span class="f">run_until</span>(<span class="t">t</span>=<span class="n">10.0</span>)</pre>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="btnGenSkel" title="生成骨架工程并打开到编辑器">生成骨架并打开编辑器</button>
+        <span class="hint" style="align-self:center">首次启动默认进入本向导（G-01）</span>
+      </div>
+    </div>
+  </div>
+  <div class="wz-foot">
+    <button class="btn" id="wzPrev">上一步</button>
+    <button class="btn primary" id="wzNext">下一步</button>
+    <span class="hint" style="margin-left:auto">上手时长<b>待实测</b>（不预设阈值）</span>
+  </div>
+</aside>
+
+<!-- ===================== 导入体检抽屉（E-05：逐条给修复建议） ===================== -->
+<aside id="checkup" aria-label="导入体检报告">
+  <div class="phead">导入体检报告<span class="right"><button class="icon-btn" id="checkupClose">关闭 ✕</button></span></div>
+  <div class="ck-body">
+    <div class="ck-row err">
+      <div class="ck-t"><span class="lv e">错误</span><b>惯量矩阵为单位阵占位（identity）</b></div>
+      <div class="ck-d">link_3 的 inertia 为默认 I₃（物理上不可能如此均匀）。<b>修复：</b>用 CAD 惯量或按均质几何体估算（质量 0.42 kg、尺寸 0.06×0.06×0.12 m → diag ≈ 5.0e-4 kg·m²）；也可先允许占位，但物理结果不可信。</div>
+    </div>
+    <div class="ck-row warn">
+      <div class="ck-t"><span class="lv w">警告</span><b>碰撞网格面数 18,240 超预算（上限 9,338 / 4 件）</b></div>
+      <div class="ck-d">视觉网格可保留高面数。<b>修复：</b>碰撞网格用凸包近似（减至 ~1,200 面）或按 ASSET-SPEC A9 预算拆件；预计转换耗时下降 60%。</div>
+    </div>
+    <div class="ck-row warn">
+      <div class="ck-t"><span class="lv w">警告</span><b>joint_2 缺省 range，已按 ±180° 兜底</b></div>
+      <div class="ck-d"><b>修复：</b>在 URDF 补 <span class="ci">&lt;limit lower=… upper=…&gt;</span>；未补则关节可转到物理不允许的角度，限位校验不会拦住。</div>
+    </div>
+  </div>
+  <div class="ck-foot">
+    <button class="btn primary" title="按修复建议自动处理可自动项（碰撞凸包/单位换算）">一键修复可自动项</button>
+    <button class="btn" title="仍要导入（保留警告记录在案）">仍要导入</button>
+    <span class="hint" style="margin-left:auto">共 1 错误 · 2 警告 · 3 项可自动修复</span>
+  </div>
+</aside>
+
+<!-- ===================== 内置 Python 编辑器抽屉（L-07 · FR-13/FR-15） ===================== -->
+<aside id="editor" aria-label="内置 Python 编辑器">
+  <div class="phead">算法编辑器<span class="right"><button class="icon-btn" id="editorClose">关闭 ✕</button></span></div>
+  <div class="ed-bar">
+    <span class="ed-file">algorithm.py</span>
+    <span class="badge">Python 3.13</span>
+    <span class="ed-note">唯一编程入口：Python API（FR-15）；无积木编辑器（FR-04 REMOVED）</span>
+  </div>
+  <div class="ed-body">
+    <div class="code">
+<div class="ln">1</div><pre><span class="k">import</span> lulusim <span class="k">as</span> ls</pre>
+<div class="ln">2</div><pre></pre>
+<div class="ln">3</div><pre>sim = ls.<span class="f">from_scene</span>(<span class="s">"桌面抓取 A3"</span>)          <span class="c"># revision 7</span></pre>
+<div class="ln">4</div><pre>arm = sim.<span class="f">robot</span>(<span class="s">"arm_1"</span>)</pre>
+<div class="ln">5</div><pre></pre>
+<div class="ln">6</div><pre>arm.<span class="f">move_joints</span>([<span class="n">0.0</span>, <span class="n">-0.9</span>, <span class="n">0.6</span>, <span class="n">0.8</span>, <span class="n">0.0</span>], gripper=<span class="n">255</span>)</pre>
+<div class="ln">7</div><pre><span class="k">while</span> <span class="k">not</span> arm.<span class="f">grasped</span>(<span class="s">"cube_1"</span>):</pre>
+<div class="ln">8</div><pre>    sim.<span class="f">step</span>(<span class="n">0.01</span>)</pre>
+<div class="ln">9</div><pre>arm.<span class="f">move_joints</span>([<span class="n">0.6</span>, <span class="n">-0.7</span>, <span class="n">0.5</span>, <span class="n">0.9</span>, <span class="n">0.0</span>], gripper=<span class="n">255</span>)</pre>
+<div class="ln">10</div><pre>sim.<span class="f">run_until</span>(<span class="n">t</span>=<span class="n">6.0</span>)</pre>
+    </div>
+  </div>
+  <div class="ed-foot">
+    <button class="btn primary" id="btnRunAlg" title="运行当前工程（等价于视口 ▶）">▶ 运行</button>
+    <button class="btn" id="btnImportPy" title="导入外部 .py 工程（与界面操作产出同一份场景 JSON）">导入 .py…</button>
+    <button class="btn" id="btnExportPy" title="导出当前工程为 .py">导出 .py</button>
+    <span class="hint">快捷键 <span class="kbd">Ctrl</span>+<span class="kbd">Enter</span> 运行</span>
+  </div>
+</aside>
+
+<!-- ===================== 设计说明抽屉 ===================== -->
+<aside id="notes">
+  <div class="phead">设计说明 · §5b 遵循要点<span class="right"><button class="icon-btn" id="notesClose">关闭 ✕</button></span></div>
+  <div class="body">
+    <div class="note"><span class="ref">5b.1</span><span><b>专业工具感 · 深色默认<span class="tagline tag-ok">遵循</span></b>深色为默认主题，克制用色（1 主色 + 1 语义绿/黄/红），信息密度中等；右上可切浅色。无卡通元素。</span></div>
+    <div class="note"><span class="ref">5b.1</span><span><b>中文优先 + 术语英文对照<span class="tagline tag-ok">遵循</span></b>界面中文；TCP / HOME / revision / FK·IK 等在首次出现处附英文（面板标题右侧小字）。</span></div>
+    <div class="note"><span class="ref">5b.1</span><span><b>色盲友好曲线配色<span class="tagline tag-ok">遵循</span></b>曲线用 Okabe-Ito 8 色，通道可命名，数值带单位（s / rad / m）；dock 内「◐ 色盲模拟」可看绿色弱视角。</span></div>
+    <div class="note"><span class="ref">5b.2</span><span><b>3D 视口为主体<span class="tagline tag-dev">有条件遵循</span></b>默认态实测：1280×800 → 62.1%、1366×768 → 61.2%、1440×900 → 60.5%、1920×1080 → 68.0%；展开 dock 后 47.6%（用户主动展开，可一键折叠）。</span></div>
+    <div class="note"><span class="ref">5b.2</span><span><b>四步工作流即导航<span class="tagline tag-ok">遵循</span></b>顶栏「场景 → 机器人 → 算法 → 运行分析」四步，当前步骤高亮。</span></div>
+    <div class="note"><span class="ref">5b.2</span><span><b>运行控制永远可见<span class="tagline tag-ok">遵循</span></b>视口底部常驻：HOME / 播放帧 / 单步 / 倍速 / 录制 / 时钟；空格·→·R 快捷键提示在左下。</span></div>
+    <div class="note"><span class="ref">5b.2</span><span><b>状态透明<span class="tagline tag-ok">遵循</span></b>状态栏常驻：引擎标识、仿真时间、倍速、录制状态、帧率、场景 revision；跨引擎「仅同引擎内可比」提示两处：左栏引擎切换 + 右栏「评分」页签。</span></div>
+    <div class="note"><span class="ref">5b.3</span><span><b>新手引导 · 任务向导<span class="tagline tag-ok">遵循</span></b>顶栏「✦ 新建向导」：选任务 → 选机器人 → 选传感器 → 生成带注释骨架（改一个参数就能跑），4 步可点。不作上手时长承诺（待实测）。</span></div>
+    <div class="note"><span class="ref">5b.3</span><span><b>上下文帮助<span class="tagline tag-ok">遵循</span></b>关键按钮带中文 title（含单位与约定）；关节限位表含「正方向」列；资产信息面板可查 TCP / 包络 / HOME。</span></div>
+    <div class="note"><span class="ref">5b.4</span><span><b>solver_warning 显著提示<span class="tagline tag-ok">遵循</span></b>视口顶部红色横幅（role=alert），含「可能原因 / 下一步 / 文档链接 + 跳到该帧」，非日志。点右上「⚠ 告警示例」可复现；阈值在资产信息面板可查（API-021a）。</span></div>
+    <div class="note"><span class="ref">5b.4</span><span><b>物理约定可查询<span class="tagline tag-ok">遵循</span></b>右栏「资产信息」页签：TCP 位姿、末端包络、关节限位与正方向表、HOME 位形一键查看/重置、调参指南入口、告警阈值。</span></div>
+    <div class="note"><span class="ref">5b.4</span><span><b>失败可定位<span class="tagline tag-ok">遵循</span></b>dock「事件」页签 4 条事件各带「跳到时刻」，点击即把时钟落到该帧并暂停（实测 1.900 s）；评分明细的扣分项同样可跳帧。</span></div>
+    <div class="note"><span class="ref">5b.4</span><span><b>导入体检可行动化<span class="tagline tag-ok">遵循</span></b>顶栏「⊕ 导入体检」：3 条样例（1 错误 2 警告）逐条给「缺什么 / 超多少 / 怎么修」，并给一键修复可自动项。</span></div>
+    <div class="note"><span class="ref">5b.4</span><span><b>危险操作有确认与撤销<span class="tagline tag-ok">遵循</span></b>属性页签：删除物件二次确认 → 显示已删除 → 撤销编辑回退 revision；拖拽落位 revision +1 且状态栏即时可见。</span></div>
+    <div class="note"><span class="ref">5b.4</span><span><b>场景拖拽编辑<span class="tagline tag-ok">遵循</span></b>视口内直接拖 cube_1：悬停 / 拖拽中 / 落位（revision+1，等价代码与属性面板同步）/ 冲突（与基座重叠或超出桌面 → 回弹并说明原因）。</span></div>
+    <div class="note"><span class="ref">5b.2</span><span><b>等价代码 / Python 编辑器<span class="tagline tag-ok">遵循</span></b>dock「等价代码」页签可看可复制；顶栏「⌨ 编辑器」打开内置 Python 编辑器（运行 / 导入 .py / 导出 .py）；界面对应 Python API 唯一编程入口（FR-15），全稿无积木编辑器入口（FR-04 REMOVED）。</span></div>
+    <div class="note"><span class="ref">5b.5</span><span><b>本稿定位<span class="tagline tag-dev">预研</span></b>M2 视觉与交互约束输入，不占 M1 验收。逐条三态表见 <span class="ci">spike/ui-design/ux-m2-001-checklist.md</span>；文中数值均为示意占位。</span></div>
+  </div>
+</aside>
+
+<script>
+(function(){
+  "use strict";
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+  /* ---------- 主题切换 ---------- */
+  const html = document.documentElement, btnTheme = $("#btnTheme");
+  btnTheme.addEventListener("click", () => {
+    const light = html.getAttribute("data-theme") === "light";
+    html.setAttribute("data-theme", light ? "dark" : "light");
+    btnTheme.textContent = light ? "☀︎ 浅色" : "☾ 深色";
+  });
+
+  /* ---------- 设计说明抽屉 ---------- */
+  const notes = $("#notes");
+  $("#btnNotes").addEventListener("click", () => notes.classList.toggle("open"));
+  $("#notesClose").addEventListener("click", () => notes.classList.remove("open"));
+
+  /* ---------- 内置 Python 编辑器抽屉（L-07：同一主界面可达，无 Blockly 入口） ---------- */
+  const editor = $("#editor");
+  $("#btnEditor").addEventListener("click", () => editor.classList.toggle("open"));
+  $("#editorClose").addEventListener("click", () => editor.classList.remove("open"));
+  $("#btnRunAlg").addEventListener("click", () => { if (!state.playing) $("#btnPlay").click(); });
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey && e.code === "Enter" && editor.classList.contains("open")){ e.preventDefault(); $("#btnRunAlg").click(); }
+  });
+  $("#btnImportPy").addEventListener("click", () => {
+    // 示意稿不弹系统文件框：在编辑抽屉底部提示导入语义（与界面操作产出同一份场景 JSON）
+    const foot = $(".ed-foot .hint");
+    foot.textContent = "已选择 pick_place_demo.py → 与界面操作解析为同一份场景 JSON（revision +1）";
+  });
+
+  /* ---------- 任务向导抽屉（G-01/G-02/G-04） ---------- */
+  const wizard = $("#wizard");
+  $("#btnWizard").addEventListener("click", () => wizard.classList.toggle("open"));
+  $("#wizardClose").addEventListener("click", () => wizard.classList.remove("open"));
+  const wzOrder = ["wz1", "wz2", "wz3", "wz4"];
+  let wzIdx = 0;
+  function showWz(i){
+    wzIdx = Math.max(0, Math.min(wzOrder.length - 1, i));
+    $$(".wz-step").forEach(s => s.classList.toggle("on", s.dataset.wz === wzOrder[wzIdx]));
+    $$(".wz-pane").forEach(p => p.classList.toggle("on", p.id === wzOrder[wzIdx]));
+    $("#wzPrev").disabled = wzIdx === 0;
+    $("#wzNext").textContent = wzIdx === wzOrder.length - 1 ? "完成" : "下一步";
+  }
+  $$(".wz-step").forEach(s => s.addEventListener("click", () => showWz(wzOrder.indexOf(s.dataset.wz))));
+  $("#wzPrev").addEventListener("click", () => showWz(wzIdx - 1));
+  $("#wzNext").addEventListener("click", () => {
+    if (wzIdx === wzOrder.length - 1){ wizard.classList.remove("open"); editor.classList.add("open"); }
+    else showWz(wzIdx + 1);
+  });
+  $("#btnGenSkel").addEventListener("click", () => { wizard.classList.remove("open"); editor.classList.add("open"); });
+  $$("#wizard .wz-opt").forEach(o => o.addEventListener("click", () => {
+    const input = o.querySelector("input");
+    if (input.type === "radio") $$(`#${o.closest(".wz-pane").id} input[type=radio]`).forEach(r => r.closest(".wz-opt").classList.remove("on"));
+    setTimeout(() => o.classList.toggle("on", input.checked), 0);
+  }));
+  showWz(0);
+
+  /* ---------- 导入体检抽屉（E-05） ---------- */
+  const checkup = $("#checkup");
+  $("#btnCheckup").addEventListener("click", () => checkup.classList.toggle("open"));
+  $("#checkupClose").addEventListener("click", () => checkup.classList.remove("open"));
+
+  /* ---------- 告警阈值："查看 / 修改阈值…"（E-02） ---------- */
+  const btnThresh = $$("#sectThresh .btn")[0];
+  if (btnThresh) btnThresh.addEventListener("click", () => {
+    const el = $("#sectThresh");
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.style.outline = "1px solid var(--acc-line)"; el.style.borderRadius = "8px";
+    setTimeout(() => { el.style.outline = ""; }, 1600);
+  });
+
+  /* ---------- 右栏页签 ---------- */
+  $$(".tab").forEach(t => t.addEventListener("click", () => {
+    $$(".tab").forEach(x => x.classList.remove("on"));
+    $$(".tabpane").forEach(x => x.classList.remove("on"));
+    t.classList.add("on");
+    $("#" + t.dataset.pane).classList.add("on");
+  }));
+
+  /* ---------- 视口显示开关 ---------- */
+  function toggleChip(id, fn){
+    const c = $(id);
+    c.addEventListener("click", () => { c.classList.toggle("on"); fn(c.classList.contains("on")); });
+  }
+  toggleChip("#chipAxes", on => { $("#axesLayer").style.display = on ? "" : "none"; });
+  toggleChip("#chipGrid", on => { $("#gridLayer").style.display = on ? "" : "none"; });
+
+  /* ---------- 视角切换（透视 / 2D 俯视） ---------- */
+  const chipPersp = $("#chipPersp"), chipTop = $("#chipTop"), svg = $("#scene");
+  chipPersp.addEventListener("click", () => {
+    chipPersp.classList.add("on"); chipTop.classList.remove("on");
+    svg.style.transform = "none"; svg.style.transition = "transform .25s";
+    $("#vpInfo").textContent = "渲染 17 draw call · 86,281 面";
+  });
+  chipTop.addEventListener("click", () => {
+    chipTop.classList.add("on"); chipPersp.classList.remove("on");
+    // 示意：整体上抬并压扁，模拟 2D 俯视
+    svg.style.transform = "scaleY(.55) translateY(-10%)"; svg.style.transition = "transform .25s";
+    $("#vpInfo").textContent = "2D 俯视（正投影）· 17 draw call";
+  });
+
+  /* ---------- solver_warning 横幅 ---------- */
+  const warn = $("#warn");
+  let warnTimer = null;
+  function showWarn(){
+    warn.classList.add("show");
+    clearTimeout(warnTimer);
+    warnTimer = setTimeout(() => warn.classList.remove("show"), 8000); // 8s 自动收起
+  }
+  $("#btnWarn").addEventListener("click", showWarn);
+  $("#warnClose").addEventListener("click", () => { warn.classList.remove("show"); clearTimeout(warnTimer); });
+  setTimeout(showWarn, 700); // 首次进入演示一次
+
+  /* ---------- 仿真时钟 / 播放 / 单步 / 倍速 / 录制 ---------- */
+  const state = { t: 3.420, playing: false, speed: 1, rec: false };
+  const clock = $("#clock"), sTime = $("#sTime"), sSpeed = $("#sSpeed"), sRec = $("#sRec");
+  const btnPlay = $("#btnPlay"), btnRec = $("#btnRec");
+
+  function renderClock(){
+    clock.textContent = state.t.toFixed(3) + " s";
+    sTime.textContent = state.t.toFixed(3);
+  }
+  let curveTick = 0;
+  function tick(){
+    if (state.playing){
+      state.t += 0.016 * state.speed;
+      if (state.t > 6.2) { state.t = 0.05; }        // 示意：循环演示
+      bendArm(state.t);
+    }
+    renderClock();
+    // 曲线页签展开时游标跟随（约 15 fps 重绘，示意降采样策略）
+    if (dock.classList.contains("open") && $("#d-curve").classList.contains("on") && ++curveTick % 4 === 0) drawCurves();
+    requestAnimationFrame(tick);
+  }
+  function bendArm(t){
+    const a = Math.sin(t * 1.7) * 6.2;
+    const b = Math.cos(t * 1.1) * 4.5;
+    $("#j2").setAttribute("transform", `rotate(${a} 562 404)`);
+    $("#j3").setAttribute("transform", `rotate(${b} 562 290)`);
+  }
+  btnPlay.addEventListener("click", () => {
+    state.playing = !state.playing;
+    btnPlay.textContent = state.playing ? "⏸" : "▶";
+    $("#status").firstElementChild.innerHTML = state.playing
+      ? '<i class="dot-ok"></i>仿真运行中' : '<i class="dot-ok" style="background:var(--warn)"></i>已暂停';
+  });
+  $("#btnStep").addEventListener("click", () => {
+    state.playing = false; btnPlay.textContent = "▶";
+    state.t = +(state.t + 0.016).toFixed(3);
+    bendArm(state.t);
+    renderClock();
+  });
+  $("#btnHome").addEventListener("click", () => { state.t = 0; bendArm(0); renderClock(); });
+  $("#btnHome2").addEventListener("click", () => { state.t = 0; bendArm(0); renderClock(); });
+
+  $$(".sp").forEach(b => b.addEventListener("click", () => {
+    $$(".sp").forEach(x => x.classList.remove("on"));
+    b.classList.add("on");
+    state.speed = +b.dataset.sp;
+    sSpeed.textContent = state.speed.toFixed(1) + "×";
+  }));
+
+  btnRec.addEventListener("click", () => {
+    state.rec = !state.rec;
+    btnRec.classList.toggle("on", state.rec);
+    sRec.textContent = state.rec ? "录制中" : "关";
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.code === "Space"){ e.preventDefault(); btnPlay.click(); }
+    if (e.code === "ArrowRight"){ $("#btnStep").click(); }
+    if (e.key.toLowerCase() === "r"){ $("#btnHome").click(); }
+  });
+
+  /* ---------- 底部 dock：四页签（曲线 / 事件 / 等价代码 / 终端）+ 折叠展开 ---------- */
+  const dock = $("#dock"), dockToggle = $("#dockToggle");
+  function setDockOpen(open){
+    dock.classList.toggle("open", open);
+    dockToggle.textContent = open ? "折叠 ▾" : "展开 ▴";
+    dockToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && $("#d-curve").classList.contains("on")) drawCurves();
+    measureRatio();
+  }
+  dockToggle.addEventListener("click", () => setDockOpen(!dock.classList.contains("open")));
+
+  $$(".dock-tab").forEach(t => t.addEventListener("click", () => {
+    $$(".dock-tab").forEach(x => x.classList.remove("on"));
+    $$(".dock-pane").forEach(x => x.classList.remove("on"));
+    t.classList.add("on");
+    const pane = $("#" + t.dataset.dock);
+    pane.classList.add("on");
+    // 图例只与曲线页签相关：其它页签隐藏图例，避免误读
+    $("#legend").style.visibility = t.dataset.dock === "d-curve" ? "visible" : "hidden";
+    if (!dock.classList.contains("open")) setDockOpen(true);   // 点页签即展开，少一步
+    if (t.dataset.dock === "d-curve") drawCurves();
+  }));
+  $("#legend").style.visibility = "visible";
+
+  /* 色盲模拟开关（V-03）：对比曲线配色在绿色弱视角下是否仍可分辨 */
+  $("#btnCvd").addEventListener("click", () => {
+    const on = document.body.classList.toggle("cvd");
+    $("#btnCvd").classList.toggle("on", on);
+    $("#cbNote").textContent = on
+      ? "色盲模拟：绿色弱（deuteranomaly, severity 1.0）· 4 通道仍可分辨"
+      : "重采样：每 2 帧取 1 点（降采样，不阻塞物理步进）";
+  });
+
+  /* 通道显隐：取消勾选的曲线不绘制（D-01 通道可选） */
+  const seriesOn = [true, true, true, true];
+  $$("#legend input[data-series]").forEach(cb => cb.addEventListener("change", () => {
+    const i = +cb.dataset.series;
+    seriesOn[i] = cb.checked;
+    cb.closest(".lg").classList.toggle("off", !cb.checked);
+    drawCurves();
+  }));
+
+  /* 事件列表 + 评分明细「跳到时刻」：定位到该帧并暂停（E-06 失败可定位 / D-04 随回放审计） */
+  $$(".jump[data-jump]").forEach(j => j.addEventListener("click", () => {
+    const t = Math.max(0, Math.min(6, +j.dataset.jump));
+    state.playing = false; btnPlay.textContent = "▶";
+    state.t = t; bendArm(t); renderClock(); drawCurves();
+    $("#status").firstElementChild.innerHTML = '<i class="dot-ok" style="background:var(--warn)"></i>已暂停';
+  }));
+
+  /* 等价代码复制（file:// 下 clipboard 可能不可用 → 退回 execCommand） */
+  $("#btnCopyCode").addEventListener("click", () => {
+    const txt = $$("#d-code .code pre").map(p => p.textContent).join("\n");
+    const btn = $("#btnCopyCode"), old = btn.textContent;
+    const done = () => { btn.textContent = "已复制 ✓"; setTimeout(() => { btn.textContent = old; }, 1500); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(txt).then(done, () => fallbackCopy(txt, done));
+      } else fallbackCopy(txt, done);
+    } catch (e){ done(); }
+  });
+  function fallbackCopy(txt, done){
+    const ta = document.createElement("textarea");
+    ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (e){ /* 示意稿，复制失败不阻塞 */ }
+    document.body.removeChild(ta);
+  }
+
+  function drawCurves(){
+    const cv = $("#curve"), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = cv.clientWidth || 1200, h = 170;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cs = getComputedStyle(html);
+    const line = cs.getPropertyValue("--line").trim();
+    const tx3 = cs.getPropertyValue("--tx-3").trim();
+    const padL = 44, padR = 12, padT = 12, padB = 22;
+    const iw = w - padL - padR, ih = h - padT - padB;
+
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = line; g.lineWidth = 1; g.font = "10px ui-monospace, monospace"; g.fillStyle = tx3;
+    for (let i = 0; i <= 4; i++){
+      const y = padT + ih * i / 4;
+      g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR, y); g.stroke();
+      g.fillText((1 - i / 4).toFixed(1), 8, y + 3);
+    }
+    for (let s = 0; s <= 6; s++){
+      const x = padL + iw * s / 6;
+      g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + ih); g.stroke();
+      g.fillText(s.toFixed(0) + "s", x - 6, h - 6);
+    }
+    const series = [
+      { c: "--c1", f: t => 0.5 + 0.30 * Math.sin(t * 1.3) },   // shoulder_pan
+      { c: "--c2", f: t => 0.5 + 0.26 * Math.cos(t * 0.9) },   // shoulder_lift
+      { c: "--c3", f: t => 0.32 + 0.22 * Math.sin(t * 1.9 + 0.8) }, // tcp_z
+      { c: "--c4", f: t => 0.68 + 0.10 * Math.sin(t * 3.4) }   // gripper
+    ];
+    series.forEach((s, si) => {
+      if (!seriesOn[si]) return;                               // 通道可关闭（D-01）
+      g.beginPath();
+      g.strokeStyle = cs.getPropertyValue(s.c).trim(); g.lineWidth = 1.6;
+      for (let i = 0; i <= 300; i++){
+        const t = i / 300 * 6;
+        const x = padL + iw * i / 300;
+        const y = padT + ih * (1 - Math.max(0, Math.min(1, s.f(t))));
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.stroke();
+    });
+    // 当前时刻游标
+    const cx = padL + iw * Math.min(1, state.t / 6);
+    g.strokeStyle = cs.getPropertyValue("--acc").trim(); g.lineWidth = 1; g.setLineDash([4, 3]);
+    g.beginPath(); g.moveTo(cx, padT); g.lineTo(cx, padT + ih); g.stroke(); g.setLineDash([]);
+  }
+
+  /* ---------- 场景编辑：拖拽 cube_1（S-01 四态 · S-05 暂停编辑语义 · E-07 revision 可见） ---------- */
+  const cube1 = $("#cube1"), dragHint = $("#dragHint");
+  const revEls = $$('.sitem b').filter(b => /revision/.test(b.textContent));
+  let drag = null, rev = 7;
+  function svgPoint(e){
+    const sg = $("#scene"), pt = sg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    return pt.matrixTransform(sg.getScreenCTM().inverse());
+  }
+  function hint(text, bad){ dragHint.textContent = text; dragHint.classList.add("show"); dragHint.classList.toggle("bad", !!bad); }
+  function hintOff(){ dragHint.classList.remove("show"); }
+  function setRev(n){
+    rev = n;
+    revEls.forEach(b => { b.textContent = "revision " + n; });
+    $$("#p-prop .kv-row").forEach(r => {
+      const k = r.querySelector(".k"), v = r.querySelector(".v");
+      if (k && k.textContent === "revision" && v) v.textContent = String(n);
+    });
+    // 等价代码随界面编辑同步（S-02）：revision 注释与 cube_1 的 pos
+    const cr = $$("#d-code .code pre")[3];
+    if (cr) cr.innerHTML = cr.innerHTML.replace(/revision \d+/, "revision " + n);
+  }
+  function syncCodePos(x, y, z){
+    const pre = $$("#d-code .code pre")[7];            // 第 8 行 add_box(cube_1)
+    if (!pre) return;
+    pre.innerHTML = pre.innerHTML.replace(/pos=\[[^\]]*\]/, `pos=[<span class="n">${x}</span>, <span class="n">${y}</span>, <span class="n">${z}</span>]`);
+    const row = $$("#p-prop .kv-row").find(r => r.querySelector(".k")?.textContent === "位置");
+    if (row) row.querySelector(".v").textContent = `${x} ${y} ${z}`;
+  }
+  cube1.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    const p = svgPoint(e);
+    const [tx, ty] = cube1.dataset.tx ? [+cube1.dataset.tx, +cube1.dataset.ty] : [0, 0];
+    drag = { px: p.x, py: p.y, tx, ty };
+    cube1.classList.remove("placed", "conflict");
+    cube1.classList.add("dragging");
+    if (state.playing) btnPlay.click();                 // S-05：拖拽即进入「暂停编辑」态
+    hint("已暂停（编辑态）：拖动 cube_1 摆位，松手落位 · revision 将 +1");
+    cube1.setPointerCapture?.(e.pointerId);
+  });
+  cube1.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const p = svgPoint(e);
+    const tx = drag.tx + (p.x - drag.px), ty = drag.ty + (p.y - drag.py);
+    drag.cur = [tx, ty];
+    cube1.setAttribute("transform", `translate(${tx.toFixed(1)},${ty.toFixed(1)})`);
+  });
+  function endDrag(){
+    if (!drag) return;
+    const [tx, ty] = drag.cur || [drag.tx, drag.ty];
+    drag = null;
+    cube1.classList.remove("dragging");
+    const cx = 316 + tx, cy = 448 + ty;                 // cube_1 中心（SVG 用户坐标）
+    const inArmBase = cx > 496 && cx < 626 && cy < 442;
+    const onTable = cx > 366 && cx < 852 && cy > 436 && cy < 514;
+    if (inArmBase){
+      // 冲突态：回弹到原位
+      cube1.setAttribute("transform", "");
+      delete cube1.dataset.tx; delete cube1.dataset.ty;
+      cube1.classList.add("conflict");
+      setTimeout(() => cube1.classList.remove("conflict"), 900);
+      hint("位置冲突：与 arm_1 基座重叠 —— 未落位，已回弹原位", true);
+      setTimeout(hintOff, 2600);
+      return;
+    }
+    if (!onTable){
+      cube1.setAttribute("transform", "");
+      delete cube1.dataset.tx; delete cube1.dataset.ty;
+      cube1.classList.add("conflict");
+      setTimeout(() => cube1.classList.remove("conflict"), 900);
+      hint("位置超出桌面（无支撑会掉落）—— 未落位，已回弹原位", true);
+      setTimeout(hintOff, 2600);
+      return;
+    }
+    cube1.dataset.tx = tx.toFixed(1); cube1.dataset.ty = ty.toFixed(1);
+    cube1.classList.add("placed");
+    const nx = (0.28 + tx / 400).toFixed(2), ny = (-0.05 - ty / 400).toFixed(2);
+    syncCodePos(nx, ny, "0.76");
+    setRev(rev + 1);                                    // E-07：revision 变化对用户可见
+    hint(`已落位（${nx}, ${ny}）· revision ${rev} · 等价代码已更新`);
+    setTimeout(hintOff, 2600);
+  }
+  cube1.addEventListener("pointerup", endDrag);
+  cube1.addEventListener("pointercancel", endDrag);
+  window.addEventListener("pointerup", () => { if (drag) endDrag(); });
+
+  /* 危险操作：删除物件 → 二次确认（E-07）；撤销编辑回退 revision */
+  const btnDel = $$("#p-prop .btn").find(b => b.textContent.trim() === "删除物件");
+  const btnUndo = $$("#p-prop .btn").find(b => b.textContent.trim() === "撤销编辑");
+  let delArmed = false;
+  btnDel.addEventListener("click", () => {
+    if (!delArmed){
+      delArmed = true; btnDel.textContent = "确认删除 cube_1？";
+      btnDel.style.borderColor = "var(--danger-line)"; btnDel.style.color = "var(--danger)";
+      setTimeout(() => { delArmed = false; btnDel.textContent = "删除物件"; btnDel.style.borderColor = ""; btnDel.style.color = ""; }, 3000);
+      return;
+    }
+    delArmed = false; btnDel.textContent = "删除物件"; btnDel.style.borderColor = ""; btnDel.style.color = "";
+    cube1.style.display = "none"; setRev(rev + 1);
+    hint("已删除 cube_1 · 可从撤销栈恢复（20 步）");
+    setTimeout(hintOff, 2600);
+  });
+  btnUndo.addEventListener("click", () => {
+    cube1.style.display = ""; cube1.setAttribute("transform", "");
+    delete cube1.dataset.tx; delete cube1.dataset.ty;
+    cube1.classList.remove("placed", "conflict");
+    setRev(Math.max(0, rev - 1));
+    hint("已撤销上次编辑 · revision " + rev);
+    setTimeout(hintOff, 2200);
+  });
+
+  /* 旋转 90° / 复制物件（S-01 四能力补齐）—— 同步写入等价代码（S-02） */
+  function addCodeLine(text){
+    const codeBox = $("#d-code .code");
+    const n = codeBox.querySelectorAll(".ln").length + 1;
+    const ln = document.createElement("div"); ln.className = "ln"; ln.textContent = String(n);
+    const pre = document.createElement("pre"); pre.innerHTML = text;
+    codeBox.appendChild(ln); codeBox.appendChild(pre);
+  }
+  $("#btnRotate").addEventListener("click", () => {
+    const cur = +(cube1.dataset.rot || 0);
+    const next = (cur + 90) % 360;
+    cube1.dataset.rot = next;
+    const tx = +(cube1.dataset.tx || 0), ty = +(cube1.dataset.ty || 0);
+    cube1.setAttribute("transform", `translate(${tx},${ty}) rotate(${next} 316 448)`);
+    addCodeLine(`world.<span class="f">rotate</span>(<span class="s">"cube_1"</span>, yaw_deg=<span class="n">${next}</span>)          <span class="c"># 与界面旋转同步</span>`);
+    setRev(rev + 1);
+    hint(`cube_1 已旋转至 yaw ${next}° · revision ${rev}`);
+    setTimeout(hintOff, 2200);
+  });
+  let copyN = 0;
+  $("#btnCopyObj").addEventListener("click", () => {
+    copyN++;
+    const g = cube1.cloneNode(true);
+    g.id = "cube1_copy";
+    g.dataset.copy = String(copyN);
+    g.classList.remove("placed", "conflict", "dragging");
+    const tx = +(cube1.dataset.tx || 0) + 14, ty = +(cube1.dataset.ty || 0) + 6;
+    g.setAttribute("transform", `translate(${tx},${ty})`);
+    cube1.parentNode.appendChild(g);
+    addCodeLine(`world.<span class="f">copy</span>(<span class="s">"cube_1"</span>, name=<span class="s">"cube_1_copy${copyN > 1 ? "_" + copyN : ""}"</span>, offset=[<span class="n">0.05</span>, <span class="n">0</span>, <span class="n">0</span>])`);
+    setRev(rev + 1);
+    hint(`已复制为 cube_1_copy${copyN > 1 ? "_" + copyN : ""}（偏移 0.05 m）· revision ${rev} · 等价代码已追加一行`);
+    setTimeout(hintOff, 2600);
+  });
+
+  /* ---------- 视口占比实测（不写死数字） ---------- */
+  function measureRatio(){
+    const vp = $("#viewport").getBoundingClientRect();
+    const total = window.innerWidth * window.innerHeight;
+    const r = (vp.width * vp.height) / total * 100;
+    $("#sRatio").textContent = r.toFixed(1) + "%";
+  }
+  window.addEventListener("resize", () => { measureRatio(); if (dock.classList.contains("open")) drawCurves(); });
+
+  /* 主题切换后重绘曲线 */
+  btnTheme.addEventListener("click", () => { if (dock.classList.contains("open")) setTimeout(drawCurves, 30); });
+
+  renderClock();
+  measureRatio();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
