@@ -134,18 +134,20 @@ sim.command("drone", "thrusts", t1=..., t2=..., t3=..., t4=...)   # 四转子推
 ## 4. 实时 3D 页面（配合任意路径）
 
 ```bash
-# 一条命令（前端 #42 能力：探测/自动拉起 lulusim.live，preset 选择器读 /api/presets，退出带走子进程）
+# 一条命令（前端 #42：探测/自动拉起 lulusim.live，页面自动发现 preset，退出带走子进程）
 node spike/demo/serve.mjs --with-live
-# 浏览器打开 http://127.0.0.1:8901/live.html
+# 浏览器打开 http://127.0.0.1:8901/live.html —— 无需参数，自动连上在跑的仿真服务
 ```
 
-> 【#42 合入 main 前的两步法】终端 1：`python -m lulusim.live --preset so101 --port 8675`；终端 2：`node spike/demo/serve.mjs`；
-> 页面开 `http://127.0.0.1:8901/live.html?ws=ws://127.0.0.1:8675/ws`。`--with-live` 现状以前端分支 1619a4e 为准。
+> 【#42 合入 main 前的两步法】终端 1：`python -m lulusim.live --preset so101 --port 8675`；终端 2：`node spike/demo/serve.mjs`（不带 flag，live.html 默认连 8675）。
+> 端口占用换 `PORT=9002 node spike/demo/serve.mjs --with-live`。现状以前端分支 e33b931 为准。
 
-- 首次启动 serve 会做预检：缺 GLB 机械臂显示不全，按提示补一次转换：
+- **可选场景**：preset 选择器提供 **so101 / track** 两个（quad 即将加入，届时产品部回填）。注意 **track 当前无 3D 几何体**——页面显示占位提示，小车位置与 5 通道灰度数值在传感器面板实时可见，这是设计行为不是 bug。
+- **V1 页面边界**（如实告知）：可暂停/单步/倍速/重置 + 视角操作；**关节/轮速指令按钮 V1 不在页面上**——控制请走 Python API（本文 §1/§2）；paused 是全局态；每个 preset 一个服务进程。
+- 首次启动 serve 会做预检：缺 GLB 机械臂显示不全，按提示补一次转换（三层提示都给同一补法，V1 不自动转换——分钟级任务不该藏在一条命令里）：
   `cd spike/asset-convert && python -m mjcf_convert ../../assets/vendor/robotstudio_so101 ./out_so101 --asset-id so101`（本机实测产出 17 个 GLB）。
-- 服务端启动打印 `WS ws://127.0.0.1:8675/ws / HTTP .../health`——`/health` 返回 JSON（引擎/帧率/命令表），可脚本探活。
-- 页面可暂停/单步/倍速/重置、下发关节与轮速指令；「视口为示意渲染，物理以引擎为准」。
+- 服务端启动打印 `WS ws://127.0.0.1:8675/ws / HTTP .../health`——`/health` 返回 JSON（引擎/帧率/命令表），可脚本探活。服务只监听 127.0.0.1（安全红线）。
+- 实测参考（前端线 2026-12-30）：真流页面 60 FPS、下行 ~59–60Hz、RTT 1–2ms；**视口为示意渲染，物理以引擎为准**。
 
 ---
 
