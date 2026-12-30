@@ -209,7 +209,9 @@ def bench_mujoco(which: str, repeats: int, sim_seconds: float, warmup_steps: int
         "ctrl_load": "flight_controller_per_step" if ctrl_fn else "constant_hold",
         "warmup_steps": warmup_steps, "repeats": repeats,
         "steps_per_repeat": n_steps, "sim_seconds_per_repeat": n_steps * dt,
-        "wall_seconds_trials": [round(float(w), 6) for w in walls],
+        # 全精度落盘（v1.3 修正：round 6 位对 0.0002s 量级空转场景产生 ~0.2%
+        # 量化误差，违反「凭证可独立重算核对」纪律）
+        "wall_seconds_trials": [float(w) for w in walls],
         "steps_per_s": round(steps_total / wall_total, 1),
         "steps_per_s_best": round(n_steps / float(walls.min()), 1),
         "steps_per_s_median": round(n_steps / median_wall, 1),
@@ -265,7 +267,7 @@ def bench_simplecore(which: str, repeats: int, sim_seconds: float, warmup_steps:
         "warmup_steps": warmup_steps, "repeats": repeats,
         "steps_per_repeat": (n_steps // 2) * 2 if sensors is not None else n_steps,
         "sim_seconds_per_repeat": ((n_steps // 2) * 2 if sensors is not None else n_steps) * dt,
-        "wall_seconds_trials": [round(float(w), 6) for w in walls],
+        "wall_seconds_trials": [float(w) for w in walls],  # 全精度（v1.3）
         "steps_per_s": round(steps_done / wall_total, 1),
         "steps_per_s_best": round(steps_per_rep / float(walls.min()), 1),
         "steps_per_s_median": round(steps_per_rep / median_wall, 1),
