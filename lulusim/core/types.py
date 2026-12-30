@@ -319,6 +319,24 @@ class Scene:
             kind="car", name=name, pose=Pose((x, y, 0.0), yaw=yaw),
             params=dict(params or {})))
 
+    def add_quad(self, name: str = "drone", *, pos=(0.0, 0.0, 0.0),
+                 option_policy: str = "parent") -> Entity:
+        """MuJoCo 真动力学四旋翼（V1 D2 quad preset；资产 `quad`，自研 XML 无 mesh）。
+
+        走 place_robot 资产路径（kind="robot"，asset_id="quad"）——执行器/状态
+        全在冻结契约面上：
+          - 推力：`sim.robot(name).set_ctrl({"t1":N,"t2":N,"t3":N,"t4":N})`
+            （site motor，ctrlrange 0..6 N/电机，超限 clamp=G6；悬停 ≈ mg/4 ≈ 2.01 N）；
+          - 姿态/位置：freejoint 段 7 维（qpos_layout 命名 `<joint>.x/y/z/qw/qx/qy/qz`）
+            + xfrc 行四元数（协议既有字段）；
+          - **gravcomp=False**：无人机必须受重力（推力承担 mg），不适用臂链
+            B7 重力补偿口径——后端按本 params 跳过 gravcomp=1.0。
+        pos 为机体放置点（资产内置 +0.06 抬升，pos=(0,0,0)=起降坪坪心）。
+        """
+        return self._register(Entity(
+            kind="robot", name=name, pose=Pose(pos), asset_id="quad",
+            params={"option_policy": option_policy, "gravcomp": False}))
+
     def add_track(self, name: str = "track", **track_params) -> Entity:
         """SimpleCore 赛道（地面图案函数）。params 透传 Track 字段。"""
         return self._register(Entity(kind="track", name=name, params=track_params))

@@ -609,17 +609,38 @@ class LiveServer:
 
 
 # ---------------------------------------------------------------------- 预置场景
-PRESETS = ("so101", "track")
+PRESETS = ("so101", "track", "quad")
 
 
 def preset_scene(name: str = "so101"):
-    """内置演示场景（`--preset`）：`so101`（MuJoCo 臂+桌+块）/ `track`（SimpleCore 循迹）。"""
+    """内置演示场景（`--preset`）：
+
+    - `so101`：MuJoCo 臂+桌+块（抓取）；
+    - `track`：SimpleCore 循迹小车；
+    - `quad`：MuJoCo 真动力学四旋翼 + 起降坪 + 3 个航点标记（V1 D2）。
+      控制走契约 §3 既有 `set_ctrl`：`{"robot":"drone","target":{"t1":N,…,"t4":N}}`；
+      悬停/航点闭环 helper = `lulusim.tasks.QuadController`（demo 见
+      examples/quad_hover.py）。
+    """
     from .core.types import Scene
     if name == "track":
         s = Scene()
         s.add_track()
         s.add_car("car")
         s.mount_sensor("gray", "gray", owner="car", n=5)
+        return s
+    if name == "quad":
+        # 场景 = 地面 + 无人机（place 在原点=起降坪坪心）+ 矩形航点标记柱。
+        # 标记柱是静态 obstacle（纯视觉参照，不与机体碰撞——机体飞行高度
+        # ≥0.8m，柱高 0.5m；机体若撞上按 contact 物理弹开，非穿模）。
+        s = Scene(name="quad_demo")
+        s.add_ground(size=5.0)
+        s.add_quad("drone")
+        s.add_obstacle("pad", shape="cylinder", size=(0.22, 0.002),
+                       pos=(0.0, 0.0, 0.0), rgba=(0.9, 0.7, 0.1, 0.9))
+        for i, (wx, wy) in enumerate([(1.2, 0.0), (1.2, 1.0), (0.0, 1.0)], 1):
+            s.add_obstacle(f"wp{i}", shape="cylinder", size=(0.02, 0.25),
+                           pos=(wx, wy, 0.0), rgba=(0.2, 0.8, 0.3, 0.8))
         return s
     if name == "so101":
         # 方块放 TCP 正下方（同 record_grasp.py 口径：先建场景读 home TCP）
