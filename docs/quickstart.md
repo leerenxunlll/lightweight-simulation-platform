@@ -155,7 +155,7 @@ node spike/demo/serve.mjs --with-live
 
 ### 4.1 环境适配（非标准布局/隔离检出的客户）
 
-标准布局（在本仓库根目录操作）可整段跳过。若你在隔离检出/非常规目录布局下跑，serve 探测不到 lulusim 时用三个环境变量显式指路：
+serve 默认探测：本仓库相邻目录的 lulusim 检出（`../lulu-wt-ai` 式布局），或已 pip 安装可用的 lulusim。**判据看横幅就行：serve 启动时两行 preset 都打 ✔ → 本节整段跳过；出现 ✗ 再按下面三个环境变量指路**：
 
 ```bash
 # bash / Git Bash
