@@ -463,13 +463,14 @@ def measure_attribution(presets, steps: int, small: int, repeats: int) -> dict:
             "note": "原始 stdout 全文入档，报告引用不作二次加工"}
 
 
-# ---------------------------------------------------------------- ⑥ 跨运行核对
+# ---------------------------------------------------------------- ⑥ 跨轮核对
 def cross_run_summary(current: dict) -> dict:
     """扫本目录全部 v1 凭证，对每个 preset 汇总多次独立采集的 RTF median。
 
-    为什么必须有：同机同场景**跨运行**本身有波动（实测 track 两轮 722× / 598×，
-    差 17%）。对外引用单一数字会被复跑打脸。按 QA-M1-LIB-001 v1.4 口径⑧，
-    D-04 参照值 = 各轮 median 的**较低值**，对外同样给保守值，并把区间摊开。
+    为什么必须有：同机同场景**跨轮**采集本身有波动（实测 track 两轮 722× / 598×，
+    差 17%）。对外引用单一数字会被复跑打脸。按 QA-M1-LIB-001 v1.4 口径⑧
+    （v1.7 errata：取较低值的作用是**防基线跨轮波动造成假告警**，不是「更严格」
+    一侧，故不再称保守值），D-04 参照值 = 各轮 median 的**较低值**，并把区间摊开。
 
     这是**纯聚合**（数据源=磁盘凭证），不是新测量；故 --only crossrun 时
     不产新凭证，只重建快照与人读表。
@@ -490,7 +491,7 @@ def cross_run_summary(current: dict) -> dict:
             mv = r.get("method_version")
             if mv != RTF_METHOD_VERSION:
                 # v1（固定仿真窗）与 v2（墙钟目标）不是同分布：前者 track 单轮
-                # 墙钟仅 13–19ms，被 OS 调度噪声主导。跨运行聚合必须按方法版本
+                # 墙钟仅 13–19ms，被 OS 调度噪声主导。跨轮聚合必须按方法版本
                 # 切分，否则"外部引用值 = 各轮较低值"会被废弃方法拖偏。
                 skipped_other.setdefault(p, []).append({
                     "credential": f.name, "rtf_median": r.get("rtf_median"),
@@ -514,20 +515,90 @@ def cross_run_summary(current: dict) -> dict:
         vals = [r["rtf_median"] for r in rows if r.get("rtf_median")]
         if not vals:
             continue
+        # 口径⑫（严过关 v1.7 选 A）：background_load 差 <15pp 才视为可比。
+        # idle_condition_met 只作**正式基线重采**要求，不是本聚合门槛（已确认
+        # 接受），所以非空闲样本允许进池，但彼此负载量级必须可比。
+        #
+        # 判定不按"全池极差"一刀切：本机是多人并发开发机，长跑轮次里负载会漂
+        # （实测第 4 轮跑到 40→71%，与前三轮均值差 21pp）。若整池判待验证，
+        # 等于把三轮互相可比的可用数据一起作废。故按负载均值**贪心聚簇**，
+        # 取最大可比簇作为引用池，簇外样本记入 excluded_by_load 并写明理由——
+        # 既不假装可比，也不因个别轮次漂移把整批作废。
+        loads = [(r.get("cpu_before"), r.get("cpu_after")) for r in rows]
+        missing = [r["credential"] for r, ld in zip(rows, loads)
+                   if ld[0] is None or ld[1] is None]
+        if missing:
+            comparability = {"status": "待验证", "pool": [],
+                             "reason": f"样本缺 background_load 字段：{missing}",
+                             "clause": "⑫：双方缺字段→该批待验证"}
+            kept, dropped = [], [r for r in rows]
+        else:
+            tagged = sorted(
+                [(r, ((r["cpu_before"] + r["cpu_after"]) / 2)) for r in rows],
+                key=lambda t: t[1])
+            best = []
+            for i in range(len(tagged)):
+                cluster = [tagged[i]]
+                for r_, lm in tagged[i + 1:]:
+                    if lm - tagged[i][1] < 15.0:      # 与簇内最轻者比
+                        cluster.append((r_, lm))
+                if len(cluster) > len(best):
+                    best = cluster
+            kept = [c[0] for c in best]
+            dropped = [r for r in rows if r not in kept]
+            kl = sorted((r["cpu_before"] + r["cpu_after"]) / 2 for r in kept)
+            load_pp = round(kl[-1] - kl[0], 1) if len(kl) > 1 else 0.0
+            comparability = {
+                "status": "comparable", "pool": [r["credential"] for r in kept],
+                "pool_load_mean_pp_spread": load_pp,
+                "excluded_by_load": [{"credential": r["credential"],
+                                      "cpu_before": r["cpu_before"],
+                                      "cpu_after": r["cpu_after"],
+                                      "rtf_median": r["rtf_median"],
+                                      "reason": "负载均值与最大可比簇相差 ≥15pp"}
+                                     for r in dropped],
+                "reason": (f"可比簇 {len(kept)}/{len(rows)} 轮，簇内负载均值极差 "
+                           f"{load_pp}pp < 15pp"
+                           + (f"；{len(dropped)} 轮因负载漂移剔除" if dropped else "")),
+                "clause": "⑫：差 <15pp 视为可比（按负载聚簇取最大可比簇，非整池作废）"}
+        all_vals = [r["rtf_median"] for r in rows if r.get("rtf_median")]
+        cluster_vals = [r["rtf_median"] for r in kept if r.get("rtf_median")]
+        # **禁止择优（我自己给自己加的一条，写死在这里）**：
+        # 对外值一律取「全部同方法轮次的最低值」，绝不取可比簇内的最低值。
+        # 原因：实测若按可比簇取数，so101 对外值会从 68.2× 抬到 76.6×——
+        # 一个"只会把数字变好看"的统计方法就是择优，不可证伪，复核方
+        # （严过关 ⑫/⑧ 纪律）必然退回。聚簇结果只作为**可比性信息**披露，
+        # 不参与选数。
+        vals = all_vals
+        claim = round(min(all_vals), 1)
+        cluster_claim = round(min(cluster_vals), 1) if cluster_vals else None
+        comparability["non_cherry_pick"] = {
+            "rule": "对外值取全部同方法轮次最低值，不按负载簇挑选",
+            "external_claim_used": claim,
+            "claim_if_cluster_filtered": cluster_claim,
+            "delta_pp": (None if cluster_claim is None
+                         else round((cluster_claim / claim - 1) * 100, 1)),
+            "note": ("若 delta_pp>0 说明按簇取数会把数字变好看，故不采用；"
+                     "聚簇仅作可比性披露")}
         out[p] = {
             "runs": len(rows),
+            "comparable_runs": len(cluster_vals),
             "method_version": RTF_METHOD_VERSION,
             "rtf_median_values": vals,
-            "rtf_external_claim": round(min(vals), 1),      # 口径⑧：取较低值
+            "rtf_external_claim": claim,                    # 口径⑧：全轮最低值
             "rtf_spread_pct": round((max(vals) / min(vals) - 1) * 100, 1),
             "all_runs_non_idle": all(r.get("idle") is False for r in rows),
+            "load_comparability": comparability,
             "excluded_samples": skipped_other.get(p, []),
             "detail": rows,
         }
     return {"presets": out,
             "rule": (f"仅聚合 method_version=={RTF_METHOD_VERSION} 的样本；"
-                     "对外引用值 = 各轮 median 的较低值（QA-M1-LIB-001 v1.4 口径⑧）；"
-                     "spread 为跨运行波动，非回归"),
+                     "对外引用值 = 各轮 median 的较低值（口径⑧，v1.7 errata：取"
+                     "较低值防跨轮波动假告警，非「保守/严格」侧）；"
+                     "可比性按⑫判定（按负载聚簇取最大可比簇，簇内极差 <15pp；"
+                     "缺 background_load 字段即待验证）；"
+                     "spread 为跨轮波动，非回归"),
             "excluded_methods": {p: v for p, v in skipped_other.items()
                                  if p not in out},
             "current_credential": current.get("source_credential")}
@@ -595,7 +666,7 @@ def render_consumer(payload: dict) -> dict:
 
     与 `measures`（我的可重算全精度结构）分文件放：那份是审计面，层级深、
     字段随实现变动，不能当对外契约；这份只保证许清楚要的 5 个键稳定可读。
-    取数一律走 `crossrun`（口径⑧保守值），无 crossrun 才回落本次。
+    取数一律走 `crossrun`（口径⑧较低值），无 crossrun 才回落本次。
     """
     m = payload.get("measures") or {}
     rtf = (m.get("rtf") or {}).get("presets") or {}
@@ -614,7 +685,7 @@ def render_consumer(payload: dict) -> dict:
         out[f"rtf_median[{p}]"] = {
             "value": num(x.get("rtf_external_claim") or r.get("rtf_median")),
             "preset": p,
-            "note": ("跨运行保守值（口径⑧，取各轮 median 较低者）" if x else
+            "note": ("跨轮较低值（口径⑧：取较低值防跨轮波动假告警，非严格侧）" if x else
                      ("待补测：preset 未实现，不猜数" if na else "本次采集 median（无历史可比）"))}
         out[f"engine_tick_p50_ms[{p}]"] = {
             "value": num(l.get("engine_tick_ms_p50")), "preset": p,
@@ -823,7 +894,7 @@ def main() -> int:
     cred.write_text(json.dumps(cred_payload, ensure_ascii=False, indent=2),
                     encoding="utf-8")
 
-    # ② 跨运行聚合（纯聚合、不产新测量；此时磁盘已含本张）
+    # ② 跨轮聚合（纯聚合、不产新测量；此时磁盘已含本张）
     try:
         n_cred = len(list(CREDS.glob("v1_numbers_*.json")))
         cross = cross_run_summary(payload)
@@ -850,10 +921,30 @@ def main() -> int:
                 osrc = {k: old.get("source_credential", "unknown(pre-merge)")
                         for k in (old.get("measures") or {})}
             for k, v in (old.get("measures") or {}).items():
-                if k in this_run or k == "crossrun":
-                    continue             # 本次已重测的项以本次为准
-                merged_measures[k] = v
-                merged_sources.setdefault(k, osrc.get(k, "unknown(pre-merge)"))
+                if k == "crossrun":
+                    continue             # 纯聚合，每次重建
+                if k not in this_run:
+                    merged_measures[k] = v
+                    merged_sources.setdefault(
+                        k, osrc.get(k, "unknown(pre-merge)"))
+                    continue
+                # **preset 级合并**：本次只测了部分 preset（例如 quad 补测只跑
+                # --presets quad）时，整项替换会把 so101/track 的旧结果抹掉，
+                # 而快照是产品部直接引用的对外产物——抹掉等于悄悄删数字。
+                # 合并粒度必须和数据的自然粒度（preset）一致。
+                new_sub = (this_run[k] or {}).get("presets")
+                old_sub = (v or {}).get("presets")
+                if not isinstance(new_sub, dict) or not isinstance(old_sub, dict):
+                    continue             # 非 preset 结构（如 wheel），本次为准
+                for pk, pv in old_sub.items():
+                    if pk in new_sub:
+                        continue         # 本次重测到的 preset 以本次为准
+                    merged_measures[k] = {**this_run[k],
+                                          "presets": {**old_sub, **new_sub}}
+                    merged_sources[k] = (
+                        f"merged: {cred.name}(本次) + "
+                        f"{osrc.get(k, '旧凭证')}({','.join(
+                            x for x in old_sub if x not in new_sub)} 保留)")
         except Exception:                # pragma: no cover
             pass                         # 旧快照损坏则以本次为准，不阻断
     merged_measures["crossrun"] = cross
@@ -983,7 +1074,7 @@ def render_md(payload: dict, cred_name: str) -> str:
               "",
               "> 为什么改方法：第一版按固定 10s 仿真窗取步数，track 单轮墙钟仅 "
               "13–19ms，正好落在 `spike/perf-baseline/REPORT.md` §2.3 已判定不可靠的 "
-              "OS 调度噪声区，导致 track 跨运行 722/598/578×（±25%）无法对外。"
+              "OS 调度噪声区，导致 track 跨轮 722/598/578×（±25%）无法对外。"
               "RTF 是比值、与步数无关，拉长墙钟只降噪不改定义。"
               "**旧 v1 方法凭证的 RTF 行不作对外数字**，仅留作方法演进证据。",
               "",
@@ -1074,15 +1165,27 @@ def render_md(payload: dict, cred_name: str) -> str:
               "说明取帧路径（而非物理）是 SimpleCore live 的主要瓶颈——已作为优化候选上报。",
               ""]
     if "crossrun" in m and m["crossrun"].get("presets"):
-        L += ["## ⑥ 跨运行核对（同机多轮独立采集，对外引用取保守值）", "",
-              "| preset | 采集轮数 | 各轮 RTF median | **对外引用值** | 跨运行波动 | 全为非空闲采 |",
-              "|---|---|---|---|---|---|"]
+        L += ["## ⑥ 跨轮核对（同机多轮独立采集，对外引用取各轮较低值）", "",
+              "| preset | 采集轮数 | 各轮 RTF median | **对外引用值** | 跨轮波动 | 全为非空闲采 | 负载可比性(⑫) | 剔除旧方法样本 |",
+              "|---|---|---|---|---|---|---|---|"]
         for p, r in m["crossrun"]["presets"].items():
+            lc = r.get("load_comparability") or {}
+            ex = r.get("excluded_samples") or []
             L.append(f"| {p} | {r['runs']} | " +
                      " / ".join(f"{v:g}×" for v in r["rtf_median_values"]) +
                      f" | **{r['rtf_external_claim']}×** | ±{r['rtf_spread_pct']}% | "
-                     f"{r['all_runs_non_idle']} |")
+                     f"{r['all_runs_non_idle']} | {lc.get('status')} "
+                     f"({lc.get('reason','')}) | {len(ex)} 条 |")
         L += ["", f"> 引用规则：{m['crossrun']['rule']}", ""]
+        _ex_all = [(p, e) for p, r in m["crossrun"]["presets"].items()
+                   for e in (r.get("excluded_samples") or [])]
+        if _ex_all:
+            L += ["", "> **已剔除、不参与对外数字的历史样本**（方法不同分布，仅作方法演进证据）：",
+                  ">", ""]
+            L += [f"> - `{e['credential']}` {p}：RTF {e['rtf_median']}× "
+                  f"（`{e['method_version']}`）" for p, e in _ex_all]
+            L += ["", "> 剔除理由：这些凭证按固定 10s 仿真窗取样，track 单轮墙钟仅 "
+                  "13–19ms（噪声区），与当前 ≥2s 墙钟法不同分布，混池会把对外值拖偏。", ""]
     L += ["## 4. 诚实边界（对外表述必须带）",
           "",
           "1. **参考机型**：本机 Ryzen 7 8745HS / 16 逻辑核 / 38.4GB / 无独显 / "

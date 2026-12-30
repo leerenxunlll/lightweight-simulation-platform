@@ -308,21 +308,37 @@ try {
   //    前置同 REAL_WS：这台机器要能 import lulusim（serve 自己探测解释器）
   // =========================================================================
   if (REAL_WS) {
+    // 要验的 preset 名单（缺省三选；隔离环境缺 quad 时 VERIFY_PRESETS=so101,track 即回退两选）。
+    // 断言不硬编码数量：注册表/选择器都按这份配置动态核对。
+    const vPresets = (process.env.VERIFY_PRESETS || 'so101,track,quad')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    // 每个 preset 的画面预期（艾皮安答复的实况：track=b7 无几何；quad=机体+4 桨盘基本体有几何）
+    const PRESET_EXPECT = {
+      so101: { geom: 'pos' },                       // 机械臂：11 body / 53 geom
+      track: { geom: 0, gray: 'gray' },             // SimpleCore 车：无可见几何 → 占位 + 灰度面板
+      quad: { geom: 'pos' },                         // MuJoCo 真动力学四旋翼（承诺带可见 geom）
+    };
     const livePort = nextPort();
-    const liveP = nextPort(), liveP2 = nextPort();
+    const presetPorts = vPresets.map(() => nextPort());  // 随机端口，不碰老板在用的 8675/8676
     const serveLive = spawnNode(SERVE, {
       PORT: String(livePort),
-      LIVE_PRESETS: `so101=${liveP},track=${liveP2}`,   // 用随机端口，不碰老板在用的 8675
+      LIVE_PRESETS: vPresets.map((p, i) => `${p}=${presetPorts[i]}`).join(','),
     }, 'serve-with-live', ['--with-live']);
-    // serve 在 listen 前完成拉起/探测（两个 python 进程冷启动 + import mujoco），给足余量
-    const pf2 = await waitHttp(`http://127.0.0.1:${livePort}/api/preflight`, null, 60000).catch(() => null);
+    // serve 在 listen 前完成拉起/探测（python 进程冷启动 + import mujoco），给足余量
+    const pf2 = await waitHttp(`http://127.0.0.1:${livePort}/api/preflight`, null, 90000).catch(() => null);
     let pres = null;
     try { pres = await (await fetch(`http://127.0.0.1:${livePort}/api/presets`)).json(); } catch { /* 起失败 */ }
-    check('一条命令 `node serve.mjs --with-live`：/api/presets 返回注册表（不硬编码名单）',
+    check(`一条命令 \`node serve.mjs --with-live\`：/api/presets 注册表 = 配置名单（${vPresets.join('/')}），全 running 且 by=serve`,
       !!pf2 && !!pres && pres.with_live === true
-      && pres.presets.length === 2 && pres.presets.every((p) => p.running && p.by === 'serve')
+      && pres.presets.length === vPresets.length
+      && vPresets.every((p) => pres.presets.some((x) => x.preset === p && x.running && x.by === 'serve'))
       && pres.failed.length === 0,
       { preflight: !!pf2, presets: pres?.presets, failed: pres?.failed, python: pres?.python });
+    // 后端 presets 注册表透传（c7f25fb）：前端自动发现的数据源，quad 落地后此处应含第三项
+    check('/api/presets 透传后端 /health.presets（注册表非前端硬编码，quad 自动可见）',
+      Array.isArray(pres?.server_presets) && pres.server_presets.length >= vPresets.length
+      && vPresets.every((p) => pres.server_presets.includes(p)),
+      { server_presets: pres?.server_presets, configured: vPresets });
     if (pres?.presets?.length) {
       const BASE2 = `http://127.0.0.1:${livePort}`;
       const openPreset = async (preset) => {
@@ -334,32 +350,46 @@ try {
         await wait(1500);
         return { page: p, errs };
       };
-      // so101：有几何、正常渲染
-      const { page: p1, errs: e1 } = await openPreset('so101');
-      await p1.screenshot({ path: path.join(SHOTS, 'live-06-preset-so101.png') });
-      check('preset=so101（serve 自拉的服务）：连上、scene 有可见几何、0 协议错',
-        await p1.evaluate(() => window.__live.link.state === 'open'
-          && window.__live.preset === 'so101' && window.__live.visibleGeom > 0
-          && window.__live.errors.length === 0) && e1.length === 0,
-        { errs: e1, snap: await p1.evaluate(() => ({ preset: window.__live.preset, geom: window.__live.visibleGeom, states: window.__live.states })) });
-      // track：无可见几何 → 占位 + 灰度面板 + 控制可用（b7 缺口的客户可见化）
-      const { page: p2, errs: e2 } = await openPreset('track');
-      await p2.screenshot({ path: path.join(SHOTS, 'live-07-preset-track.png') });
-      const t2 = await p2.evaluate(() => ({
-        preset: window.__live.preset, geom: window.__live.visibleGeom,
-        noGeom: document.querySelector('#noGeomMask').classList.contains('show'),
-        gray: document.querySelector('#grayPanel').classList.contains('show'),
-        sensors: window.__live.lastSensors, errors: window.__live.errors, states: window.__live.states,
-        opts: [...document.querySelectorAll('#presetSel option')].length,
-      }));
-      check('preset=track（SimpleCore 小车）：连上、2 body、无几何占位 + 灰度面板有读数、0 协议错',
-        t2.preset === 'track' && t2.geom === 0 && t2.noGeom === true && t2.gray === true
-        && t2.sensors?.key === 'gray' && t2.errors.length === 0 && e2.length === 0,
-        { ...t2, errs: e2 });
-      // 切 preset = 带 ?preset= 重载：选择器存在且非禁用（说明 /api/presets 接上了）
+      const pages = [];
+      for (let i = 0; i < vPresets.length; i++) {
+        const preset = vPresets[i];
+        const exp = PRESET_EXPECT[preset] ?? {};
+        const { page, errs } = await openPreset(preset);
+        await page.screenshot({ path: path.join(SHOTS, `live-0${6 + i}-preset-${preset}.png`) });
+        const s = await page.evaluate(() => ({
+          preset: window.__live.preset, geom: window.__live.visibleGeom,
+          bodies: window.__live.scene?.bodies?.length, states: window.__live.states,
+          errors: window.__live.errors,
+          // 首帧时延单列（yan-api 建议：preset_scene 冷编译对 quad 可能明显；苏算子 RTF 分栏可套）
+          firstSceneMs: window.__live.link?.firstSceneMs ?? null,
+          firstStateMs: window.__live.link?.firstStateMs ?? null,
+          noGeom: document.querySelector('#noGeomMask').classList.contains('show'),
+          gray: document.querySelector('#grayPanel').classList.contains('show'),
+          sensors: window.__live.lastSensors,
+          opts: [...document.querySelectorAll('#presetSel option')].length,
+        }));
+        const parts = [];
+        let ok = s.preset === preset && s.errors.length === 0 && errs.length === 0 && s.bodies >= 1;
+        parts.push(`连上且 preset=${preset}、body≥1、0 协议错/0 pageerror`);
+        if (exp.geom === 'pos') { ok = ok && s.geom > 0; parts.push('有可见几何正常渲染'); }
+        if (exp.geom === 0) {
+          ok = ok && s.geom === 0 && s.noGeom === true && s.gray === true
+            && s.sensors?.key === exp.gray;
+          parts.push(`无几何占位 + ${exp.gray} 传感器面板（b7 客户可见化）`);
+        }
+        check(`preset=${preset}（serve 自拉真后端）：${parts.join(' + ')}`,
+          ok, { ...s, errs });
+        check(`preset=${preset} 首帧时延有读数（open→scene / open→state，冷编译监控）`,
+          typeof s.firstSceneMs === 'number' && s.firstSceneMs >= 0
+          && typeof s.firstStateMs === 'number' && s.firstStateMs >= s.firstSceneMs,
+          { firstSceneMs: s.firstSceneMs, firstStateMs: s.firstStateMs });
+        pages.push({ page, preset, s });
+      }
+      // 选择器选项数 = 配置 preset 数（说明读的是 /api/presets 注册表而非写死）
       check('preset 选择器可读（选项来自 /api/presets，非硬编码）',
-        t2.opts === 2, { opts: t2.opts });
-      await p1.close(); await p2.close();
+        pages.every(({ s }) => s.opts === vPresets.length),
+        { opts: pages.map(({ s }) => s.opts), want: vPresets.length });
+      for (const { page } of pages) await page.close();
     }
     // 收尾：/api/shutdown 要带走自己 spawn 的子进程（不留孤儿占端口）
     const ports = (pres?.presets ?? []).map((p) => p.port);

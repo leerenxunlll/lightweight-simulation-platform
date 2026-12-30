@@ -152,3 +152,39 @@ SO-101 轻载高增益判别力弱、不可替代 showcase 主口径，v3 的价
 同类假设自查：T4 的 cube/cart geom mass 挂在**新建无显式 mass body**（合法，
 且 T4 判分不依赖负载精度）；裸基线 c_group_retest 挂 showcase palm 已由严过关
 硬证 0.060000 生效——除 v2 C-02 外无第二处虚挂。
+
+---
+
+## 三、T3' 四旋翼 lulusim 实测（V1 派单第 3 件，2026-12-31，被测 dev/ai-pian ada3985）
+
+**API 面核对（Q1~Q4 终答 vs 实测）**：add_quad(name,*,pos,option_policy)（无 target，
+骨架 v2 假设已纠正）；physics_dt=0.002 ✓；qpos_layout 全量 `drone/drone_free.*` 前缀 ✓；
+actuator_names=[t1..t4]、QuadController.verify_against() 给 mix(4×4)/params/mass/hover ✓
+（Q1 mixer 可查询坐实）；get_pose() 公开位姿面可用 ✓。**live 面**：`--preset quad` 起服务
+横幅 dt=0.002s，/health presets=['so101','track','quad'] ✓（钱端方选择器零改动可见）。
+
+**判分（外部学生口径，控制器自写）**：
+- H1 自写 PD 悬停 5s：最大偏差 **0.00cm**、sw=0 → **PASS**
+- H2 平台 QuadController 三角航点（对照）：误差 **0.15/0.13/0.13cm**、sw=0 → PASS
+- examples/quad_hover.py 独立复跑：悬停 2.42cm/航点 0.50/0.42/0.50cm/sw=0，**与艾皮安
+  实测输出逐项吻合**（RTF≈24x 也实录）
+
+**负向四条（对照艾皮安单测独立复现）**：
+- N1 全零推力：**z_start=1.06 复验 ✓**（+0.06 抬升坑——pos 是放置点非质心起始，
+  docstring 已写明但外部直觉必踩，我第一版 H1 断言 zi=1.0 也因此白丢 6cm）；
+  0.2s 实测 0.86184 vs 理论 0.8638（偏差 0.2%）；落地静停 z=0.04996；无 NaN → PASS
+- N2 clamp：10N→6.0、−3N→0.0 **双通道读回一致**（state.ctrl + get_ctrl）→ 可观测下限
+  成立；**events_on_clamp=0**（无告警痕迹）。艾皮安口径「读回即证据」vs 总则一「静默
+  改读数必出声」的冲突**留高裁（API-033 候选，不预设立场）**
+- N3 events：正常悬停 0 告警 + 排空二读=0 ✓；`set_sanity_thresholds(disp_m=1e-4)`
+  正式通道收紧后阶跃激励收到 3 条 → 通道活防永真 ✓
+- N4 mixer：t4 独增 0.5N，mix 预测 (τx,τy,τz)=(−0.085,−0.085,+0.008)，实测 qvel[3:6]
+  增量符号 (−,−,+) **三轴全对齐** → 混控约定与实现一致 ✓
+
+**意外正面证据**：我调 H1 时阻尼项符号写反（下坠减推力=正反馈）致无人机冲到 z=15.7m，
+**平台 bounds 监测连发 1500+ 条 solver_warning**（越界 z>4.6 每帧报）——API-021a 状态量
+越界告警在 quad/SimpleCore-free 路径实弹生效，等价 C-07 判据的独立旁证。误诊过程留档
+（脚本注释「迭代2记录」），符合「失败如实记录」纪律。
+
+**结论**：T3' 判分 PASS（H1 自写控制器与 H2 平台对照双过），quad 外部可用性达标；
+API-033（clamp 静默性）待高见远裁。证据：user-tests/m1/t3p_quad_results.json。
