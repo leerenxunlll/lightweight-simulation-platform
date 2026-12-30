@@ -1,0 +1,7 @@
+{
+  "result_json": "result_json.json",
+  "commit_sha": "7d35ba25023b78b5bfe8dc58872da0345bd044c0",
+  "palm_trajectory": "tcp_trajectory.jsonl",
+  "palm_steady_error_mm": 0.0,
+  "load_case_kp300_1200_60g": "so101 lulusim default ctrlrange kp, load 60g tag"
+}

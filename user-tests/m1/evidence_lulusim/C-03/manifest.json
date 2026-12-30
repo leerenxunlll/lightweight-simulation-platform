@@ -1,0 +1,6 @@
+{
+  "result_json": "result_json.json",
+  "commit_sha": "7d35ba25023b78b5bfe8dc58872da0345bd044c0",
+  "negative_rejected_or_recompiled": true,
+  "qfrc_gravcomp_physical_check": true
+}
