@@ -34,6 +34,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import statistics
@@ -88,16 +89,23 @@ def load_env_and_bg():
 
 
 # ---------------------------------------------------------------- ① RTF（离线）
-def measure_rtf(presets, repeats: int, sim_seconds: float, warmup_s: float) -> dict:
+RTF_METHOD_VERSION = "v2-wall-target"     # v1 = 固定 10s 仿真窗（快场景墙钟仅
+#                                          13–19ms，落在自家 §2.3 判定的噪声区）
+
+
+def measure_rtf(presets, repeats: int, min_sim_seconds: float,
+                wall_target: float) -> dict:
     """同 seed 离线步进：RTF = 仿真秒/墙钟秒，median 为主口径。
 
     每 preset 独立子进程（内存/引擎状态隔离，与 D-04 基线同法）。
+    **每轮墙钟目标 ≥ wall_target 秒**（v2 方法修正，见 _v1_rtf_worker 文档）：
+    RTF 是比值与步数无关，拉长窗口只降 OS 调度噪声、不改变定义。
     """
     results = {}
     for p in presets:
         probe = subprocess.run(
             [sys.executable, str(HERE / "_v1_rtf_worker.py"), p,
-             str(repeats), str(sim_seconds), str(warmup_s)],
+             str(repeats), str(min_sim_seconds), str(wall_target)],
             cwd=str(ROOT), capture_output=True, text=True)
         if probe.returncode != 0:
             tail = (probe.stderr or probe.stdout or "").strip().splitlines()[-3:]
@@ -105,7 +113,8 @@ def measure_rtf(presets, repeats: int, sim_seconds: float, warmup_s: float) -> d
             # 「preset 尚未实现」不是错误，是**上游未交付**——三张表统一判
             # not_available，避免同一 preset 在 rtf 表记 error、live 表记
             # not_available（复核方会当成数据不一致来问）。
-            unknown = ("未知 preset" in detail) or ("可用：" in detail)
+            unknown = ("未知 preset" in detail) or ("可用：" in detail) \
+                or ("构建失败" in detail) or probe.returncode == 3
             results[p] = {
                 "status": "not_available" if unknown else "error",
                 "returncode": probe.returncode,
@@ -122,28 +131,47 @@ def measure_rtf(presets, repeats: int, sim_seconds: float, warmup_s: float) -> d
         meds = [n / w for n, w in zip(r["steps"], walls)]
         best = max(meds)
         med = statistics.median(meds)
+        spread_pct = round((max(meds) - min(meds)) / med * 100, 1)
         results[p] = {
             "status": "ok",
             "engine": r["engine"], "engine_version": r["engine_version"],
             "physics_dt": r["physics_dt"], "seed": r["seed"],
-            "sim_seconds_per_trial": sim_seconds, "repeats": repeats,
-            "warmup_seconds": warmup_s,
+            "method_version": RTF_METHOD_VERSION,
             "steps_per_trial": r["steps"],
+            "sim_seconds_per_trial": r["sim_seconds_per_trial"],
+            "wall_target_seconds": r["wall_target_seconds"],
+            "min_sim_seconds": r["min_sim_seconds"],
+            "probe_rate": r["probe_rate"],
+            "calib_rate": r.get("calib_rate"),
+            "wall_target_met": r.get("wall_target_met"),
+            "wall_target_miss_by": r.get("wall_target_miss_by"),
+            "repeats": repeats,
             "wall_seconds_trials": [float(w) for w in walls],
+            "wall_seconds_trials_min": round(min(walls), 4),
             "steps_per_s_median": round(med, 1),
             "steps_per_s_best": round(best, 1),
             "rtf_median": round(med * r["physics_dt"], 2),
             "rtf_best": round(best * r["physics_dt"], 2),
+            "rtf_spread_pct": spread_pct,
+            "rtf_trials": [round(m * r["physics_dt"], 2) for m in meds],
             "us_per_step_median": round(1e6 / med, 2),
             "peak_working_set_mb": r.get("peak_working_set_mb"),
             "rss_after_mb": r.get("rss_after_mb"),
             "hash_sha256_1trial": r.get("hash_sha256"),
-            "note": "RTF=仿真秒/墙钟秒；median 口径，best 仅作参考",
+            "note": ("RTF=仿真秒/墙钟秒；median 为主口径，best 仅作参考。"
+                     f"每轮墙钟 {min(walls):.2f}–{max(walls):.2f}s"
+                     + (f"（未达 {wall_target:g}s 目标，差 "
+                        f"{r.get('wall_target_miss_by')}s，噪声偏大）"
+                        if not r.get("wall_target_met") else
+                        f"（≥{wall_target:g}s 目标达标）")
+                     + f" 轮间波动 {spread_pct}%。"
+                     "代表长时间连续步进的稳态吞吐，非「跑 10 秒任务」的单次耗时"),
         }
         print(f"[rtf] {p}: RTF median {results[p]['rtf_median']}× "
               f"(best {results[p]['rtf_best']}×)  {results[p]['steps_per_s_median']:,.0f} steps/s "
-              f"engine={r['engine']}")
-    return {"unit": "rtf=x_sim/t_wall, steps/s", "presets": results}
+              f"engine={r['engine']}  轮墙钟 {min(walls):.2f}-{max(walls):.2f}s")
+    return {"unit": "rtf=x_sim/t_wall, steps/s",
+            "method_version": RTF_METHOD_VERSION, "presets": results}
 
 
 # ---------------------------------------------------------------- ② live 推帧
@@ -449,6 +477,7 @@ def cross_run_summary(current: dict) -> dict:
     if not CREDS.exists():
         return {"presets": {}, "note": "无历史凭证可汇总"}
     acc = {}
+    skipped_other = {}          # 方法版本不同的样本：只记录，绝不混池
     for f in sorted(CREDS.glob("v1_numbers_*.json")):
         try:
             d = json.loads(f.read_text(encoding="utf-8"))
@@ -458,9 +487,21 @@ def cross_run_summary(current: dict) -> dict:
         for p, r in rtf.items():
             if r.get("status") != "ok":
                 continue
+            mv = r.get("method_version")
+            if mv != RTF_METHOD_VERSION:
+                # v1（固定仿真窗）与 v2（墙钟目标）不是同分布：前者 track 单轮
+                # 墙钟仅 13–19ms，被 OS 调度噪声主导。跨运行聚合必须按方法版本
+                # 切分，否则"外部引用值 = 各轮较低值"会被废弃方法拖偏。
+                skipped_other.setdefault(p, []).append({
+                    "credential": f.name, "rtf_median": r.get("rtf_median"),
+                    "method_version": mv or "v1-fixed-window(未标注)",
+                    "reason": "方法版本与当前不一致，仅作方法演进证据，不参与聚合"})
+                continue
             acc.setdefault(p, []).append({
                 "credential": f.name,
                 "rtf_median": r.get("rtf_median"),
+                "method_version": mv,
+                "wall_target_met": r.get("wall_target_met"),
                 "steps_per_s_median": r.get("steps_per_s_median"),
                 "cpu_before": ((d.get("background_load") or {}).get("before") or {})
                               .get("cpu_percent"),
@@ -475,15 +516,20 @@ def cross_run_summary(current: dict) -> dict:
             continue
         out[p] = {
             "runs": len(rows),
+            "method_version": RTF_METHOD_VERSION,
             "rtf_median_values": vals,
             "rtf_external_claim": round(min(vals), 1),      # 口径⑧：取较低值
             "rtf_spread_pct": round((max(vals) / min(vals) - 1) * 100, 1),
             "all_runs_non_idle": all(r.get("idle") is False for r in rows),
+            "excluded_samples": skipped_other.get(p, []),
             "detail": rows,
         }
     return {"presets": out,
-            "rule": ("对外引用值 = 各轮 median 的较低值（QA-M1-LIB-001 v1.4 口径⑧）；"
+            "rule": (f"仅聚合 method_version=={RTF_METHOD_VERSION} 的样本；"
+                     "对外引用值 = 各轮 median 的较低值（QA-M1-LIB-001 v1.4 口径⑧）；"
                      "spread 为跨运行波动，非回归"),
+            "excluded_methods": {p: v for p, v in skipped_other.items()
+                                 if p not in out},
             "current_credential": current.get("source_credential")}
 
 
@@ -618,11 +664,34 @@ def render_consumer(payload: dict) -> dict:
                 f"可重算审计面 output/v1-perf-numbers.json；"
                 f"HEAD {payload.get('head_commit','?')} / main "
                 f"{(payload.get('main_at_collection') or {}).get('remote_origin_main','?')}；"
+                f"测量代码 sha256 "
+                f"{(payload.get('measure_code_sha256') or {}).get('v1_release_numbers.py','?')}"
+                f"/worker "
+                f"{(payload.get('measure_code_sha256') or {}).get('_v1_rtf_worker.py','?')}；"
                 f"background_load CPU before/after "
                 f"{((payload.get('background_load') or {}).get('before') or {}).get('cpu_percent')}/"
                 f"{((payload.get('background_load') or {}).get('after') or {}).get('cpu_percent')}"
                 f"（idle_condition_met="
                 f"{(payload.get('background_load') or {}).get('idle_condition_met')}）"}
+    return out
+
+
+def measure_code_sha256() -> dict:
+    """把**测量代码本身**的内容哈希写进凭证。
+
+    为什么必须有：`head_commit` 只能说明仓库版本，说不清"这份数字是哪个版本的
+    脚本算出来的"。我这次改 v2 计时方法时脚本还未提交，凭证记的是
+    `88659ed-dirty`——复核方按该 SHA 检出会拿到**旧的 v1 worker**，复跑必然对
+    不上数字。光标 dirty 等于没标。所以直接对测量三件套取 sha256：只要内容
+    一致，无论 dirty 与否都可复现；提交后再以 commit SHA 为准双重锚定。
+    """
+    out = {}
+    for f in ("v1_release_numbers.py", "_v1_rtf_worker.py", "attribute_rtf.py"):
+        p = HERE / f
+        try:
+            out[f] = hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+        except Exception as e:            # pragma: no cover
+            out[f] = f"unreadable: {e}"
     return out
 
 
@@ -633,8 +702,12 @@ def main() -> int:
     ap.add_argument("--only", default="all",
                     choices=["all", "rtf", "live", "coldstart", "wheel", "attribution"])
     ap.add_argument("--repeats", type=int, default=5, help="RTF 轮数（D-04 口径 ≥5）")
-    ap.add_argument("--sim-seconds", type=float, default=10.0, help="RTF 单轮仿真窗（秒）")
-    ap.add_argument("--warmup", type=float, default=0.5, help="RTF 预热仿真秒")
+    ap.add_argument("--sim-seconds", dest="min_sim_seconds", type=float, default=10.0,
+                    help="RTF 单轮仿真窗下限（秒，与 D-04 基线 10s 窗可比）")
+    ap.add_argument("--wall-target", type=float, default=2.0,
+                    help="RTF 每轮**墙钟**目标秒（v2 方法核心，默认 2.0）。"
+                         "第一版误把 --warmup 传成该参数导致窗口退化成毫秒级，"
+                         "已修正；<0.5 会退化进 §2.3 判定的 OS 调度噪声区，勿调小")
     ap.add_argument("--steps", type=int, default=10000, help="归因 A/B 段每轮物理步数")
     ap.add_argument("--small", type=int, default=3000, help="归因 C/D/E 段每轮物理步数")
     ap.add_argument("--live-seconds", type=float, default=60.0,
@@ -684,7 +757,9 @@ def main() -> int:
                     "workspace": str(ROOT),
                     "branch_commit": _git_rev()},
         "params": {"presets": presets, "repeats": args.repeats,
-                   "sim_seconds": args.sim_seconds, "warmup_seconds": args.warmup,
+                   "min_sim_seconds": args.min_sim_seconds,
+                   "wall_target_seconds": args.wall_target,
+                   "rtf_method_version": RTF_METHOD_VERSION,
                    "live_seconds": args.live_seconds, "hz": args.hz,
                    "rate": args.rate, "cold_runs": args.cold_runs,
                    "attr_steps": args.steps, "attr_small": args.small,
@@ -695,7 +770,7 @@ def main() -> int:
     }
     if args.only in ("all", "rtf"):
         payload["measures"]["rtf"] = measure_rtf(
-            presets, args.repeats, args.sim_seconds, args.warmup)
+            presets, args.repeats, args.min_sim_seconds, args.wall_target)
     if args.only in ("all", "live"):
         payload["measures"]["live"] = measure_live(
             presets, args.live_seconds, args.hz, args.rate,
@@ -724,6 +799,7 @@ def main() -> int:
     # main 有合并导致标注与实际被测内容错位。
     payload["main_at_collection"] = _main_sha()
     payload["head_commit"] = _git_rev()
+    payload["measure_code_sha256"] = measure_code_sha256()
 
     CREDS.mkdir(parents=True, exist_ok=True)
     cred = CREDS / f"v1_numbers_{utc_stamp()}.json"
@@ -851,6 +927,7 @@ def _main_sha() -> dict:
 
 
 def render_md(payload: dict, cred_name: str) -> str:
+    cs = payload.get('measure_code_sha256') or {}
     m = payload["measures"]
     bl = payload["background_load"]
     L = ["# V1（0.1.0）对外性能数字 —— 实测快照",
@@ -864,24 +941,49 @@ def render_md(payload: dict, cred_name: str) -> str:
          f"- 执行条件：采集前 CPU {bl['before'].get('cpu_percent')}%，后 "
          f"{bl['after'].get('cpu_percent')}%，`idle_condition_met="
          f"{str(bl['idle_condition_met']).lower()}`（空闲凭证属条件项，见 §4）",
+         f"- 被测代码：分支 HEAD `{payload.get('head_commit','?')}`；采集时 main "
+         f"`{(payload.get('main_at_collection') or {}).get('remote_origin_main','?')}`"
+         f"（与 HEAD 的 merge-base "
+         f"`{(payload.get('main_at_collection') or {}).get('merge_base_with_HEAD','?')[:7]}`）",
+         "- 测量代码 sha256（前16位；HEAD 带 `-dirty` 时以此锚定可复现版本）："
+         f"`{cs.get('v1_release_numbers.py','?')}`（主脚本）/ "
+         f"`{cs.get('_v1_rtf_worker.py','?')}`（RTF worker）/ "
+         f"`{cs.get('attribute_rtf.py','?')}`（归因脚本）",
          ""]
     if "rtf" in m:
         L += ["## ① RTF / 吞吐（离线，同 seed，median 口径）", "",
-              "| preset | 引擎 | RTF median | RTF best | steps/s median | 单步 µs median | 峰值工作集 MB |",
-              "|---|---|---|---|---|---|---|"]
+              "| preset | 引擎 | RTF median | RTF best | 轮间波动 | steps/s median | 单步 µs median | 每轮墙钟 s | 单轮仿真 s | 峰值工作集 MB |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
         for p, r in m["rtf"]["presets"].items():
             if r.get("status") != "ok":
-                L.append(f"| {p} | — | 待补测 | — | — | — | {r.get('status')}: "
+                L.append(f"| {p} | — | 待补测 | — | — | — | — | — | — | {r.get('status')}: "
                          f"{r.get('detail','preset 未实现')[:60]} |")
                 continue
+            w = r.get("wall_seconds_trials") or [0]
             L.append(f"| {p} | {r['engine']} | **{r['rtf_median']:,.1f}×** | "
-                     f"{r['rtf_best']:,.1f}× | {r['steps_per_s_median']:,.0f} | "
-                     f"{r['us_per_step_median']} | {r.get('peak_working_set_mb')} |")
+                     f"{r['rtf_best']:,.1f}× | {r.get('rtf_spread_pct')}% | "
+                     f"{r['steps_per_s_median']:,.0f} | {r['us_per_step_median']} | "
+                     f"{min(w):.2f}–{max(w):.2f} | "
+                     f"{r.get('sim_seconds_per_trial', 0):,.0f} | "
+                     f"{r.get('peak_working_set_mb')} |")
         okp = [r for r in m["rtf"]["presets"].values() if r.get("status") == "ok"]
-        L += ["", f"> 口径：RTF=仿真秒/墙钟秒，median 为主、best 仅参考；每轮 "
-              f"{payload['params']['sim_seconds']:g}s 仿真窗 × "
-              f"{payload['params']['repeats']}，每 preset 独立子进程。"
-              f"{' 单步 µs 见 C 列换算。' if okp else ''}", ""]
+        nmet = sum(1 for r in okp if r.get("wall_target_met"))
+        L += ["", f"> **方法版本 `{m['rtf'].get('method_version', '?')}`**："
+              f"RTF=仿真秒/墙钟秒，median 为主、best 仅参考；每轮**墙钟目标 ≥"
+              f"{payload['params'].get('wall_target_seconds', 2):g}s**"
+              f"（达标 {nmet}/{len(okp)}），仿真窗下限 "
+              f"{payload['params'].get('min_sim_seconds', 10):g}s，每轮重建全新场景，"
+              f"每 preset 独立子进程 × {payload['params']['repeats']} 轮。",
+              "",
+              "> 为什么改方法：第一版按固定 10s 仿真窗取步数，track 单轮墙钟仅 "
+              "13–19ms，正好落在 `spike/perf-baseline/REPORT.md` §2.3 已判定不可靠的 "
+              "OS 调度噪声区，导致 track 跨运行 722/598/578×（±25%）无法对外。"
+              "RTF 是比值、与步数无关，拉长墙钟只降噪不改定义。"
+              "**旧 v1 方法凭证的 RTF 行不作对外数字**，仅留作方法演进证据。",
+              "",
+              "> 诚实声明：拉长墙钟后单轮仿真时间达百秒~千秒级，本表代表**该场景"
+              "长时间连续步进的稳态吞吐**，不是「跑 10 秒任务」的单次耗时；"
+              "后者用 `单轮仿真 s ÷ RTF` 换算。", ""]
     if "live" in m:
         L += ["## ② live 推帧（`python -m lulusim.live` + 真 WS 客户端）", "",
               "| preset | 采样窗 s | 帧数(实测fps) | 物理步数 | 达成倍速 | tick p50/p95/p99 (ms) | 帧到达 p50/p95 (ms) | ack p50/p95 (ms) | seq 单调 | events |",
