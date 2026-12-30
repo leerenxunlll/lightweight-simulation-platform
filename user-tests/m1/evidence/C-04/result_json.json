@@ -1,0 +1,17 @@
+{
+  "case": "C-04",
+  "commit_sha": "4242ec2fdfbbef51d8811c551425f6c0be1910bb",
+  "env": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.14",
+    "cpu": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "time_utc": "2026-12-30T11:31:26Z",
+    "numpy": "2.6.0",
+    "mujoco": "4.2.0"
+  },
+  "criteria": "QA-M1-LIB-001 v1.6",
+  "home_key_exists": false,
+  "contact_min_dist_mm": null,
+  "arm_table_pairs": [],
+  "verdict": "FAIL"
+}
