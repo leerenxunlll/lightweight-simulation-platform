@@ -1,6 +1,6 @@
 # V1 发布验收报告（初版）—— 外部客户视角
 
-- 报告编号：QA-V1-ACCEPT-001 **（终版 v2 —— quad 转正式 + DOC-01 复验，覆盖初版门禁结论）**
+- 报告编号：QA-V1-ACCEPT-001 **（终态 v3 —— §13 QS3 关闭复验通过，V1 可发布待拍板 tag）**
 - 测试人：严过关（测试与交付部）
 - 被测载体：初版 main **c9f4ad6**；终版补录段 main **033dbc5**（含 quad 13adaa2←ada3985、文档面 c2a9c4d、钱端方 7c0f312、yan-api 453d7d0；worktree `qa-v1-verify` 纯 commit 态）
 - 执行日期：2026-12-30（UTC）
@@ -13,7 +13,7 @@
 |---|---|---|
 | ① | live 服务端口占用修复复验 | **通过** |
 | ② | so101 抓放 / track 循迹两条 preset 客户工作流 | **通过（附已知限制）** |
-| ③ | 发布门禁初版结论 | **整改后可发布（当前不放行，两条文档门禁）** |
+| ③ | 发布门禁初版结论 | ~~整改后可发布（当前不放行，两条文档门禁）~~ → **终态：V1 可发布（待老板拍板 tag），见 §13** |
 | PENDING | quad 相关（#37 T3 补跑、V1 quad 工作流、C-05 归属） | ~~待 quad 合 main 当天转正式~~ → **已全部转正，见终版补录 §8–§11** |
 
 ## 2. 用例统计（全部真实执行，无预设 PASS）
@@ -173,3 +173,40 @@ quad 合入 main 后按字面跑 quickstart 块3，报错性质从占位期 Attr
 `tests/m1/evidence_qa/C-07-T3QUAD/`：result_json.json（15 checks，tested_commit=033dbc5）、manifest.json、solver_warning_events.jsonl（注入段）、quad_hover_live_8697.log（demo live 全量原件）、demo_live_ws_check.log（8698 首轮 WS 连证）。
 `qs_main_0/1/2.py` 逐字提取（qa-v1-verify）+ 块3 TypeError 原文留档（修复后复验基线）。
 初版 §1–§7 全部维持有效（c9f4ad6→033dbc5 间 live/quickstart 面仅增量 quad，无回归）。
+
+---
+
+# §13 QS3 关闭复验（终态，main@adccda0）
+
+## 13.1 复验执行（2026-12-30，CTO 合入 2b24ae8/f68faa4 后）
+
+载体：qa-v1-verify `git pull` → **adccda0**（含 QS3 修复链 + 我的验收分支已合入；tracked 零脏）。quickstart 代码块以同一正则逐字重提取（块数 3→4，新增惯用式片段），逐块执行：
+
+| 块 | 文档预期输出 | 复跑实测 | 判定 |
+|---|---|---|---|
+| 块0 arm（抓放预备） | home tcp [0.207, 0.012, 0.41] / safe_descend / cube z=0.559 | **逐字一致** | 关闭防回归 ✓ |
+| 块1 car（循迹） | engine: simplecore \| t = 12 s / car pos=(-0.68, 0.50) 距中心线 0.001 m | **逐字一致** | 关闭防回归 ✓ |
+| 块2 drone（原 QS3 缺陷块） | engine: mujoco \| t = 18.0 s / pos = [1.2, 1.004, 1.0] / err(cm) = 0.42 | **逐字一致**（EXIT=0，无 TypeError；文档已声明收敛尾 1.003–1.004 区间，实得恰为文档值 1.004） | **DEF-V1-QS3 关闭** ✓ |
+| 块3 高度口径惯用式 | 说明性片段（无独立预期输出） | 语法有效 | 不计判定 |
+
+修复质量核查（非只跑通，还核了「诚实纪律」声明属实）：
+- `add_quad("drone", pos=(0,0,0))` 不再带 target ✓；航点由 `QuadController.step(target)` 给，注释明确「add_quad 无 target 参数」✓；
+- §3 头部标注「已合入 main（13adaa2），test_quad 12 例全绿，main 复跑逐字一致」+ 外部实测锚点（悬停 2.42cm / 航点 0.50/0.42/0.50cm / warn 0 / 2.011N）与我 §10 独立实测**逐位吻合** ✓；
+- quad_hover.py 预期输出块与我 8697 实跑原件比对：飞行判定行逐字一致，仅墙钟耗时行不同（1.38s vs 1.29s，RTF 20x/21x——性能波动非判据） ✓；
+- 「高度口径（外部实测第一坑）」把 pos=放置点非机体中心写进文档——正是我上轮 TypeError 案例暴露的认知坑，回填到位 ✓；
+- §4 三选 serve（so101/track/quad，6d743e7）+ LIVE_PRESETS 端口冲突改法 + 尾注「每段预期输出必须真实运行采集，禁止手改数字」 ✓。
+
+证据：`tests/m1/evidence_qa/V1/qs_close_rerun_adccda0.log`（三块全量输出）。
+
+## 13.2 门禁终态
+
+**V1 可发布（待老板拍板 tag）。**
+
+初版→终版→终态的挡路项全部关闭：DEF-V1-DOC-01 ✓（c2a9c4d）、DOC-02 ✓、DEF-V1-QS3 ✓（2b24ae8/f68faa4，本批复验）、C-05 注销 ✓（d44d57b）、C-07 T3 真车 15/15 转正 ✓、C-02 补证转全通过 ✓、已知限制 #6 解除 ✓（样本重算独立实证）。
+
+开放挂账（不挡 tag，随后续版本收口）：
+1. RELEASE-NOTES §3 第 1 条「无人机库内 API 未落地」表述与 quad 已落地不符——属文档回填节奏，我 QS3 整改单已发许清楚，待随 tag note 更新复认；
+2. D-04 历史基线（040751Z/040813Z）background_load 缺字段 → 夜采 (a) 重采后逐条翻转（挂苏算子，不挂 V1）；
+3. GLB 首跑需手动转换一次、paused 全局态、track 无 3D 几何、页面暂无控制按钮——四条已知限制随 RELEASE-NOTES 对外披露即合规。
+
+**签字行：三 preset（so101/track/quad）功能面零缺陷、客户文档面四条工作流逐字跑通、安全红线真因拦截、数字凭证可独立重算——测试部对 V1 tag 签字放行。—— 严过关 2026-12-30**
