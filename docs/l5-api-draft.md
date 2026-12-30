@@ -198,6 +198,36 @@ LulusimError
    spec（`set_gravcomp` 不提供数组路径，`path="model_array"` 显式拒绝），
    不得依赖数组可改性（G7「model 数组可变性分级表」的实测输入）。
 
+### 2.10 scene 消息 `assets` 出口（M1b 体验缺口①，已交付；**协议 §2.1 已有字段，不改冻结文本**）
+
+`sim.scene_message()["assets"]` 不再恒为空：
+
+```json
+[{"asset_id": "so101", "license": "Apache-2.0",
+  "license_url": "https://github.com/TheRobotStudio/SO-ARM100/blob/main/LICENSE",
+  "meshes": [{"name": "arm/base_motor_holder_so101_v1",
+              "url": "glb/base_motor_holder_so101_v1.glb", "triangles": 37540}, ...]}]
+```
+
+| 字段 | 取值来源 | 要点 |
+|---|---|---|
+| `meshes[].name` | 编译后 `mjModel` mesh 名（**带机器人命名空间前缀**） | 必须 == `bodies[].geoms[].mesh`——视口 `_makeGeom` 按名精确查表；丢前缀=整只手臂缺件 |
+| `meshes[].url` | L3 约定 `glb/<短名>.glb`（短名=去掉 `名/` 前缀，与 a5 转换器 `export_meshes` 产物同名）；前缀可用 `LULUSIM_MESH_URL_PREFIX` 覆盖 | 视口 `assetBaseUrl` 可再定基址；资产规格 asset-lod-policy「url 指向 GLB 天然支持按档切换，协议无需改动」 |
+| `meshes[].triangles` | `model.mesh_facenum[mid]`（A9 同源） | 面数预算审计 |
+| `license / license_url` | L3 从 `assets/vendor/<dir>/LICENSE` 原文**就地判定**（Apache-2.0 / MIT / BSD-3-Clause），url 与 a5 `KNOWN_LICENSES` 同值 | 判不出 → `ValueError`；查无资产 → `NameNotFoundError` 带可用名；**不猜不静默留空** |
+| 覆盖范围 | 仅被 `bodies[].geoms` 引用的 mesh（纯碰撞 mesh 不进包） | 出口防线：引用未被覆盖 / mesh 名重复 / 条目缺 url → `build_scene_msg` 抛 `ValueError`（拒产「视口静默缺件」的包） |
+| 无机器人场景 | `assets == []` | 不产空壳条目 |
+
+实测（so101 + cube）：17 mesh / 334,358 面；xarm7 15 / ur5e 20 / rebot_devarm 115；
+同资产两台机器人各自前缀 `a/` `b/` 共 34 条。`.simrec` 首行 scene 同源携带（录制即带，
+演示侧不再需要任何 bridge/patch 脚本）。测试：`tests_lulusim/test_assets_export.py`（16 例，含 4 条负向）。
+
+**取景（ground plane 拉远）判断**：协议 §2.1 **冻结，不加 camera/取景字段**（冻结纪律：
+未经架构师批准不得往 scene 消息加协议外键，`effective_option` 同理走 meta）。取景是
+**前端本地相机**（协议明文「相机为前端本地对象不随 scene 重建」）——所以修在消费端首帧
+自动取景：`_frameScene` 剔除地面 plane（`userData.isGroundPlane`）再算包围盒，
+并按视锥反解距离；不改协议、不改 scene 消息。
+
 ### 2.6 任务层原语（L4，M1b b5/b7，**草案不落码**）
 
 `robot.ik(target, frame="tcp"|"palm")`  默认 `"tcp"`（批复①e；`palm` 显式且
@@ -234,3 +264,6 @@ Handle 失效机制：`Handle.invalidated` + `check_valid()`（B14 负向用例�
   `Scene.save/load` 交付细节；G1「显式值不得被默认吞噬」口径；revision 初值=1。
 - v0.3（b3 交付时）：`set_gravcomp` 走 spec+recompile；新增 §2.8 按名迁移路径（b3/b6 共用）、
   §2.9 两条实测事实（step 后位置刷新、gravcomp 数组单向可改性，G7 输入）。
+- v0.4（M1b 体验缺口交付）：新增 §2.10 scene.assets 出口（协议已有字段填值：
+  name==geom.mesh 带前缀 / url=glb/短名.glb / triangles=mesh_facenum / license 就地判定 /
+  出口覆盖防线）；取景判断落字（协议冻结不加字段，修消费端首帧取景剔除 plane）。

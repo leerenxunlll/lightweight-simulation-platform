@@ -31,7 +31,7 @@ from ...core.types import (
 )
 from ..base import Handle
 
-from ...assets import assets_dir as _assets_dir
+from ...assets import asset_info, assets_dir as _assets_dir, mesh_url
 
 
 def _assets() -> Path:
@@ -515,6 +515,69 @@ class MuJoCoBackend:
             parent = int(m.body_parentid[b]) if b > 0 else None
             out.append({"id": b, "name": name if b > 0 else "world",
                         "parent": parent, "geoms": geoms, "joint": joint})
+        return out
+
+    def scene_assets(self, h: Handle) -> list[dict]:
+        """协议 §2.1 scene.assets 表（M1b assets 出口）：ghost-free 的 GLB 取件表。
+
+        结构（协议已有字段，**不改冻结文本**）：
+          [{"asset_id", "license", "license_url",
+            "meshes": [{"name", "url", "triangles"}]}]
+        - `name` == geom.mesh（**带机器人命名空间前缀**，如 `arm/base_so101_v2`）——
+          视口 `_makeGeom` 用 `assets[].meshes[].name` 按名查表，前缀丢了整只手臂缺件；
+        - `url` 走 L3 约定 `glb/<短名>.glb`（短名 = 去掉命名空间前缀，与 a5 转换器
+          `export_meshes` 的产物文件名一致）；
+        - `triangles` = 编译后 model.mesh_facenum（资产面数审计口径，A9 同源）。
+        只导出**被 body.geoms 引用的可见 mesh**（纯碰撞/未被引用的 mesh 不进包）。
+        """
+        h.check_valid()
+        sess: _Session = h.impl
+        m = sess.model
+        if not sess.robot_prefix:
+            return []                        # 场景无资产机器人（只有地面/桌/方块）
+        # 机器人场景名 → asset_id（mesh 前缀 == 机器人场景名）
+        name_to_asset = {e.name: e.asset_id for e in sess.scene.entities
+                         if e.kind == "robot"}
+        prefix_to_asset = {p.rstrip("/"): name_to_asset.get(nm)
+                           for nm, p in sess.robot_prefix.items()}
+        if any(v is None for v in prefix_to_asset.values()):
+            raise ValueError(f"robot_prefix 与场景实体不对应：{prefix_to_asset}")
+        per_asset: dict[str, list[dict]] = {}
+        seen: set[tuple[str, str]] = set()
+        for b in range(m.nbody):
+            for g in range(m.ngeom):
+                if m.geom_bodyid[g] != b:
+                    continue
+                if int(m.geom_type[g]) != int(mujoco.mjtGeom.mjGEOM_MESH):
+                    continue
+                mid = int(m.geom_dataid[g])
+                mname = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_MESH, mid)
+                if not mname:
+                    mname = f"mesh{mid}"
+                ns = mname.split("/", 1)[0] if "/" in mname else ""
+                aid = prefix_to_asset.get(ns)
+                if aid is None:
+                    raise ValueError(
+                        f"mesh geom 名 {mname!r} 无命名空间前缀对应机器人实体"
+                        f"（可用：{sorted(prefix_to_asset)}）——assets 表无法归属")
+                if (aid, mname) in seen:
+                    continue
+                seen.add((aid, mname))
+                info = asset_info(aid)     # 查无资产/判不出许可 → 显式报错
+                per_asset.setdefault(aid, []).append({
+                    "name": mname,
+                    "url": mesh_url(aid, mname),
+                    "triangles": int(m.mesh_facenum[mid]),
+                })
+        out = []
+        for aid in sorted(per_asset):        # 顺序确定性（可复现）
+            info = asset_info(aid)
+            out.append({
+                "asset_id": aid,
+                "license": info["license"],
+                "license_url": info["license_url"],
+                "meshes": per_asset[aid],
+            })
         return out
 
     def layouts(self, h: Handle) -> tuple[list[str], list[str]]:

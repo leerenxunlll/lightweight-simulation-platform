@@ -98,13 +98,20 @@ class Sim:
 
         生效求解参数（G1）不进 scene 消息（不动冻结协议）——走 .simrec meta
         的 `effective_option` 或 sim.effective_option 属性查询。
+
+        assets（协议 §2.1 已有字段）：`[{"asset_id","license","license_url",
+        "meshes":[{"name","url","triangles"}]}]`——由后端 scene_assets() 提供
+        （MuJoCo 侧从编译后模型 mesh 表导出，name == geom.mesh 带命名空间前缀）。
         """
         bodies = self._backend.scene_bodies(self._handle)
         ql, vl = self._backend.layouts(self._handle)
+        fn = getattr(type(self._backend), "scene_assets", None)
+        assets = fn(self._backend, self._handle) if fn is not None else []
         msg = build_scene_msg(
             self.scene, engine=self.engine_name, bodies=bodies,
             qpos_layout=ql, qvel_layout=vl,
-            revision=self._handle.revision, scene_id=self._scene_id)
+            revision=self._handle.revision, scene_id=self._scene_id,
+            assets=assets)
         self._scene_id = msg["scene_id"]
         return msg
 
