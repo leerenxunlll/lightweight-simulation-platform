@@ -1,0 +1,10 @@
+{
+  "case": "M1L-C-01/02/03/04 终裁独立重跑（严过关）",
+  "conclusion": "通过",
+  "criteria": "QA-M1-LIB-001 v1.7",
+  "commit_sha": "4d37f16aa72d2f83e38e455e77e2e4691de419df",
+  "result_json": "result_json.json",
+  "scope": "C-01/02/03/04 主口径+加测（C-02 含 showcase 带载主口径4项；C-05 证据未交待验证；C-07 另目录 ba80cf3）",
+  "key_findings": "yan-api lulusim证据C-02带载60g虚挂（向显式mass body加geom mass被聚合忽略,实测总质量差0.0000）→该证据判无效,我改用子body路径复跑得0.0600;showcase主口径 ON 1.03mm/OFF 7.75mm/空载7.06mm 带载差硬证",
+  "note": "独立重跑载体=qa-cgroup-verify worktree @ main 4d37f16；判据升 v1.7（口径⑧errata+R-01选A⑫+负载假挂审计项）"
+}

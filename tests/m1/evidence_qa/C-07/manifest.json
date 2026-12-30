@@ -1,0 +1,38 @@
+{
+  "case": "M1L-C-07 (RERUN by 严过关)",
+  "conclusion": "通过",
+  "criteria": "QA-M1-LIB-001 v1.6",
+  "commit_sha": "4bd15e9f60a80b3f548670a4a166bde2ddced88b",
+  "result_json": "result_json.json",
+  "solver_warning_events_file": "solver_warning_events.jsonl",
+  "dual_value_fields": {
+    "threshold": {
+      "disp_m": 1.0,
+      "speed_mps": 50.0,
+      "bounds": [
+        -6.0,
+        6.0,
+        -6.0,
+        6.0,
+        -1.0,
+        3.8
+      ]
+    },
+    "violations": [
+      {
+        "kind": "bounds",
+        "axis": "z",
+        "measured": 8.79975475,
+        "threshold": 3.8,
+        "excess": 4.99975475
+      }
+    ],
+    "position_m": [
+      0.45,
+      0.35,
+      8.79975475
+    ]
+  },
+  "t3_pass_full_zero_warnings": "PENDING(quad preset 未交付=任务#37;等效正常工况0告警三条见 result_json A5)",
+  "note": "本目录=测试部独立重跑证据(非研发交付证据);commit_sha=被测代码态4bd15e9与result_json一致;t3真车对照待#37补"
+}
