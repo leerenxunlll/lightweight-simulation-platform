@@ -1,6 +1,6 @@
 # MJCF → three.js 转换器预验证报告（真实机械臂资产）
 
-- 文档编号：**FE-CONVERT-001 v1.2**（v1.0 经架构师评审**通过**并独立复核；v1.1 补 geom 索引基准澄清 + g4 JSON 三档同构 + 裁决落盘索引；v1.2 修复 UR5e bench 凭证覆盖回归 + verify.js 权限分离防呆，见 §6 第 10 项）
+- 文档编号：**FE-CONVERT-001 v1.3**（v1.0 经架构师评审**通过**并独立复核；v1.1 补 geom 索引基准澄清 + g4 JSON 三档同构 + 裁决落盘索引；v1.2 修复 UR5e bench 凭证覆盖回归 + verify.js 权限分离防呆，见 §6 第 10 项；v1.3 增 **§11 M1 a5 转换器工程化** + 四资产回归 CI 断言 + license_url 自动推断修复，见 §6 第 11 项）
 - 撰写：钱端方（研发与架构部 · 前端）
 - 日期：2026-12-30
 - 任务：**#26** UR5e MJCF→three.js 转换器只读预验证（架构师批准先行，不等资产内部管线）
@@ -60,7 +60,7 @@
 |---|---|---|---|---|
 | UR5e | `universal_robots_ur5e`（Menagerie） | **BSD-3-Clause** | ROS Industrial Consortium / Universal Robots | [LICENSE](https://github.com/google-deepmind/mujoco_menagerie/blob/main/universal_robots_ur5e/LICENSE) |
 | SO-101 | `robotstudio_so101`（TheRobotStudio） | **Apache-2.0** | The Robot Studio | [LICENSE](https://github.com/TheRobotStudio/SO-ARM100/blob/main/LICENSE) |
-| rebot | `seeed_rebot_devarm`（Seeed Studio） | **MIT** | Seeed Studio | [LICENSE](https://github.com/Seeed-Studio/rebot/blob/main/LICENSE) |
+| rebot | `seeed_rebot_devarm`（Seeed Studio） | **MIT** | Seeed Studio | [LICENSE](https://github.com/google-deepmind/mujoco_menagerie/blob/main/seeed_rebot_devarm/LICENSE) |
 
 > 许可口径更正记录：我在任务初期把 Menagerie UR5e 误写为 Apache-2.0，经架构师纠正为 **BSD-3-Clause**，已 curl 核实原文。本报告按纠正后口径书写。
 > 资产文件取自艾皮安 worktree `lulu-wt-ai/assets/vendor/`（其 manifest.json 有逐文件 sha256）。我另做过 UR5e 20/20 OBJ 完整性校验 PASS——起因是我自行并行 curl 下载时 13/20 文件被截断（如 `shoulder_0.obj` 966KB vs 远端 2.9MB），改用本地 vendor 后解决。
@@ -290,6 +290,8 @@ ASSET-SPEC-001 v1.4.1 把 group4 排除在 A9/A10 预算外。SO-101 有 **3 件
 | 9 | `g4_closeup.py` 改三档循环时的落盘 | 我把 `json.dump` 那行连带替换掉了，脚本只 print 不写文件 → 归档 JSON 停留旧单档结构，与报告三档表格不同构。**评审时被架构师发现**（他从 PNG 独立重算才确认数据真实）。v1.1 已补回写文件并验证 views 三档。教训：改循环体时确认落盘语句未被吞掉，产出后须回读校验结构而非只看 stdout。 |
 | 10 | verify.js 无 `--bench` 回归**整文件覆盖** `results_ur5e/results.json` | 修绝对路径 bug（c2ac65a）后我跑了一次无 `--bench` 的回归验证修复生效，但结尾 `fs.writeFileSync(results.json)` 是无条件整文件覆盖，`results.bench` 为空数组照样落盘 → **6 工况原始凭证 + 满帧 check 条目被清空**（§4.1 UR5e 六行唯一凭证）。**架构师复核 c2ac65a 时拦下**（so101/rebot/multi4 完好，唯 ur5e 丢）。修复（v1.2）：①真实重跑 `--bench` 出新数据（2026-12-30，六工况全 59.8 FPS 全 PASS，溯源见 §4.1）②verify.js 采**权限分离**（与艾皮安对齐的方案 B）：无 `--bench` 只写 `results_verify.json`，`results.json` 仅由真实 bench 运行产生；另加双保险——bench 运行若 0 工况产出则拒写并落 `results_bench_failed.json`。两条路径均实测回归：无 bench 运行前后凭证 sha256 不变，bench 运行正常写入带 `mode`/`generated_at`。**空 bench 拒写分支由架构师单元级实证通过**（8a2c263 复核：三分支测试——空 bench→results_bench_failed.json 且凭证不变、校验→results_verify.json 且凭证不变、正常 6 工况→results.json 合法更新，全部通过；其首版测试脚本自身因比较时机错误误报 FAIL，修正后全过——「测试代码也要被测试」，与本清单教训同族）。教训：**自动化写入必须保护增量数据——「校验工具重跑」与「凭证产出」是两种权限，不可共用一个写入路径**。此为团队第三次同族坑（gravcomp「读回≠生效」、g4 JSON「产出≠落盘」、本次「重跑覆盖凭证」），架构师已列为 M1 管线通用约束，本修复为样板之一。 |
 
+| 11 | a5 工程化回归的 `license_url` 传参缺失 + 缓存键不含元数据 | 四资产回归（主理人代跑）抽查发现五组 `out_*_v2` 的 `stats.json` / `scene.assets[0]` 里 `license_url` 全为空串——原因是我被安全策略拦下那次没有跑完整的 `--license-url` 传参，工程化 CLI 默认 `""`，把「未传参」静默写成「无许可链接」。**根因与 §6 第 9/10 项同族：默认值 ≠ 真实值，缺省不得静默落盘为有效数据**。附带暴露第二个缺陷：`compute_cache_key` 原只哈希依赖文件与口径参数，**asset_id / license / license_url 不在键里**——即使补了参数，缓存命中仍会 `SKIP` 输出旧的空 url 产物（静默错误）。修复（v1.3）：①`KNOWN_LICENSES` 注册表 + `resolve_license()`：显式入参优先，省略时按资产自动推断（so101/ur5e/rebot/xarm7 四条 URL 已联网核实可达）②缓存键纳入 asset_id/license/license_url（改元数据必重转）③补单测 `test_license_auto_resolved_non_empty` + CI 断言「license_url 非空」+ 自校准篡改用例④五组产物全部重转并核验 `scene.assets[0].license_url == stats.license_url` 非空。同时联网核实发现**原报告 §1.1 的 rebot 许可链接 `Seeed-Studio/rebot` 为 404**，已更正为 Menagerie 对应目录（诚实更正：错误出处是我的记录，不是本次引入） |
+
 另有两次命令被本机安全策略拦截（转换器首次重跑、g4_closeup 首跑），按纪律**未重试也未走等价替代**，报主理人在正常环境代跑；代跑产物我已核对并纳入本报告。
 
 ---
@@ -374,6 +376,9 @@ group4 功能件（另计，不占预算）：SO-101 **3 件 / 9,338 面**；UR5
 | `spike/asset-convert/test/verify.js` | 自动化验证：数值校验 + 6 工况帧率矩阵 + 对比截图 + 投影采样导出。自带极简静态服务（不依赖 python http.server） |
 | `spike/asset-convert/test/compare_projection.py` | 投影级一致性比对（§3.2 判据） |
 | `spike/asset-convert/test/g4_closeup.py` | group4 三档视距开关差异实测（§5.2） |
+| `spike/asset-convert/mjcf_convert/` | **a5 工程化转换器包**（`python -m mjcf_convert` 与 `convert()` 库入口同一实现）。详见 §11 |
+| `spike/asset-convert/test/test_mjcf_convert.py` | a5 单测 11 例（A13 / 双口径 / 缓存键 / 错误处理 / 许可推断 / META 自校准） |
+| `spike/asset-convert/test/assert_ci.py` | **四资产回归 CI 断言**（读归档 JSON 内容判定；`--self-test` 自校准） |
 
 ### 8.2 复现命令
 
@@ -402,6 +407,20 @@ MJCF_DIR=<vendor>/universal_robots_ur5e python test/compare_projection.py out_ur
 
 # 5. group4 视觉取舍
 python test/g4_closeup.py <vendor>/robotstudio_so101 ./results_g4
+
+# 6. a5 工程化入口（v1.3，与上面等价，许可元数据可省略自动推断）
+python -m mjcf_convert <vendor>/robotstudio_so101 ./out_so101_v2 --asset-id so101
+python -m mjcf_convert <vendor>/seeed_rebot_devarm ./out_rebot_v2 --asset-id rebot
+python -m mjcf_convert <vendor>/ufactory_xarm7 ./out_xarm7_v2 --asset-id xarm7
+python -m mjcf_convert <vendor>/universal_robots_ur5e ./out_ur5e_v2 --asset-id ur5e
+python -m mjcf_convert <vendor>/robotstudio_so101 ./out_so101_g4_v2 --asset-id so101 --include-group4
+# 相同参数再跑一次 → 打印 SKIP（需 --cache-file 缓存清单）
+python -m mjcf_convert <vendor>/universal_robots_ur5e ./out_ur5e_v2 --asset-id ur5e --cache-file convert_cache.json
+
+# 7. 单元测试 + CI 断言（含 META 自校准）
+python -W error::ResourceWarning test/test_mjcf_convert.py
+python test/assert_ci.py
+python test/assert_ci.py --self-test
 ```
 
 ### 8.3 结果产物
@@ -411,6 +430,8 @@ python test/g4_closeup.py <vendor>/robotstudio_so101 ./results_g4
 - `results_{ur5e,so101,rebot}/`：results.json（**bench 原始凭证**，仅 `--bench` 运行产生，含 GPU 字符串与逐工况数据）、results_verify.json（无 `--bench` 校验运行的独立产物，不触碰凭证）、verify_geom_result.json、projection_compare.json、three_{home,front}.png、three_proj_{home,front}.json
 - `results_multi4/`：4 台 SO-101 压测
 - `results_g4/`：三档视距开关对比图 + g4_closeup_report.json
+- `out_*_v2/`（五组：so101 / rebot / xarm7 / ur5e / so101_g4）：a5 工程化转换产物，JSON/PNG 入库、GLB 不入库
+- `results_*_v2/`（五组）：three 侧校验归档（verify_geom_result / projection_compare / results_verify / three_*.png / three_proj_*.json）；**均为 mode=verify 的校验产物，不触碰 bench 凭证**
 
 > GLB 与 PNG 属大文件（三资产 GLB 合计约 23MB）。入库策略见 §9。
 
@@ -469,12 +490,96 @@ python test/g4_closeup.py <vendor>/robotstudio_so101 ./results_g4
 
 1. MuJoCo Menagerie UR5e LICENSE（BSD-3-Clause）：https://github.com/google-deepmind/mujoco_menagerie/blob/main/universal_robots_ur5e/LICENSE
 2. SO-ARM100 LICENSE（Apache-2.0）：https://github.com/TheRobotStudio/SO-ARM100/blob/main/LICENSE
-3. Seeed rebot LICENSE（MIT）：https://github.com/Seeed-Studio/rebot/blob/main/LICENSE
+3. Seeed rebot LICENSE（MIT，Menagerie 对应目录）：https://github.com/google-deepmind/mujoco_menagerie/blob/main/seeed_rebot_devarm/LICENSE（原写 `Seeed-Studio/rebot` 仓库经联网核实 **404**，v1.3 已更正）
 4. MuJoCo 文档 · XML Reference（mesh 编译与 inertia 帧、geom group 语义）：https://mujoco.readthedocs.io/en/stable/XMLreference.html
 5. MuJoCo 文档 · Programming（`mjModel.mesh_vert` / `mesh_pos` / `mesh_quat`、`mjData.geom_xmat`）：https://mujoco.readthedocs.io/en/stable/programming/
 6. three.js 0.170.0（MIT）：https://github.com/mrdoob/three.js
 7. 内部：ASSET-SPEC-001 v1.4.1（`dev/gao-jianyuan` a0329c2）、ARCH-SNAP-001 v1.0-frozen（ea0d653）、`docs/asset-lod-policy.md`（fc2f9c9）、`docs/m1-api-contract-checklist.md` §5.2、FE-VIEWPORT-001 v1.1（2b384e3）
 8. 内部协同：艾皮安 asset_check.py 口径修订（1e89678）、资产收录（2af3b82）
+9. 联网核实（2026-12-30，逐条 WebFetch 读 LICENSE 原文）：三资产上游 LICENSE 页面均可达并核对许可类型；原记录的 rebot 链接 `Seeed-Studio/rebot` 为 **Page not found（404）**，已改为 Menagerie 对应目录（§1.1 / §10 第 3 条）
+
+---
+
+## 11. M1 a5 转换器工程化 + 四资产回归 CI 断言（v1.3 新增）
+
+### 11.1 交付物
+
+| 路径 | 说明 |
+|---|---|
+| `spike/asset-convert/mjcf_convert/` | a5 工程化包（`__init__` / `__main__` / `cli` / `converter`），`__version__ = 0.1.1` |
+| `spike/asset-convert/test/test_mjcf_convert.py` | 单测 11 例（A13 GLB 顶点 = 编译 `mesh_vert` 逐点 <1e-6、双口径数值、协议形状、缓存键稳定与敏感、STL 二进制负向回归、g4 不占预算、三类错误处理、license 自动推断、META 自校准） |
+| `spike/asset-convert/test/assert_ci.py` | **CI 断言脚本**：读归档 JSON 内容判定（不信退出码），含 `--self-test` META 自校准 |
+| `spike/asset-convert/out_*_v2/` | 四资产 + g4 版工程化重转产物（scene / state_home / stats / verify_geom / camera_{home,front} / framing / native_*.png；GLB 不入库） |
+| `spike/asset-convert/results_*_v2/` | 五组 three 侧校验归档（verify_geom_result / projection_compare / results_verify / three_*.png / three_proj_*.json） |
+
+入口：`python -m mjcf_convert <model_dir> <out_dir> [--asset-id X] [--include-group4] [--cache-file cache.json]`（与原型 `convert_mjcf.py` 参数兼容；原型文件保留作历史凭证）。
+
+### 11.2 工程化增量（与原型逐项对比）
+
+1. **可编程入口** `convert(...)`：CLI 与库共用同一实现，失败抛 `ConvertError(stage, message)`（stage ∈ input / compile / mesh），不静默产出半成品。
+2. **内容寻址缓存键** `compute_cache_key`：入口 XML + 递归依赖（`<include file>` / `<mesh file>`，含 meshdir）内容 sha256 + 口径参数（g4 / keyframe / 离屏缓冲）+ 转换器版本 + **asset_id / license / license_url**；relpath 正斜杠 + 排序保证跨调用稳定；二进制 STL 只入键不解析。`--cache-file` 键未变打印 `SKIP（缓存命中 …）` 返回 0。
+3. **原子产出**：全部产物先写 staging 临时目录，成功后 `os.replace` 整体替换 out_dir；半途失败不留残骸。工作副本 XML 用 tempfile 且 finally 清理（不污染 vendor）。
+4. **资源管理**：全部文件读写上下文管理，单测以 `-W error::ResourceWarning` 运行通过。
+5. **许可元数据自动推断** `resolve_license`：显式入参优先；省略时按 `KNOWN_LICENSES` 注册表（so101 / ur5e / rebot / xarm7，URL 均已联网核实）补齐，避免 `license_url` 空串落盘。
+6. **stats 双口径 v1.5**：geom 实例主判定 + mesh 去重并列 + `scene_primitives`（world 直属）单列 + `A10_asset_only_*` + `functional_group4_*` 另列不占预算；A9 改 LOD1 触发参考值（ARCH-LOD-001 v1.1）。
+
+### 11.3 四资产工程化回归（本机真实运行，2026-12-30）
+
+重转命令（在 `spike/asset-convert` 下，`<vendor>` = `assets/vendor`）：
+
+```
+python -m mjcf_convert <vendor>/robotstudio_so101   ./out_so101_v2     --asset-id so101
+python -m mjcf_convert <vendor>/seeed_rebot_devarm ./out_rebot_v2     --asset-id rebot
+python -m mjcf_convert <vendor>/ufactory_xarm7     ./out_xarm7_v2     --asset-id xarm7
+python -m mjcf_convert <vendor>/robotstudio_so101   ./out_so101_g4_v2  --asset-id so101 --include-group4
+python -m mjcf_convert <vendor>/universal_robots_ur5e ./out_ur5e_v2   --asset-id ur5e
+```
+
+| 资产 | nbody / ngeom | A9 实例面 | A9 去重面 | A10 子件 | mesh/基本体 | 单 body 最大 | g4 | license / license_url | GLB |
+|---|---|---|---|---|---|---|---|---|---|
+| so101 | 9 / 51 | **401,340** | 325,020 | 21 | 18 / 3 | 4 | 0 | Apache-2.0 / ✔ 非空 | 7.4 MB |
+| rebot | 11 / 116 | **267,066** | 267,066 | 24 | 23 / 1 | 4 | 0 | MIT / ✔ 非空 | 6.1 MB |
+| xarm7 | 16 / 21 | **86,191** | 86,191 | 17 | 15 / 2 | 2 | 0 | BSD-3-Clause / ✔ 非空 | 2.0 MB |
+| ur5e | 8 / 30 | **121,783** | 121,783 | 21 | 20 / 1 | 4 | 0 | BSD-3-Clause / ✔ 非空 | 9.6 MB |
+| so101_g4 | 9 / 51 | 401,340 | 325,020 | 21 | 18 / 3 | 4 | **3（9,338 面）** | Apache-2.0 / ✔ 非空 | 7.7 MB |
+
+数值与契约 v1.4.1 基线表**逐项一致**（§7.1 表）。xArm7 为本次新增第四资产（预验证期未做 three 侧校验）。
+
+### 11.4 three 侧回归结果（五组全 PASS）
+
+| 组 | 校验 geom 数 | max_pos_err_m | max_rot_err | 投影点数（home / front） | 最大像素偏差 | 结论 |
+|---|---|---|---|---|---|---|
+| so101_v2 | 21 | 0 | 0 | 1152 / 1152 | 0.0000px | PASS |
+| rebot_v2 | 24 | 0 | 0 | 1472 / 1472 | 0.0000px | PASS |
+| xarm7_v2 | 17 | 0 | 0 | 960 / 960 | 0.0000px | PASS |
+| ur5e_v2 | 21 | 0 | 0 | 1280 / 1280 | 0.0000px | PASS |
+| so101_g4_v2 | 24 | 0 | 0 | 1344 / 1344 | 0.0000px | PASS |
+
+每组三条 check 全过（逐 geom 位姿 / draw call 与三角面统计 / 运行期无 JS 错误），`results_verify.json` 带 `mode:"verify"` 溯源字段。**bench 凭证（`results.json`）本次未触碰**——五组均以无 `--bench` 校验模式运行，写入独立 `results_*_v2/results_verify.json`（权限分离纪律）。
+
+### 11.5 CI 断言（读归档 JSON 内容，不信退出码）
+
+`test/assert_ci.py` 判据（`docs/asset-spec-ai-pian.md` §5.2）：
+
+| 判据 | 阈值 | 五组实测 |
+|---|---|---|
+| 逐 geom 世界位姿（位置） | ≤ 1e-4 m | 0 |
+| 逐 geom 世界位姿（旋转矩阵元素） | ≤ 1e-4 | 0 |
+| 投影级一致性（两视角各采样点） | ≤ 1 px | 0.0000 px |
+| A9 / A10 统计与契约 v1.4.1 基线 | 精确值 | 全一致 |
+| 归档自洽 | out/verify_geom geom 数 = three 侧校验行数；results_verify 三条 check 全 pass；mode=verify；errors=[] | 全过 |
+| 许可元数据 | license / license_url 非空 | 全过 |
+
+**运行结果**：`python test/assert_ci.py` → 5/5 PASS（退出 0）；`python test/assert_ci.py --self-test` → 5 个篡改样本全部被报出（pos 超差 5e-4 / 投影超差 3.7px / check FAIL / A9 基线漂移 999 / license_url 空串），原始样本通过 → **META 自校准通过**。
+
+**CI 配置文件不在本次范围**：仓库 main 上无 `.github/workflows` 等 CI 配置（`git ls-tree origin/main` 确认），本次交付的是**可挂 CI 的断言脚本 + 归档 JSON**；把脚本接进 CI 流水线留给 M1 测试/打包项（契约 1.8）。断言源是归档 JSON，CI 无需重跑渲染即可判定（渲染侧由 `verify.js` + `compare_projection.py` 产出归档）。
+
+### 11.6 本次修复的自身缺陷（见 §6 第 11 项）
+
+1. `license_url` 传参缺失 → 五组 `out_*_v2` 曾落盘为空串（主理人代跑抽查发现）；已加 `KNOWN_LICENSES` 自动推断 + 键含许可字段，重转后全非空，并补单测 `test_license_auto_resolved_non_empty` + CI 断言。
+2. 缓存键原不含 asset_id/license → 改了元数据仍会缓存命中 SKIP 输出旧值；已把三者纳入键并加断言 `k4/k5` 验证敏感。
+3. 报告中 rebot 许可链接原指向 `Seeed-Studio/rebot`（404）→ 联网核实后更正为 Menagerie 对应目录。
+4. 单测 `test_bad_xml_compile_error` 用裸 `open().write()` 触发 ResourceWarning → 改为上下文管理。
 
 ---
 
@@ -485,3 +590,4 @@ python test/g4_closeup.py <vendor>/robotstudio_so101 ./results_g4
 | v1.0 | 2026-12-30 | 首版。三资产转换预验证 + 编译帧变换根因与修正 + 两级数值一致性判据（含新增投影级）+ LOD0 帧率 30 组工况 + 4 台多机压测 + group4 三档视距取舍 + A9/A10 v1.4.1 审计表 + 弃用方法诚实记录 |
 | v1.1 | 2026-12-30 | 评审通过后收尾。①新增 §7.1.1 geom 索引基准澄清（scene.xml 含 floor 致 +1，非导出偏移，实测两入口对比确证）②`g4_closeup_report.json` 重跑为 views 三档结构 + 固化 `geom_index_basis`（修脚本落盘被吞缺陷，记入 §6 第 9 项）③新增 §9.3 架构师四项裁决与独立复核证据、A13 红线条款、契约工时下调 8.25–12.75 |
 | v1.2 | 2026-12-30 | 证据回归修复（架构师复核 c2ac65a 拦下）。①UR5e bench 凭证真实重跑恢复（六工况全 59.8 FPS，§4.1 表按新凭证更新 P95 并附 sha256 溯源，git 0617de3 底版 sha256 存档）②verify.js 凭证保护：无 `--bench` 写独立 `results_verify.json`（权限分离，方案 B 与艾皮安对齐）+ 空 bench 拒写双保险，`mode`/`generated_at` 溯源字段；双路径实测回归③§6 失误清单第 10 项如实记录（团队第三次同族坑，M1「自动化写入必须保护增量数据」约束样板）。**复核放行补记**：架构师对 8a2c263 独立实测通过（真实重跑无 bench 验证凭证 sha256 逐字节不变 + 空 bench 拒写分支单元级三分支实证），放行合 main，方案 B 定为 M1 凭证写入规范样板 |
+| v1.3 | 2026-12-30 | M1 a5 转换器工程化。①新增 §11：工程化包交付、增量说明、四资产（+g4）真实重转回归、three 侧五组全 PASS（位姿 0 / 投影 0.0000px）、CI 断言脚本（读归档 JSON，含 META 自校准 5 篡改样本全被报出）②§6 第 11 项：`license_url` 空串 + 缓存键不含元数据的双缺陷修复（`KNOWN_LICENSES` 自动推断 + 键纳入 asset_id/license/url）③修正 §1.1 / §10 的 rebot 许可链接（原 404，联网核实后更正）；补「已联网核实」来源条④文档编号升 v1.3 |

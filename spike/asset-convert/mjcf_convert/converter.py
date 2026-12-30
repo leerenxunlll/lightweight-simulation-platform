@@ -32,6 +32,35 @@ SPEC_VERSION = "ASSET-SPEC-001 v1.5"
 PROTOCOL_VERSION = 1
 PRIM = {0: "plane", 2: "sphere", 3: "capsule", 5: "cylinder", 6: "box"}
 
+# 已知资产许可注册表（M1 回归遗漏修复：license_url 曾因未传参而为空）。
+# 每条 URL 均已联网核实可达并核对许可原文（2026-12-30）：
+#   so101 — Apache-2.0，TheRobotStudio/SO-ARM100 LICENSE
+#   ur5e  — BSD-3-Clause（ROS Industrial Consortium），menagerie 对应目录 LICENSE
+#   rebot — MIT（Seeed Studio），menagerie 对应目录 LICENSE
+#           （旧记录指向 Seeed-Studio/rebot 仓库实为 404，已更正）
+#   xarm7 — BSD-3-Clause（UFACTORY Inc.），menagerie 对应目录 LICENSE
+# 键为 model_dir basename 或 asset_id 的子串匹配（小写包含即可）。
+KNOWN_LICENSES = {
+    "so101": ("Apache-2.0", "https://github.com/TheRobotStudio/SO-ARM100/blob/main/LICENSE"),
+    "ur5e": ("BSD-3-Clause", "https://github.com/google-deepmind/mujoco_menagerie/blob/main/universal_robots_ur5e/LICENSE"),
+    "rebot": ("MIT", "https://github.com/google-deepmind/mujoco_menagerie/blob/main/seeed_rebot_devarm/LICENSE"),
+    "xarm7": ("BSD-3-Clause", "https://github.com/google-deepmind/mujoco_menagerie/blob/main/ufactory_xarm7/LICENSE"),
+}
+
+
+def resolve_license(model_dir: str, asset_id: str, license_id: str | None,
+                    license_url: str | None) -> tuple[str, str]:
+    """许可元数据缺省推断：显式入参优先，未给则按已知资产表补齐（避免空 license_url 落盘）。"""
+    probe = f"{os.path.basename(model_dir.rstrip('/\\\\'))} {asset_id}".lower()
+    known = None
+    for key, pair in KNOWN_LICENSES.items():
+        if key in probe:
+            known = pair
+            break
+    lic = license_id or (known[0] if known else "BSD-3-Clause")
+    url = license_url or (known[1] if known else "")
+    return lic, url
+
 
 def _dump_json(obj, path, indent=1):
     with open(path, "w", encoding="utf-8") as f:
@@ -106,12 +135,16 @@ def _collect_dependencies(model_dir: str, entry_xml: str) -> list[str]:
 
 
 def compute_cache_key(model_dir: str, entry_xml: str, *, include_group4: bool,
-                      keyframe: int, offwidth: int = 1920, offheight: int = 1080) -> str:
+                      keyframe: int, offwidth: int = 1920, offheight: int = 1080,
+                      asset_id: str = "", license_id: str = "", license_url: str = "") -> str:
     """内容寻址缓存键：依赖文件 sha256 + 口径参数 + 转换器版本。
-    任一依赖内容或口径变化 → 键变化 → 管线须重转。"""
+    任一依赖内容或口径变化 → 键变化 → 管线须重转。
+    asset_id/license 也入键：它们落在 scene.json/stats.json 产物里，
+    改了就必须重转（否则缓存 SKIP 会输出旧元数据；M1 回归暴露的空 license_url 即此坑）。"""
     from . import __version__
     h = hashlib.sha256()
-    h.update(f"mjcf_convert/{__version__}|g4={include_group4}|key={keyframe}|off={offwidth}x{offheight}|".encode())
+    h.update(f"mjcf_convert/{__version__}|g4={include_group4}|key={keyframe}|off={offwidth}x{offheight}|"
+             f"asset={asset_id}|lic={license_id}|url={license_url}|".encode())
     # 路径规范化：relpath 统一正斜杠 + 排序，保证跨调用/跨平台键稳定
     entries = []
     for dep in _collect_dependencies(model_dir, entry_xml):
@@ -316,11 +349,12 @@ def build_stats(model, scene, rows, total_tris, asset_id, license_id, license_ur
     a10_asset_total = len(asset_geoms)
     a10_asset_max = max((sum(1 for g in b["geoms"] if is_budget(g))
                          for b in scene["bodies"][1:]), default=0)
+    from . import __version__
     return {
         "asset": asset_id, "license": license_id, "license_url": license_url,
         "mjcf": os.path.basename(src),
         "spec_version": SPEC_VERSION,
-        "converter_version": "mjcf_convert 0.1.0",
+        "converter_version": f"mjcf_convert {__version__}",
         "cache_key": cache_key,
         "nbody": int(model.nbody), "ngeom_total": int(model.ngeom),
         "visibility_rule": "geom_group not in {3,4}" + ("（本次含 group4 白名单）" if include_group4 else ""),
@@ -359,7 +393,7 @@ class ConvertResult:
 
 
 def convert(model_dir: str, out_dir: str, *, asset_id: str | None = None,
-            license_id: str = "BSD-3-Clause", license_url: str = "",
+            license_id: str | None = None, license_url: str | None = None,
             include_group4: bool = False, keyframe: int = 0,
             render: bool = True, offwidth: int = 1920, offheight: int = 1080,
             verbose: bool = True) -> ConvertResult:
@@ -367,13 +401,16 @@ def convert(model_dir: str, out_dir: str, *, asset_id: str | None = None,
 
     失败抛 ConvertError（带阶段）；成功时 out_dir 内产物完整（原子替换）。
     cache_key 供管线做内容寻址缓存：键未变可跳过重转。
+    license_id/license_url 未给时按 KNOWN_LICENSES 自动推断（避免空值落盘）。
     """
     model_dir = os.path.abspath(model_dir)
     out_dir = os.path.abspath(out_dir)
     asset_id = asset_id or os.path.basename(model_dir.rstrip("/\\"))
+    license_id, license_url = resolve_license(model_dir, asset_id, license_id, license_url)
     src = find_scene_xml(model_dir)
     cache_key = compute_cache_key(model_dir, src, include_group4=include_group4,
-                                  keyframe=keyframe, offwidth=offwidth, offheight=offheight)
+                                  keyframe=keyframe, offwidth=offwidth, offheight=offheight,
+                                  asset_id=asset_id, license_id=license_id, license_url=license_url)
     if verbose:
         print(f"[1] MJCF: {src}  cache_key={cache_key[:16]}…")
 

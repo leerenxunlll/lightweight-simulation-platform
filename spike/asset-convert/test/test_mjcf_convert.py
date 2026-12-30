@@ -19,7 +19,8 @@ VENDOR = os.environ.get("MJCF_VENDOR", "C:/Users/XUN/WorkBuddy/lulu-wt-ai/assets
 UR5E = os.path.join(VENDOR, "universal_robots_ur5e")
 
 from mjcf_convert import convert, ConvertError, find_scene_xml  # noqa: E402
-from mjcf_convert.converter import compute_cache_key, _collect_dependencies  # noqa: E402
+from mjcf_convert.converter import (compute_cache_key, _collect_dependencies,  # noqa: E402
+                                    resolve_license, KNOWN_LICENSES)
 
 
 @unittest.skipUnless(os.path.isdir(UR5E), f"vendor 不存在：{UR5E}")
@@ -71,12 +72,33 @@ class TestConvert(unittest.TestCase):
 
     def test_cache_key_stable_and_content_addressed(self):
         src = find_scene_xml(UR5E)
-        k1 = compute_cache_key(UR5E, src, include_group4=False, keyframe=0)
-        k2 = compute_cache_key(UR5E, src, include_group4=False, keyframe=0)
-        k3 = compute_cache_key(UR5E, src, include_group4=True, keyframe=0)
+        lic, url = resolve_license(UR5E, "ur5e", None, None)
+        kw = dict(include_group4=False, keyframe=0, asset_id="ur5e",
+                  license_id=lic, license_url=url)
+        k1 = compute_cache_key(UR5E, src, **kw)
+        k2 = compute_cache_key(UR5E, src, **kw)
+        k3 = compute_cache_key(UR5E, src, **{**kw, "include_group4": True})
+        k4 = compute_cache_key(UR5E, src, **{**kw, "asset_id": "other"})
+        k5 = compute_cache_key(UR5E, src, **{**kw, "license_url": "https://example.invalid/L"})
         self.assertEqual(k1, k2)          # 同内容同口径 → 同键
         self.assertNotEqual(k1, k3)       # 口径变 → 键变
+        self.assertNotEqual(k1, k4)       # asset_id 入键：元数据变 → 键变
+        self.assertNotEqual(k1, k5)       # license_url 入键（M1 回归暴露的空 url 坑）
         self.assertEqual(k1, self.result.cache_key)
+
+    def test_license_auto_resolved_non_empty(self):
+        # M1 回归代价：license_url 曾因未传参落盘为 ""；现应自动推断且非空
+        s = self.result.stats
+        self.assertEqual(s["license"], "BSD-3-Clause")
+        self.assertTrue(s["license_url"].startswith("https://github.com/"))
+        self.assertEqual(self.result.scene["assets"][0]["license_url"], s["license_url"])
+        # 显式入参优先于推断
+        with tempfile.TemporaryDirectory() as d:
+            r = convert(UR5E, os.path.join(d, "x"), asset_id="ur5e",
+                        license_id="MIT", license_url="https://example.org/L",
+                        render=False, verbose=False)
+        self.assertEqual(r.stats["license"], "MIT")
+        self.assertEqual(r.stats["license_url"], "https://example.org/L")
 
     def test_cache_key_binary_stl_no_crash(self):
         # 负向回归：SO-101 STL 二进制不得被当 XML 读（被拦运行暴露的真实 bug）
@@ -120,7 +142,8 @@ class TestErrorHandling(unittest.TestCase):
 
     def test_bad_xml_compile_error(self):
         with tempfile.TemporaryDirectory() as d:
-            open(os.path.join(d, "scene.xml"), "w").write("<mujoco><broken>")
+            with open(os.path.join(d, "scene.xml"), "w", encoding="utf-8") as f:
+                f.write("<mujoco><broken>")
             with self.assertRaises(ConvertError) as ctx:
                 convert(d, os.path.join(d, "out"), render=False, verbose=False)
             self.assertEqual(ctx.exception.stage, "compile")

@@ -1,0 +1,440 @@
+{
+ "asset": "xarm7",
+ "license": "BSD-3-Clause",
+ "license_url": "https://github.com/google-deepmind/mujoco_menagerie/blob/main/ufactory_xarm7/LICENSE",
+ "mjcf": "scene.xml",
+ "spec_version": "ASSET-SPEC-001 v1.5",
+ "converter_version": "mjcf_convert 0.1.1",
+ "cache_key": "2295db160fa70d8a073d65feba62426bcab797f38e914accbe9fce81841f1e06",
+ "nbody": 16,
+ "ngeom_total": 21,
+ "visibility_rule": "geom_group not in {3,4}",
+ "A9_triangles_instanced": 86191,
+ "A9_triangles_unique": 86191,
+ "A10_render_geoms_total": 17,
+ "A10_render_geoms_max_per_body": 2,
+ "A10_mesh_instances": 15,
+ "A10_primitive_instances": 2,
+ "scene_primitives": [
+  {
+   "geom_id": 0,
+   "name": "floor",
+   "kind": "plane"
+  },
+  {
+   "geom_id": 1,
+   "name": "geom1",
+   "kind": "cylinder"
+  }
+ ],
+ "A10_asset_only_total": 15,
+ "A10_asset_only_max_per_body": 1,
+ "functional_group4_geoms": 0,
+ "functional_group4_triangles_instanced": 0,
+ "functional_group4_names": [],
+ "mesh_count_exported": 15,
+ "total_triangles_exported": 86191,
+ "a9_mesh_table": [
+  {
+   "mesh": "link_base",
+   "triangles": 6094,
+   "vertices": 3021,
+   "glb_kb": 143.2,
+   "mesh_pos": [
+    -0.002330920659259287,
+    7.635029826604813e-05,
+    0.06466085765451927
+   ],
+   "mesh_quat": [
+    0.7246046052437065,
+    0.01893595760364894,
+    0.017714355710020627,
+    0.6886768452409484
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "link1",
+   "triangles": 3682,
+   "vertices": 1843,
+   "glb_kb": 87.4,
+   "mesh_pos": [
+    -0.0001418553332473717,
+    0.0074638475848720935,
+    -0.02711420915765274
+   ],
+   "mesh_quat": [
+    0.986119056423177,
+    -0.16602441735678528,
+    0.0022356170082898337,
+    -0.0003184603514531484
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "link2",
+   "triangles": 4510,
+   "vertices": 2257,
+   "glb_kb": 106.8,
+   "mesh_pos": [
+    -8.518079249929592e-05,
+    -0.09124548913785831,
+    0.04845536801044918
+   ],
+   "mesh_quat": [
+    0.4695845815665558,
+    0.8828865046045384,
+    -0.0012075725572434197,
+    0.0005315173216329178
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "link3",
+   "triangles": 4740,
+   "vertices": 2372,
+   "glb_kb": 112.2,
+   "mesh_pos": [
+    0.03116049140567881,
+    0.0020180908913441306,
+    -0.022566212798909326
+   ],
+   "mesh_quat": [
+    0.9348523986099498,
+    0.15439168733634234,
+    0.31362577048333284,
+    0.062073148650578225
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "link4",
+   "triangles": 4872,
+   "vertices": 2438,
+   "glb_kb": 115.2,
+   "mesh_pos": [
+    0.05894856993202059,
+    -0.07610492940771568,
+    0.04029048800181529
+   ],
+   "mesh_quat": [
+    0.4776985795576886,
+    0.8121449756381055,
+    0.3242692974185171,
+    0.08410724336257146
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "link5",
+   "triangles": 4580,
+   "vertices": 2292,
+   "glb_kb": 108.4,
+   "mesh_pos": [
+    -0.0001655187184941466,
+    0.0317918270067044,
+    -0.07229184425357928
+   ],
+   "mesh_quat": [
+    0.9894816276609918,
+    -0.14442320345631646,
+    0.0006865242892665212,
+    0.008220432419890934
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "link6",
+   "triangles": 7986,
+   "vertices": 3998,
+   "glb_kb": 188.3,
+   "mesh_pos": [
+    0.04899680629282065,
+    0.011248594145888224,
+    0.009047722000570012
+   ],
+   "mesh_quat": [
+    -0.11064781588812711,
+    0.7942664880759756,
+    0.09746310797835328,
+    0.5894054201836352
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "end_tool",
+   "triangles": 260,
+   "vertices": 132,
+   "glb_kb": 7.1,
+   "mesh_pos": [
+    3.414990570124057e-08,
+    -0.0014353044722618057,
+    -0.013516014737403683
+   ],
+   "mesh_quat": [
+    0.499495438724895,
+    0.5005040526239783,
+    -0.5004958221033706,
+    0.4995036857292172
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "base_link",
+   "triangles": 24227,
+   "vertices": 14412,
+   "glb_kb": 622.7,
+   "mesh_pos": [
+    -0.0013675229233029132,
+    0.00018071026834491093,
+    0.04590832027889004
+   ],
+   "mesh_quat": [
+    0.9993432284062335,
+    0.01782243993156829,
+    -0.03154927546692553,
+    0.0003401338038672792
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "left_outer_knuckle",
+   "triangles": 444,
+   "vertices": 218,
+   "glb_kb": 11.3,
+   "mesh_pos": [
+    -1.4052631968545723e-12,
+    0.017327455408127333,
+    0.015107390197117085
+   ],
+   "mesh_quat": [
+    0.48208286108926746,
+    0.8761256274324977,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "left_finger",
+   "triangles": 4852,
+   "vertices": 2426,
+   "glb_kb": 114.7,
+   "mesh_pos": [
+    1.4807638230787285e-05,
+    -0.015549807309776132,
+    0.02804009832933571
+   ],
+   "mesh_quat": [
+    0.6948176819307658,
+    0.12783906223327207,
+    -0.12892548558169764,
+    0.6958906395484853
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "left_inner_knuckle",
+   "triangles": 7324,
+   "vertices": 3656,
+   "glb_kb": 172.5,
+   "mesh_pos": [
+    2.8477884105528135e-05,
+    0.020923749786004916,
+    0.024802643949582728
+   ],
+   "mesh_quat": [
+    0.6645216208498079,
+    -0.24177680076942173,
+    0.24366226851741332,
+    0.6637647873560313
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "right_outer_knuckle",
+   "triangles": 444,
+   "vertices": 218,
+   "glb_kb": 11.3,
+   "mesh_pos": [
+    1.4052631968545723e-12,
+    -0.017327455408127333,
+    0.015107390197117085
+   ],
+   "mesh_quat": [
+    0.8761256274324977,
+    0.48208286108926746,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "right_finger",
+   "triangles": 4852,
+   "vertices": 2426,
+   "glb_kb": 114.7,
+   "mesh_pos": [
+    2.8375253863120926e-05,
+    0.015532154080302774,
+    0.0280085823887954
+   ],
+   "mesh_quat": [
+    0.6963784223555727,
+    -0.1295242094857729,
+    0.12745182033190391,
+    0.6942885607070988
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "mesh": "right_inner_knuckle",
+   "triangles": 7324,
+   "vertices": 3656,
+   "glb_kb": 172.5,
+   "mesh_pos": [
+    -3.4344207752627862e-06,
+    -0.020921964081834454,
+    0.024800978363780715
+   ],
+   "mesh_quat": [
+    0.6641914087525107,
+    0.24258088455000423,
+    -0.24283335596345415,
+    0.6641056002036276
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ ],
+ "a10_body_table": [
+  {
+   "body": "world",
+   "render_geoms": 2
+  },
+  {
+   "body": "link_base",
+   "render_geoms": 1
+  },
+  {
+   "body": "link1",
+   "render_geoms": 1
+  },
+  {
+   "body": "link2",
+   "render_geoms": 1
+  },
+  {
+   "body": "link3",
+   "render_geoms": 1
+  },
+  {
+   "body": "link4",
+   "render_geoms": 1
+  },
+  {
+   "body": "link5",
+   "render_geoms": 1
+  },
+  {
+   "body": "link6",
+   "render_geoms": 1
+  },
+  {
+   "body": "link7",
+   "render_geoms": 1
+  },
+  {
+   "body": "xarm_gripper_base_link",
+   "render_geoms": 1
+  },
+  {
+   "body": "left_outer_knuckle",
+   "render_geoms": 1
+  },
+  {
+   "body": "left_finger",
+   "render_geoms": 1
+  },
+  {
+   "body": "left_inner_knuckle",
+   "render_geoms": 1
+  },
+  {
+   "body": "right_outer_knuckle",
+   "render_geoms": 1
+  },
+  {
+   "body": "right_finger",
+   "render_geoms": 1
+  },
+  {
+   "body": "right_inner_knuckle",
+   "render_geoms": 1
+  }
+ ],
+ "budget_check": {
+  "A9_lod1_reference_50000_instanced": false,
+  "A10_limit_64_per_body": true,
+  "A10_limit_64_total": true
+ }
+}

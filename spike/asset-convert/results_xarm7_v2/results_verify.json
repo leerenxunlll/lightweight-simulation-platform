@@ -1,0 +1,36 @@
+{
+ "label": "xarm7",
+ "checks": [
+  {
+   "name": "逐 geom 世界位姿一致性（位置≤1e-4m 且旋转矩阵元素≤1e-4）",
+   "pass": true,
+   "detail": {
+    "geom_count": 17,
+    "max_pos_err_m": 0,
+    "max_rot_err": 0
+   }
+  },
+  {
+   "name": "渲染 draw call / 三角面统计",
+   "pass": true,
+   "detail": {
+    "calls": 17,
+    "triangles": 86289,
+    "centerNDC": [
+     -0.0085,
+     0.1005,
+     0.9824
+    ]
+   }
+  },
+  {
+   "name": "运行期无 JS 错误",
+   "pass": true,
+   "detail": []
+  }
+ ],
+ "bench": [],
+ "errors": [],
+ "generated_at": "2026-12-30T06:00:01.665Z",
+ "mode": "verify"
+}

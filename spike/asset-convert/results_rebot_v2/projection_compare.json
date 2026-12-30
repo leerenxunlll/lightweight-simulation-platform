@@ -1,0 +1,76 @@
+{
+ "label": "rebot",
+ "views": [
+  {
+   "view": "home",
+   "points": 1472,
+   "geoms": 23,
+   "max_px_err": 0.0,
+   "mean_px_err": 0.0,
+   "PASS_1px": true,
+   "worst": [
+    {
+     "geom_id": 9,
+     "name": "geom9",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 21,
+     "name": "geom21",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 30,
+     "name": "geom30",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 31,
+     "name": "geom31",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 32,
+     "name": "geom32",
+     "max_px_err": 0.0
+    }
+   ]
+  },
+  {
+   "view": "front",
+   "points": 1472,
+   "geoms": 23,
+   "max_px_err": 0.0,
+   "mean_px_err": 0.0,
+   "PASS_1px": true,
+   "worst": [
+    {
+     "geom_id": 9,
+     "name": "geom9",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 21,
+     "name": "geom21",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 30,
+     "name": "geom30",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 31,
+     "name": "geom31",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 32,
+     "name": "geom32",
+     "max_px_err": 0.0
+    }
+   ]
+  }
+ ],
+ "all_pass": true
+}

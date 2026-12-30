@@ -880,7 +880,7 @@
   {
    "asset_id": "ur5e",
    "license": "BSD-3-Clause",
-   "license_url": "",
+   "license_url": "https://github.com/google-deepmind/mujoco_menagerie/blob/main/universal_robots_ur5e/LICENSE",
    "meshes": [
     {
      "name": "base_0",

@@ -12,6 +12,7 @@
   - stats 双口径：geom 实例主判定 + mesh 去重并列；场景件（world 直属）单列
   - 输出 scene/state 遵循 ARCH-SNAP-001 v1.0-frozen（xfrc 含 world 槽、quat [w,x,y,z]、SI+z-up）
 """
-from .converter import convert, ConvertError, find_scene_xml  # noqa: F401
+from .converter import (convert, ConvertError, find_scene_xml,  # noqa: F401
+                        compute_cache_key, resolve_license, KNOWN_LICENSES)
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
