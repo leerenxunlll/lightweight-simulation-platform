@@ -19,9 +19,9 @@
 # V1 正式版发布后（PyPI）：
 pip install lulusim
 
-# 当前预发布（v0.1.0.dev0，尚未上架 PyPI）：在仓库根构建并安装 wheel
+# 当前预发布（v0.1.0b0，尚未上架 PyPI）：在仓库根构建并安装 wheel
 python scripts/build_wheel.py
-pip install dist/lulusim-0.1.0.dev0-py3-none-any.whl
+pip install dist/lulusim-0.1.0b0-py3-none-any.whl
 ```
 
 安装会自动带上 `mujoco==4.2.0` 与 `numpy`（版本锁定口径）。想要实时 3D 页面就装可选依赖：
@@ -57,10 +57,10 @@ node spike/demo/serve.mjs --with-live
 # 浏览器打开 http://127.0.0.1:8901/live.html —— 无需任何参数，页面自动连上在跑的仿真服务
 ```
 
-> 已在 main（合入 c9f4ad6，verify_live 真服务 31/31 PASS + 隔离复跑一致）；本仓库根目录跑即可。
-> serve 启动横幅两行 preset 全 ✔ = 一切正常；出 ✗ 看 quickstart §4.1 排障。端口占用改 `PORT=9002`。
+> 已在 main（一条命令主体 c9f4ad6；三选缺省 6d743e7，verify_live 真服务三选全量 **36/36 PASS** + 隔离复跑一致）；本仓库根目录跑即可。
+> serve 启动横幅三行 preset（so101/track/quad）全 ✔ = 一切正常；出 ✗ 看 quickstart §4.1 排障。端口占用改 `PORT=9002`。
 
-可选 preset：**so101（机械臂）/ track（小车）**，quad（无人机）即将加入；track 场景当前无 3D 几何体（页面有占位提示与灰度传感器面板）。服务只监听 127.0.0.1（安全红线，不对外网）。
+可选 preset：**so101（机械臂）/ track（小车）/ quad（无人机，13adaa2 已合入 main）**，缺省即三选（8675/8676/8677）；track 场景当前无 3D 几何体（页面有占位提示与灰度传感器面板），quad 全 primitive 渲染零 GLB 依赖。服务只监听 127.0.0.1（安全红线，不对外网）。
 页面上可以：旋转/缩放/平移视角、暂停/单步/倍速/重置，与回放页（index.html）顶栏互链——
 全部经 WebSocket 回传仿真内核，**视口为示意渲染，物理以引擎为准**（前端实测：真流 60 FPS / 下行 ~59–60Hz / RTT 1–2ms，外部隔离环境交叉复跑一致）。
 
@@ -74,6 +74,7 @@ node spike/demo/serve.mjs --with-live
 | 双内核 | SimpleCore（运动学，快）+ MuJoCoCore（接触/抓取），缺能力显式报错不静默 | `sim.engine_name` / capabilities |
 | 真实臂资产开箱即用 | SO-101 / UR5e / xArm7 / rebot DevArm 随包分发（含各自 LICENSE） | `assets/vendor/manifest.json` |
 | 任务原语 | `fk / ik / servo_to_pose / safe_descend / wait_until_reached`（限位感知、内置扫掠碰撞检查） | `tests_lulusim/test_b5_*.py` |
+| 四旋翼真动力学 | `Scene.add_quad` + `lulusim.tasks.QuadController`（悬停/航点闭环 helper，推力单位 N）；demo `python examples/quad_hover.py` | `tests_lulusim/test_quad.py` 12 例（main 13adaa2，悬停 2.42cm/航点 ≤0.50cm 实测） |
 | 录制回放 | `sim.run(t, record="x.simrec")` → `lulusim.parse_simrec()` 逐帧读回 | 快照协议 v1.0-frozen |
 | 确定性 | 同机同版本同内核同种子 → 状态逐位可复现（SHA-256 比对，16 黄金场景） | `tests/determinism/REPORT.md` |
 | 实时可视化 | WS 推帧 + 浏览器 3D 页面（alpha） | `python -m lulusim.live` |
