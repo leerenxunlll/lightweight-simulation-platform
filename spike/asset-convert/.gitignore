@@ -24,3 +24,7 @@ web/*
 
 # Python 缓存
 __pycache__/
+
+# a5 工程化：v2 回归产物目录（JSON/PNG 入库，GLB 由上面全局规则排除）
+# 缓存清单是运行态（键含本机路径语义），不入库
+convert_cache.json
