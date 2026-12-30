@@ -135,6 +135,14 @@
   payload 含 `{body, disp_m, speed_mps, hint}`；GUI 须显著提示，不得静默。
   **变更记录**：仅新增枚举值，向后兼容（旧消费者忽略未知 kind），schema 结构未动，
   version 保持 1；已知会钱端方（冻结纪律：枚举扩展须前端知会）。
+  `solver_warning` payload 追加字段（2026-12-30，ARCH-M1-001 §2d API-021a，**P1 硬门禁**，
+  三方会签）：作废的「状态量超物理合理界」检测现已并入同一告警——payload 增
+  `threshold: {disp_m, speed_mps, bounds}`、`violations: [{kind:"disp"|"speed"|"bounds",
+  (axis), measured, threshold, excess}]`、`position_m: [x,y,z]`（**纯追加**，既有四键
+  不变，前端 `validateEvent` 的 `{body, disp_m, speed_mps}` 必填断言仍成立）；
+  `bounds` 未给时缺省值为按场景声明推导的 `[xmin,xmax,ymin,ymax,zmin,zmax]`；
+  阈值可配置可查询（`Scene(sanity=SanityThresholds(...))` / `sim.sanity_thresholds`），
+  L5 草案 §2.11。
 
 ### 2.3 `record` 元消息与录制文件
 
