@@ -61,7 +61,7 @@ export class SnapshotViewport {
     this.geomNodes = new Map();      // geom_id → 节点（调试/校验）
     this.selectedName = null;
     this.lastSeq = -1;
-    this.stats = { frames: 0, seqGaps: 0, warnings: 0, revisionSkips: 0, rebuilds: 0 };
+    this.stats = { frames: 0, seqGaps: 0, warnings: 0, revisionSkips: 0, rebuilds: 0, streamResets: 0 };
     this._sceneQueue = Promise.resolve();
     this._resizeObs = new ResizeObserver(() => this._resize());
     this._resizeObs.observe(container);
@@ -334,7 +334,17 @@ export class SnapshotViewport {
     validateState(msg, this.sceneMsg);
     // seq 倒退拒绝（seek 回放除外——seek 是用户显式定位）
     if (!info.seek && msg.seq <= this.lastSeq) {
-      throw new ProtocolError('E_SEQ_MONO', `state seq=${msg.seq} ≤ 前值 ${this.lastSeq}`);
+      // 实时流的「重连」语义：若服务端按连接维度计数（seq 从 0 重来），调用方必须显式
+      // 声明本帧属于新会话（info.newSession，由 LiveLink 在 onOpen 后置位、首帧消费）；
+      // 未声明一律按协议拒绝（防乱序/重放）。注：lulusim.live 的 seq 是全局递增、跨
+      // 重连不归零，那种情况下本分支不会进（msg.seq > lastSeq）。
+      const restart = !!info.newSession;
+      if (!restart) {
+        throw new ProtocolError('E_SEQ_MONO', `state seq=${msg.seq} ≤ 前值 ${this.lastSeq}`);
+      }
+      this.stats.streamResets++;
+      this.stats.seqGaps = 0;        // 新会话重新计丢帧（旧会话 seqGaps 是上一连接的）
+      this.lastSeq = msg.seq - 1;    // 本帧按其 seq 起算，不把「会话切换」记成丢帧
     }
     if (!info.seek && this.lastSeq >= 0 && msg.seq > this.lastSeq + 1) this.stats.seqGaps++;
     this.lastSeq = msg.seq;

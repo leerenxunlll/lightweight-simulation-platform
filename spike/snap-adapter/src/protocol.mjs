@@ -347,11 +347,24 @@ export class FileMessageSource {
   close() { this.playback?.pause(); }
 }
 
-/** WebSocket 实时源（开发期载体；打包期换 pywebview 桥 adapter，接口不变） */
+/** WebSocket 实时源（开发期载体；打包期换 pywebview 桥 adapter，接口不变）
+ *  与 FileMessageSource 同一消费面：onScene/onState/onError。
+ *  实时链路另需三样（加在消费层，不碰校验口径）：
+ *   · onOpen/onClose —— 连接态 UI 与自动重连（LiveLink）依赖
+ *   · onAck(msg)      —— 服务端回执类消息（ack / pong / error / info），非 scene/state 一律走这里，不吞成解析错
+ *   · send(obj)       —— 消费端 → 引擎的控制上行（协议 §4.4 双载体；上行 schema 见 spike/demo/README）
+ */
 export class WSMessageSource {
-  constructor(url) { this.url = url; this.ws = null; this.onScene = null; this.onState = null; this.onError = null; this.scene = null; }
+  constructor(url) {
+    this.url = url; this.ws = null;
+    this.onScene = null; this.onState = null; this.onError = null;
+    this.onOpen = null; this.onClose = null; this.onAck = null;
+    this.scene = null;
+  }
   connect() {
     this.ws = new WebSocket(this.url);
+    this.ws.onopen = (ev) => this.onOpen?.(ev);
+    this.ws.onclose = (ev) => this.onClose?.({ code: ev.code, reason: ev.reason, wasClean: !!ev.wasClean });
     this.ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data);
@@ -360,11 +373,21 @@ export class WSMessageSource {
           require_(this.scene, 'E_STATE_BEFORE_SCENE', '实时流收到 state 但尚无 scene');
           validateState(msg, this.scene);
           this.onState?.(msg, { seek: false });
+        } else {
+          // 回执/心跳/提示：不属于快照协议帧，交消费层（连接态/延迟/命令结果）
+          this.onAck?.(msg);
         }
       } catch (e) { this.onError?.(e); }
     };
     this.ws.onerror = () => this.onError?.(new ProtocolError('E_WS', 'WebSocket 连接错误'));
     return this;
   }
+  /** 控制上行（对象或字符串）。未连接返回 false，由调用方决定是否排队/禁用按钮 */
+  send(msg) {
+    if (!this.ws || this.ws.readyState !== 1) return false;
+    this.ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    return true;
+  }
+  get connected() { return this.ws?.readyState === 1; }
   close() { this.ws?.close(); }
 }
