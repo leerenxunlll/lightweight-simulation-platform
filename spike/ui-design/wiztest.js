@@ -1,0 +1,28 @@
+const { createRequire } = require('module');
+const path = require('path');
+const req = createRequire(path.join(__dirname, '..', 'asset-convert', 'test', 'noop.js'));
+const { chromium } = req('playwright-core');
+(async () => {
+  const b = await chromium.launch({ channel: 'msedge', headless: true });
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto('file:///' + path.join(__dirname, 'index.html').replace(/\\/g, '/'));
+  await p.waitForTimeout(600);
+  await p.click('#warnClose').catch(() => {});
+  await p.click('#btnWizard'); await p.waitForTimeout(300);
+  const w1 = await p.evaluate(() => document.querySelector('#wizard').classList.contains('open'));
+  await p.click('#wzNext'); await p.click('#wzNext'); await p.click('#wzNext');
+  const w4 = await p.evaluate(() => ({ on: document.querySelector('#wz4').classList.contains('on'), btn: document.querySelector('#wzNext').textContent }));
+  await p.screenshot({ path: path.join(__dirname, 'shots', 'wizard-step4.png') });
+  await p.click('#wzNext'); await p.waitForTimeout(300);
+  const afterWiz = await p.evaluate(() => ({ wizOpen: document.querySelector('#wizard').classList.contains('open'), edOpen: document.querySelector('#editor').classList.contains('open') }));
+  await p.click('#editorClose'); await p.waitForTimeout(250);
+  await p.click('#btnCheckup'); await p.waitForTimeout(300);
+  const ck = await p.evaluate(() => ({ open: document.querySelector('#checkup').classList.contains('open'), rows: document.querySelectorAll('#checkup .ck-row').length }));
+  await p.screenshot({ path: path.join(__dirname, 'shots', 'checkup.png') });
+  await p.click('#checkupClose'); await p.waitForTimeout(200);
+  await p.click('.tab[data-pane="p-info"]');
+  await p.screenshot({ path: path.join(__dirname, 'shots', 'dark-1440x900.png') });
+  console.log(JSON.stringify({ w1, w4, afterWiz, ck, errs }));
+  await b.close();
+})();

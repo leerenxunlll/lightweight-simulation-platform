@@ -1,0 +1,50 @@
+# lulusim — 噜噜轻量化竞赛仿真平台（M1 库形态）
+# 包结构裁决：ARCH-WBS-001 v1.0 §1（lulu-wt-gao/docs/m1-wbs.md）
+# 分层纪律：L3–L5 不 import 引擎；仅 lulusim/backends/（L1）允许 import mujoco。
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lulusim"
+version = "0.1.0.dev0"
+description = "噜噜轻量化竞赛仿真平台：pip 可安装的机器人仿真 Python 库（双内核：SimpleCore 运动学 + MuJoCo 接触动力学）"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+authors = [{ name = "噜噜创新创业有限公司 研发与架构部" }]
+keywords = ["robotics", "simulation", "mujoco", "competition", "education"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Education",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+]
+# 依赖锁定口径（WBS §1）：默认带 mujoco==4.2.0；SimpleCore 零第三方重依赖（numpy 除外）
+dependencies = [
+    "mujoco==4.2.0",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "imageio>=2.34"]
+# A1 实时推帧服务（lulusim.live，仅 127.0.0.1 本地 WS）：可选依赖，不装也能用库本体
+realtime = ["websockets>=13"]
+
+[tool.setuptools.packages.find]
+include = ["lulusim*"]
+
+# 资产单一真源 = 仓库根 assets/（68MB vendor 不在包内做副本）。
+# 构建 wheel 前由 scripts/build_wheel.py 拷入 lulusim/assets/（构建产物，git 忽略）；
+# 运行时解析顺序：LULUSIM_ASSETS_DIR 环境变量 > 包内 assets/ > 仓库根 assets/。
+[tool.setuptools.package-data]
+"lulusim" = ["assets/**/*.xml", "assets/**/*.obj", "assets/**/*.stl",
+             "assets/**/*.STL", "assets/**/*.png", "assets/**/LICENSE*",
+             "assets/**/manifest.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests_lulusim"]
+addopts = "-q"

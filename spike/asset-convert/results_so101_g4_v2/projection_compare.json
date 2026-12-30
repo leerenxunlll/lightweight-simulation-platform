@@ -1,0 +1,76 @@
+{
+ "label": "so101_g4",
+ "views": [
+  {
+   "view": "home",
+   "points": 1344,
+   "geoms": 21,
+   "max_px_err": 0.0,
+   "mean_px_err": 0.0,
+   "PASS_1px": true,
+   "worst": [
+    {
+     "geom_id": 1,
+     "name": "geom1",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 2,
+     "name": "geom2",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 3,
+     "name": "geom3",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 4,
+     "name": "geom4",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 5,
+     "name": "geom5",
+     "max_px_err": 0.0
+    }
+   ]
+  },
+  {
+   "view": "front",
+   "points": 1344,
+   "geoms": 21,
+   "max_px_err": 0.0,
+   "mean_px_err": 0.0,
+   "PASS_1px": true,
+   "worst": [
+    {
+     "geom_id": 1,
+     "name": "geom1",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 2,
+     "name": "geom2",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 3,
+     "name": "geom3",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 4,
+     "name": "geom4",
+     "max_px_err": 0.0
+    },
+    {
+     "geom_id": 5,
+     "name": "geom5",
+     "max_px_err": 0.0
+    }
+   ]
+  }
+ ],
+ "all_pass": true
+}

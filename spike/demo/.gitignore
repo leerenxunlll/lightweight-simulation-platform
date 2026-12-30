@@ -1,0 +1,6 @@
+# three.js vendor 不入库（serve.mjs 首次运行自动从 unpkg 取 + sha256 校验）
+vendor/
+
+# 校验临时产物（正式凭证是 results/verify_report.json、results/degraded_report.json 与 results/shots/*.png）
+results/_*
+results/_no_such_glb_dir/

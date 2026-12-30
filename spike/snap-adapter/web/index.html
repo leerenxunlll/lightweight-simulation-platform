@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>快照协议适配层 · .simrec 回放 e2e</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%231a2332'/></svg>">
+<script type="importmap">
+{ "imports": {
+    "three": "./three.module.min.js",
+    "three/addons/loaders/GLTFLoader.js": "./loaders/GLTFLoader.js"
+} }
+</script>
+<style>
+  html,body{margin:0;height:100%;background:#0f172a;font-family:system-ui,sans-serif;color:#e2e8f0}
+  #app{display:flex;flex-direction:column;height:100%}
+  #bar{display:flex;gap:10px;align-items:center;padding:8px 14px;background:#1e293b;font-size:13px;flex-wrap:wrap}
+  #bar button,#bar select{background:#334155;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 12px;font-size:13px;cursor:pointer}
+  #bar button:hover{background:#475569}
+  #viewport{flex:1;position:relative;min-height:0}
+  #status{padding:6px 14px;background:#1e293b;font-size:12px;color:#94a3b8;white-space:pre}
+  #err{position:absolute;inset:auto 12px 12px 12px;background:rgba(220,38,38,.95);color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;display:none;z-index:30;white-space:pre-wrap}
+  input[type=range]{flex:1;min-width:120px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <select id="fixture">
+      <option value="ur5e_swing.simrec">正向：UR5e 摆动 3s</option>
+      <option value="ur5e_warning.simrec">solver_warning 注入</option>
+      <option value="ur5e_edit.simrec">中途编辑 revision+1</option>
+      <option value="bad_missing_world.simrec">负向：漏 world 槽</option>
+      <option value="bad_quat_order.simrec">负向：quat 换序</option>
+      <option value="bad_seq.simrec">负向：seq 倒退</option>
+      <option value="bad_version.simrec">负向：未知 version</option>
+    </select>
+    <button id="play">播放</button>
+    <button id="pause">暂停</button>
+    <select id="rate"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+    <input type="range" id="seek" min="0" max="1000" value="0">
+    <span id="clock">0.00s</span>
+  </div>
+  <div id="viewport"><div id="err"></div></div>
+  <div id="status">loading…</div>
+</div>
+<script type="module">
+import { SnapshotViewport } from '../src/viewport.mjs';
+import { FileMessageSource, ProtocolError } from '../src/protocol.mjs';
+
+const q = new URLSearchParams(location.search);
+const vpEl = document.getElementById('viewport');
+const errEl = document.getElementById('err');
+const statusEl = document.getElementById('status');
+const clockEl = document.getElementById('clock');
+const seekEl = document.getElementById('seek');
+
+const vp = new SnapshotViewport(vpEl, {
+  onWarning: (e) => { window.__warnings.push(e); },
+  onEvent: (e) => { window.__events.push(e); },
+  onStats: (stats, scene, state) => {
+    if (state) {
+      clockEl.textContent = state.sim_time.toFixed(2) + 's';
+      if (!seekEl.matches(':active')) seekEl.value = Math.round(state.sim_time / window.__duration * 1000);
+    }
+    statusEl.textContent =
+      `revision=${scene.revision}  bodies=${scene.bodies.length}  seq=${state ? state.seq : '-'}  ` +
+      `gaps=${stats.seqGaps}  warnings=${stats.warnings}  rebuilds=${stats.rebuilds}  skips=${stats.revisionSkips}  ` +
+      `calls=${vp.renderer.info.render.calls}  tris=${vp.renderer.info.render.triangles}`;
+  },
+});
+window.__warnings = [];
+window.__events = [];
+window.__errors = [];
+window.__duration = 3;
+window.__vp = vp;
+
+let source = null;
+async function loadFixture(name) {
+  source?.close();
+  window.__errors = []; window.__warnings = []; window.__events = [];
+  errEl.style.display = 'none';
+  const text = await (await fetch('fixtures/' + name)).text();
+  source = new FileMessageSource(text, { autoplay: false });
+  source.onScene = (s, meta) => {
+    try {
+      const r = vp.onScene(s, meta);
+      window.__sceneResult = r;
+      r.ready?.then(() => { window.__sceneReady = true; });
+    } catch (e) { onError(e); }
+  };
+  source.onState = (st, info) => {
+    try { vp.onState(st, info); window.__lastState = st; }
+    catch (e) { onError(e); source.playback?.pause(); }
+  };
+  source.onError = onError;
+  source.onEnd = () => { window.__ended = true; };
+  try {
+    const pb = source.connect();
+    window.__duration = pb.duration;
+    window.__pb = pb;
+    window.__loaded = true;
+    if (q.get('autoplay') === '1') pb.play();
+  } catch (e) { onError(e); }
+}
+function onError(e) {
+  window.__errors.push({ code: e.code ?? 'UNKNOWN', message: e.message });
+  errEl.textContent = (e instanceof ProtocolError ? '协议拒绝：' : '错误：') + e.message;
+  errEl.style.display = 'block';
+  window.__loaded = true; // 负向夹具：报错即完成
+}
+document.getElementById('play').onclick = () => window.__pb?.play();
+document.getElementById('pause').onclick = () => window.__pb?.pause();
+document.getElementById('rate').onchange = (e) => window.__pb?.setRate(Number(e.target.value));
+seekEl.oninput = () => window.__pb?.seek(seekEl.value / 1000 * window.__duration);
+document.getElementById('fixture').onchange = (e) => loadFixture(e.target.value);
+vpEl.addEventListener('pointerdown', (e) => {
+  if (e.target === vp.renderer.domElement) {
+    const name = vp.pick(e.clientX, e.clientY);
+    if (name) window.__picked = name;
+  }
+});
+
+const initial = q.get('fixture') || 'ur5e_swing.simrec';
+document.getElementById('fixture').value = initial;
+loadFixture(initial).catch(e => onError(e));
+</script>
+</body>
+</html>
