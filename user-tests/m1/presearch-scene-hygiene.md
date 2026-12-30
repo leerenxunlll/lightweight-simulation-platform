@@ -29,3 +29,16 @@
 - [ ] check_self_collision(include_scene=False) 在污染场景下 n_pen==0
 - [ ] safe_descend 端到端：目标无遮挡时应 safe=True 且不被静止 table↔cube 触发 blocked
 - [ ] penetration_report 的 worst_m 归因隔离（臂对臂 vs 臂对场景 vs 场景对场景）
+
+## 附：dev/ai-pian a28e62f 顺带复测（同 worktree 隔离实跑）
+
+- **API-029 修复确认**：`add_object(pos=None)` 现抛显式
+  `ValueError("pos 不能为 None；省略该参数走默认放置，或传 [x,y,z]")`；
+  省略 pos 走默认与显式 [x,y,z] 正路径均回归 OK。可在下轮报告勾销。
+- **API-032 新候选（同级 ux/一致性）**：`add_object(shape="sphere", size=0.02)`
+  （标量半径——球体的第一直觉写法）**裸 TypeError**：`'float' object is not
+  iterable`（types.py `tuple(size)` 直转，与 API-029 同病灶）。绕行形态实测：
+  `(0.02,)` 与 `(0.02,0.03,0.04)` 均"能过"——但 MuJoCo sphere 只取 size[0]，
+  **三元组静默丢弃后两维**，比报错更危险（用户以为椭球，实际还是球）。
+  建议：shape 感知的 size 校验（sphere 收标量或单元素，box 恰三元组，否则 ValueError）。
+
