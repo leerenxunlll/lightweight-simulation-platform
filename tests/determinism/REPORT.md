@@ -43,6 +43,27 @@ python tests/determinism/determinism_check.py --long   # 附加 D-05 长稳 100 
 | N3_empty_trace | SimpleCore record=False 空对空 | FAIL | 检出（空轨迹拒绝比对）|
 | N3_empty_trace_mujoco | MuJoCo record=False 空对空 | FAIL | 检出 |
 
+### 3.1 N2 归因核查（防「非头哈希假 FAIL」）
+
+N2 用 `seed=time.time_ns()` 注入非确定源。若哈希头部已包含 scenario_id（含 seed
+字样），检出可能只是**头部字符串不同**而非轨迹内容真的分叉——那样框架等于没测到
+东西。故 N2 用例内嵌 `_content_hash(seed)`：把 scenario_id **固定为同一值**、只换
+seed 重算内容哈希，断言二者仍不同。
+
+**落盘位置（重要，别按顶层键查）**：凭证 JSON 的
+`self_check[2].attribution`（N2 是自校准列表的第 3 项，index=2），**不是顶层字段**。
+
+`determinism_20261230T062709Z.json` 实测值（严过关 8636f43 已逐字核对）：
+
+```json
+{"content_hash_s1": "9b5f16b094f0850a",
+ "content_hash_s2": "232884bad2aac764",
+ "content_differs": true,
+ "note": "固定头部后内容哈希仍不同 → 检出来自轨迹内容，非头哈希假 FAIL"}
+```
+
+`content_differs=false` 时框架判不合格（退出码 2），正向结果同时作废。
+
 ## 4. 黄金集正向回归（16/16 PASS，同进程双跑+跨进程重跑双口径）
 
 | 场景 | 步数 | 哈希（前 16 位）|
