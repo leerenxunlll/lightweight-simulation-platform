@@ -12,9 +12,9 @@
 | 项 | 状态 |
 |---|---|
 | PyPI 上架 `pip install lulusim` | **未上架**（V1 正式版交付动作，M1 出口前不对外） |
-| wheel 直装 | 可安装：仓库根 `python scripts/build_wheel.py` → `pip install dist/lulusim-0.1.0.dev0-py3-none-any.whl`（**干净 venv 冒烟 PASS**，scripts/smoke_install.py 全程：装包→site-packages 加载→双内核步进→.simrec 产出，本机 2026-12-30 实测） |
+| wheel 直装 | 可安装：仓库根 `python scripts/build_wheel.py` → `pip install dist/lulusim-0.1.0b0-py3-none-any.whl`（**干净 venv 冒烟 PASS**，scripts/smoke_install.py 全程：装包→site-packages 加载→双内核步进→.simrec 产出，本机 2026-12-30 实测；beta 切号 7a7e89b 后 wheel 名随版本变，冒烟为切号前 dev0 态所跑，构建/安装链路本身不受版本号影响） |
 | wheel 体积 | ≈ **20.1 MB（19.19 MiB）**（压缩后，含 4 款真实臂 + 四旋翼平台资产，原始数据 ~71.7MB；依赖 mujoco/numpy 另计。quad 合入后 main 重建实测 20,126,456 字节，含 `lulusim/assets/quad_platform.xml`） |
-| 版本号 | `0.1.0.dev0`（`lulusim.__version__`）；正式版切 `0.1.0` 随发布动作 |
+| 版本号 | **`0.1.0b0`**（`lulusim.__version__`，main 7a7e89b 起；文档初稿所写 `0.1.0.dev0` 为切号前态）；正式版切 `0.1.0` 随 M1 出口发布 |
 
 ---
 
@@ -67,7 +67,7 @@
 
 - **免责与语义边界（必须随数字带出）**：参考机型为本项目开发机（Ryzen 7 8745HS / 无独显 / Win11 / Py3.13 / mujoco 4.2.0），**低配设备会低于此值，NFR-02 低配补测完成前不对外承诺低配可达**；采集环境为并发开发机（`idle_condition_met=false`，带负载实测）。RTF 对外建议表述为「离线跑 10 秒仿真只需 X 秒墙钟」，大数字留技术附录。`engine_tick_ms` = 单物理步积分耗时，**不含**同批其余步/序列化/WS 发送，不得当作「一帧总耗时」（前端体验看帧到达间隔，实测 p50 so101 17.7ms / track 19.5ms）。
 - 单位口径（防打架）：MiB=1024²、MB=10⁶——同一个 wheel 既写「19.19 MiB」也写「20.13 MB」均正确；产品部文档固定以 MiB 为主、括号注 MB。
-- wheel 体积自证（产品部 main 复跑 2026-12-30）：`python scripts/build_wheel.py` → `lulusim-0.1.0.dev0-py3-none-any.whl` 20,126,456 字节（含 `lulusim/assets/quad_platform.xml` 与 `lulusim/tasks/quad.py`，即 quad 随包装备分发）。与苏算子凭证 20,126,425 的 31 字节差异属 zip 容器元数据（构建时间戳/条目顺序），不影响体积口径——内容一致性判据以解包逐文件比对为准，跨时刻重建的对外口径统一引用凭证值。
+- wheel 体积自证（产品部 main 复跑 2026-12-30，切号前 dev0 态构建）：`python scripts/build_wheel.py` → `lulusim-0.1.0.dev0-py3-none-any.whl`（切号后同名规则产物为 `lulusim-0.1.0b0-…`）20,126,456 字节（含 `lulusim/assets/quad_platform.xml` 与 `lulusim/tasks/quad.py`，即 quad 随包装备分发）。与苏算子凭证 20,126,425 的 31 字节差异属 zip 容器元数据（构建时间戳/条目顺序），不影响体积口径——内容一致性判据以解包逐文件比对为准，跨时刻重建的对外口径统一引用凭证值。
 
 ---
 

@@ -19,9 +19,9 @@
 # V1 正式版发布后（PyPI）：
 pip install lulusim
 
-# 当前预发布（v0.1.0.dev0，尚未上架 PyPI）：在仓库根构建并安装 wheel
+# 当前预发布（v0.1.0b0，尚未上架 PyPI）：在仓库根构建并安装 wheel
 python scripts/build_wheel.py
-pip install dist/lulusim-0.1.0.dev0-py3-none-any.whl
+pip install dist/lulusim-0.1.0b0-py3-none-any.whl
 ```
 
 安装会自动带上 `mujoco==4.2.0` 与 `numpy`（版本锁定口径）。想要实时 3D 页面就装可选依赖：
