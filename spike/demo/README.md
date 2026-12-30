@@ -5,7 +5,7 @@
 - 位置：`spike/demo/`（独立成体系，不依赖、不引用主工作区 `demo/` 那份 scratch）
 - 消费面：复用 `spike/snap-adapter/src/viewport.mjs` + `protocol.mjs`（a4 唯一视口与解析器，不复制第二份）
 - 状态：**30 项真机校验全 PASS**（`results/verify_report.json`）+ **6 项缺 GLB 负向校验全 PASS**（`results/degraded_report.json`）
-- 另有一个**实时交互 alpha** 页 `live.html`（真 WS 流 + 连接态 UI + 运行控制面板）：**31 项真机校验全 PASS**（`results/live_report.json`，含 serve 自拉真服务的 preset 联调 + 对艾皮安 `lulusim.live`）+ **11 项连接状态机单测**（`spike/demo/live/test_live.mjs`）。详见下面「实时交互 alpha」段。
+- 另有一个**实时交互 alpha** 页 `live.html`（真 WS 流 + 连接态 UI + 运行控制面板）：**36 项真机校验全 PASS**（`results/live_report.json`，含 serve 自拉真服务的三 preset（so101/track/quad）联调 + 对艾皮安 `lulusim.live` 复测）+ **11 项连接状态机单测**（`spike/demo/live/test_live.mjs`）。详见下面「实时交互 alpha」段。
 
 ---
 
@@ -16,9 +16,9 @@ node spike/demo/serve.mjs --with-live
 # 浏览器开 http://127.0.0.1:8901/live.html  ← 一个命令 + 一个地址，直接看到实时 3D
 ```
 
-`--with-live` 让 serve 自己把实时后端 `lulusim.live` 拉起来（探测 8675/8676 的 `/health`，没起才 spawn），客户**不用另开终端、不用自己装/起 python**：
+`--with-live` 让 serve 自己把实时后端 `lulusim.live` 拉起来（探测 8675/8676/8677 的 `/health`，没起才 spawn），客户**不用另开终端、不用自己装/起 python**：
 
-- 页面顶栏 preset 下拉直接切 `so101`（机械臂，有 3D）/ `track`（循迹小车）——名单从 `/api/presets` 读，不硬编码。quad（四旋翼）落地后加 `LIVE_PRESETS=so101=8675,track=8676,quad=8677` 即接上。
+- 页面顶栏 preset 下拉直接切 `so101`（机械臂，MuJoCo）/ `track`（循迹小车，SimpleCore）/ `quad`（四旋翼，MuJoCo 真动力学，13 个 primitive 几何体可见）——名单从 `/api/presets` 读，不硬编码；`server_presets` 字段透传后端 `/health.presets`，后端加 preset 前端零改动可见。
 - `index.html`（回放）与 `live.html`（实时）顶部**互链导航条**成对高亮，客户一眼分清「哪个是录制回放、哪个是实时推流」。
 - 服务已在跑（外部起的 8675）时不重复起，显示「端口已在运行」；解释器探测失败（没装 lulusim）→ 明确报「未检测到 lulusim」+ 给手动起法，不崩、不空转。
 - `--no-spawn`：只探测不拉起（你自己起后端时用）。`LULUSIM_DIR` / `LULUSIM_PYTHON` 指路。
@@ -68,8 +68,10 @@ node spike/demo/serve.mjs --with-live
 #   浏览器开 http://127.0.0.1:8901/live.html  ← 顶栏下拉切 preset，无需另起终端
 
 # ② 手动起后端（自己控制服务参数时用）
-python -m lulusim.live --preset so101 --port 8675     # 终端 1（在 lulu-wt-ai 里）
-node spike/demo/serve.mjs --with-live --no-spawn      # 终端 2：只探测不重复起
+python -m lulusim.live --preset so101 --port 8675     # 终端 1（在 lulusim 仓库根，如 lulu-wt-ai）
+python -m lulusim.live --preset track --port 8676     # 终端 2（每 preset 一进程一端口）
+python -m lulusim.live --preset quad  --port 8677     # 终端 3（quad 需检出含 8adc534）
+node spike/demo/serve.mjs --with-live --no-spawn      # 终端 4：只探测不重复起
 
 # ③ 没有 lulusim 后端（假 WS 服务，消息口径同契约，读录制件当快照源）
 node spike/demo/live/mock_ws_server.mjs               # 终端（默认 MOCK_PORT=8911）
@@ -77,7 +79,7 @@ node spike/demo/live/mock_ws_server.mjs               # 终端（默认 MOCK_POR
 ```
 
 - 换后端地址：`?ws=ws://host:port/ws`（精确覆盖，优先级高于 `?preset=`；页面右上角显示当前 URL，别猜）
-- 切 preset：`?preset=track` 或顶栏下拉（读 `/api/presets`，preset→端口 由 `LIVE_PRESETS` env 决定，缺省 `so101=8675,track=8676`；quad 落地加 `LIVE_PRESETS=so101=8675,track=8676,quad=8677`）
+- 切 preset：`?preset=track` 或顶栏下拉（读 `/api/presets`，preset→端口 由 `LIVE_PRESETS` env 决定，缺省 `so101=8675,track=8676,quad=8677`；只想跑两选时 `LIVE_PRESETS=so101=8675,track=8676` 覆盖即可）
 - mock 可调：`MOCK_PORT=9001 MOCK_HZ=60 MOCK_SLOW=1 MOCK_LAG_MS=25 node spike/demo/live/mock_ws_server.mjs`（`MOCK_SLOW=1` 让 `engine_tick_ms=7.5`，验「慢于实时」黄条）
 - `live.html` ↔ `index.html` 顶部互链导航条（「回放（录制件）」/「实时（WS 流）」，当前页高亮）
 - 打开后先出连接遮罩「连接中…」，连上（收到 scene + 首帧 state）遮罩才消失、控制按钮才解禁
@@ -96,6 +98,7 @@ node spike/demo/live/mock_ws_server.mjs               # 终端（默认 MOCK_POR
 | 红条（断开重连） | 断开时出现「已断开，正在重连…第 N 次 / Xs 后重试」+「立即重连」按钮；重连成功自动消失 |
 | 底部状态条 | `conn`（idle/connecting/open/reconnecting/closed）· `RTT` ms · `下行` Hz · `tick` ms · `seq` · `seq 步长` · `慢于实时 是/否` · `body` · `revision` · `重连 N 次` · `FPS` |
 | preset=track 时 | 车 `car` 是运动学实体、场景暂无可见几何（b7）→ 视口显示「暂无可见几何（b7）」占位而不是空屏；右下角自动出**灰度传感器面板**（`state.sensors.gray` 5 元素，原始值未平滑），控制面板照常可用 |
+| preset=quad 时 | MuJoCo 真动力学四旋翼（`8adc534`）：6 body / 18 geom 全 primitive（机体 13 个：box 机身 + 4 机臂 capsule + 4 桨盘 + 4 起落脚；另坪柱 + 3 航点柱），**无 mesh/GLB 加载**；机体位姿走 xfrc 7 维 `[x,y,z,qw,qx,qy,qz]`（body 名 `drone/drone`，按 scene 动态取，不写死）；控制面板照常可用（V1 无推力滑杆，`set_ctrl` 记边界） |
 
 **断开时的降级**（负向也验了）：徽标切 `reconnecting` + 红条 + 4 个控制元素 `disabled`；`link.cmd()` 返回 `false`（**不静默排队**）。
 
@@ -135,13 +138,14 @@ node --test spike/demo/live/test_live.mjs
 # 真机校验 23 项（自带 serve + 3 个 mock；不需要先起任何服务）→ results/live_report.json + results/shots/live-*.png
 node spike/demo/verify_live.mjs
 
-# 全量 31 项（需这台机器能 import lulusim：+5 项 serve --with-live 自拉真后端联调 + 3 项对 8675 真服务复测）
+# 全量 36 项（需这台机器能 import lulusim：+10 项 serve --with-live 自拉真后端联调（G 段按 VERIFY_PRESETS 名单伸缩，缺省三选 so101/track/quad）+ 3 项对 8675 真服务复测）
+# 若当前检出的 lulusim 没有 quad（如 lulu-wt-ai 切在 235057d），用 LULUSIM_DIR 指向含 8adc534 的检出/快照，或 VERIFY_PRESETS=so101,track 回退两选（34 项）
 REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs
 ```
 
 前置只有一条：`playwright-core` 已装（`cd spike/asset-convert/test && npm i`）+ 本机 Edge（`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`，路径写死在脚本里）+ `vendor/three` 三文件（`serve.mjs` 首跑会自动取，或从 `spike/demo/vendor/` 拷）。
 
-### 实时版校验覆盖什么（23 项基础 / 31 项全量，全 PASS，详见 `results/live_report.json`）
+### 实时版校验覆盖什么（23 项基础 / 36 项全量三选，全 PASS，详见 `results/live_report.json`）
 
 - **连接态**：连上前按钮全禁用 → 徽标 `st-connecting`/`st-open`、遮罩消失 → 状态迁移序 `idle → connecting → open` → 状态条 `conn=open`
 - **数据**：scene 11 body / revision≥1 / 0 协议错；states 持续增长；`engine_tick_ms` 有读数；RTT 有读数；下行 ≈60 帧/墙秒
@@ -150,7 +154,7 @@ REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs
 - **慢于实时（负向）**：`MOCK_SLOW=1`（tick 7.5 ms）→ 黄条 + 状态条「慢于实时 是」；正常服务不亮
 - **连不上（负向）**：连一个没人听的端口 → 徽标是重连中（不是「已连接」）+ 按钮禁用 + 红条 + `link.cmd('pause') === false`（不静默排队）
 - **真服务 3 项**（`REAL_WS=…` 才跑）：open + scene 11 body + 0 错；RTT/Hz/tick 有读数；⏸ 停推 + 单步 +1 + ▶ 复流
-- **V1 一条命令 5 项**（`REAL_WS=…` 才跑，随机端口不碰 8675）：`serve --with-live` 自拉 so101+track 双后端（`/api/presets` 全 running、by=serve、0 failed）→ 页面 `?preset=so101` 有可见几何 0 错、`?preset=track` 无几何占位 + 灰度面板读数、选择器选项来自注册表（非硬编码）、`/api/shutdown` 退干净**无孤儿进程占端口**
+- **V1 一条命令 10 项**（`REAL_WS=…` 才跑，随机端口不碰 8675/8676/8677）：`serve --with-live` 自拉 so101+track+quad 三后端（`/api/presets` 全 running、by=serve、0 failed，`server_presets` 透传后端注册表）→ 页面逐 preset：`so101` 有可见几何 0 错、`track` 无几何占位 + 灰度面板读数、`quad` 有可见几何 0 错；每 preset 首帧时延单列（scene/state，两次复跑：so101 2/15 · 3/19ms，track 2/4 · 2/20ms，quad 4/194 · 4/14ms——quad 首跑 state 194ms 是后端 `preset_scene` 临时 Sim 冷编译的一次性开销，进程热了以后 14ms，属监控项非缺陷）、选择器选项来自注册表（非硬编码）、`/api/shutdown` 退干净**无孤儿进程占端口**
 
 ### 实时版已知边界（诚实清单）
 
@@ -161,9 +165,10 @@ REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs
 - `?ws=` 只影响前端连哪台，服务端的 `--preset` / `--scene` / `--paused` 由启动命令决定。
 - `live.html` 只做「连接 + 控制 + 看」，没做曲线面板（alpha 范围外）；`index.html` 的曲线/阶段条不在实时版里。
 - **`set_ctrl` / `set_wheels` 按钮 V1 不做**（契约里有、schema 已对齐，页面没放控制器 UI）——按 team-lead #42 派单口径记为已知边界，不算缺口。
-- **服务端 `paused` 是全局态、跨连接保留**（上一个会话暂停，新连接上来仍是暂停）：UI 文案以心跳 `status` ack 回传的服务端真值为准校准（`live-link.js` 的 `serverPaused`），不按「刚连上」假定在跑。客户遇到「已连接但不动」先看按钮是否显示「▶ 继续」。
+- **服务端 `paused`/`rate` 是进程级全局态、跨连接跨会话保留**：这是契约 **ARCH-RT-001 v0.1.3 §5.1**（main `d44a4a2`）的明文语义——断开不隐式 resume、新建不重置，且 **reset 也不清** `paused`/`rate`；客户端 **MUST** 以 `status` ack / `/health` 回显校准 UI，不得假定「已连接=运行中」（暂停期服务端不推 state 帧，**禁止渲染成断线**）。本页面按此实现：UI 文案以心跳 `status` ack 带回的服务端真值为准（`live-link.js` 的 `serverPaused`/`serverRate`），客户遇到「已连接但不动」先看按钮是否显示「▶ 继续」。
 - **preset = 每 preset 一进程一端口**（艾皮安 alpha 官方姿势，一个 `Sim` 只承载一个场景）：切 preset 是整页重载重连，不是服务端热切场景；长期若后端出 `/ws?preset=` 路由再改单实例。
-- **track 的 3D 暂时无物可画**（b7 缺口，非前端 bug）：SimpleCore 小车 `geoms=[]`/`assets=[]`，页面显示占位说明 + 灰度面板；后端补纯视觉基本体（`CarParams` 派生 box+4 圆柱）后前端零改动直接出画面。quad 艾皮安承诺带可见 geom。
+- **track 的 3D 暂时无物可画**（b7 缺口，非前端 bug）：SimpleCore 小车 `geoms=[]`/`assets=[]`，页面显示占位说明 + 灰度面板；后端补纯视觉基本体（`CarParams` 派生 box+4 圆柱）后前端零改动直接出画面。quad 已验证不踩此坑（`assets=[]` 但 13 个 geom 全 primitive，画面可见）。
+- **quad 的控制面 V1 只读**：页面展示机体位姿（`xfrc` 行 7 维 `x/y/z/qw/qx/qy/qz`）与 `state.ctrl`（t1..t4 牛顿），不放推力滑杆——`set_ctrl{robot:"drone",target:{t1..t4}}` 契约里现成（0..6N clamp），与 `set_wheels` 同批记为 V1 范围外。`qpos_layout` 名字带 `drone/drone_free.` 命名空间前缀，前端按 scene 动态取、不写死裸名。
 - `--with-live` 里 serve 会 spawn/kill `python -m lulusim.live` 子进程（team-lead 批准的 V1 例外，为了让客户一条命令看画面）；严格「前端不管后端进程」时用 `--no-spawn`。
 
 ---
@@ -236,7 +241,7 @@ src/live-link.js        LiveLink 连接状态机（连接中/已连接/断开+�
 live/mock_ws_server.mjs 假 lulusim（零依赖 RFC6455 子集；消息口径同契约；读录制件当快照源；MOCK_PORT/MOCK_HZ/MOCK_SLOW/MOCK_LAG_MS/MOCK_RATE）
 live/test_live.mjs      连接状态机单测 11 项（node --test；自带随机端口 mock）
 live/alias-hooks.mjs    测试用 node 模块别名（把 ../snap/src/* 解析到 snap-adapter/src/*）
-verify_live.mjs         实时版真机校验 23 项（REAL_WS 时 +5 serve --with-live +3 真服务 = 31）→ results/live_report.json + results/shots/live-*.png
+verify_live.mjs         实时版真机校验 23 项（REAL_WS 时 +10 serve --with-live 三选 +3 真服务 = 36）→ results/live_report.json + results/shots/live-*.png
 results/verify_report.json  results/degraded_report.json  results/live_report.json  results/shots/*.png（评审凭证）
 vendor/                 three 0.170.0（**不入库**，serve 首次运行自动从 unpkg 取并校验 sha256）
 ```
@@ -254,7 +259,7 @@ node spike/demo/verify_degraded.mjs  # → 6 项，results/degraded_report.json
 # 实时交互 alpha（自带随机端口 serve + mock；详见上面「实时交互 alpha」段）
 node --test spike/demo/live/test_live.mjs             # 11 项连接状态机单测
 node spike/demo/verify_live.mjs                       # 23 项（mock）→ results/live_report.json
-REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs   # 31 项（+5 serve 自拉真后端 +3 真服务复测）
+REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs   # 36 项（+10 serve 自拉三 preset 真后端 +3 真服务复测）
 ```
 
 ### 主校验 30 项覆盖什么（全 PASS，详见 `results/verify_report.json`）
