@@ -9,7 +9,7 @@ import importlib
 
 def test_import_and_version():
     import lulusim
-    assert lulusim.__version__ == "0.1.0.dev0"
+    assert lulusim.__version__ == "0.1.0b0"
 
 
 def test_export_surface():

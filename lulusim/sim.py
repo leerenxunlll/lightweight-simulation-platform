@@ -16,7 +16,7 @@ from .core.snapshot import build_scene_msg
 from .core.types import CapabilityError, Command, Scene, State
 from .record import SimrecWriter, make_meta
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0b0"
 
 DEFAULT_SEED = 0
 

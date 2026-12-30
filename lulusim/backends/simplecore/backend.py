@@ -172,7 +172,7 @@ class SimpleCoreBackend:
 
     name = "simplecore"
     capabilities = _CAPS
-    engine_version = "simplecore-0.1.0.dev0"   # 自研内核无上游版本；给内核口径串
+    engine_version = "simplecore-0.1.0b0"   # 自研内核无上游版本；给内核口径串
 
     def __init__(self):
         self._sessions = 0
