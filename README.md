@@ -52,19 +52,17 @@ engine: mujoco | t = 10.0 s
 ### 第 3 步 · 开实时 3D 页面（浏览器渲染，核显可跑）
 
 ```bash
-# 一条命令（需本机有 node；前端 #42：探测/自动拉起 lulusim.live，页面自动发现 preset，退出带走子进程）
+# 一条命令（需本机有 node：探测/自动拉起 lulusim.live，页面自动发现 preset，退出带走子进程）
 node spike/demo/serve.mjs --with-live
 # 浏览器打开 http://127.0.0.1:8901/live.html —— 无需任何参数，页面自动连上在跑的仿真服务
 ```
 
-> 【回填位 · #42 合入 main 后由产品部复验删除本注】`--with-live` 目前在前端分支（dev/qian-duanfang e33b931），
-> **合入 main 前请用两步**：终端 1 `python -m lulusim.live --preset so101 --port 8675`，终端 2 `node spike/demo/serve.mjs`（不带 flag），
-> 浏览器开 `http://127.0.0.1:8901/live.html`（默认即连 8675）。
-> 端口被占：`PORT=9002 node spike/demo/serve.mjs --with-live`。
+> 已在 main（合入 c9f4ad6，verify_live 真服务 31/31 PASS + 隔离复跑一致）；本仓库根目录跑即可。
+> serve 启动横幅两行 preset 全 ✔ = 一切正常；出 ✗ 看 quickstart §4.1 排障。端口占用改 `PORT=9002`。
 
 可选 preset：**so101（机械臂）/ track（小车）**，quad（无人机）即将加入；track 场景当前无 3D 几何体（页面有占位提示与灰度传感器面板）。服务只监听 127.0.0.1（安全红线，不对外网）。
 页面上可以：旋转/缩放/平移视角、暂停/单步/倍速/重置，与回放页（index.html）顶栏互链——
-全部经 WebSocket 回传仿真内核，**视口为示意渲染，物理以引擎为准**（前端实测：真流 60 FPS / 下行 ~59–60Hz / RTT 1–2ms）。
+全部经 WebSocket 回传仿真内核，**视口为示意渲染，物理以引擎为准**（前端实测：真流 60 FPS / 下行 ~59–60Hz / RTT 1–2ms，外部隔离环境交叉复跑一致）。
 
 ---
 
