@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""C 组骨架：三条 P1 复测裁决辅助（M1L-C-01~05/07，QA-M1-LIB-001 v1.3；工具 v1.4）。
+"""C 组骨架：三条 P1 复测裁决辅助（M1L-C-01~05/07，QA-M1-LIB-001 v1.5；工具 v1.4）。
 
 v1.4 变更（架构师对抗性实测抓到真缺口后修复）：audit 从「manifest 字段非空」
 升级为「文件真实存在 + result_json 内容级三字段 + 类型断言 + sha 一致性」——
@@ -137,8 +137,14 @@ def audit(evidence_dir):
             log.check(f"{cid}:manifest_parse", False, f"manifest 不可解析: {e}")
             continue
         for r in reqs:
-            if r not in man or man[r] in (None, "", False):
-                log.check(f"{cid}:{r}", False, "缺失或空值")
+            if r not in man or man[r] in (None, ""):
+                log.check(f"{cid}:{r}", False, "字段缺失（证据不完整，退回补证）")
+                continue
+            if man[r] is False and FIELD_KIND.get(r) == "bool_true":
+                # 区分「缺字段」与「断言不通过」：false 表示负向未被拒绝/物理量
+                # 核查未通过——**缺陷仍在**（如实 FAIL），不是格式不合规。
+                log.check(f"{cid}:{r}", False,
+                          "字段存在但值为 false——负向未被拒绝/物理量核查未通过（缺陷仍在=FAIL，非格式问题）")
                 continue
             ok, detail = _check_field(sub, r, man[r])
             log.check(f"{cid}:{r}", ok, detail)

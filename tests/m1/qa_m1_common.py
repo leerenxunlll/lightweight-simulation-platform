@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""M1 库验收公共骨架（QA-M1-LIB-001 v1.3）。
+"""M1 库验收公共骨架（QA-M1-LIB-001 v1.5）。
 
 契约未冻结（依赖 D4），本模块提供：
   - 结果记录（JSON，机器可读，含环境指纹与判据版本号）
@@ -18,7 +18,7 @@ import platform
 import sys
 import time
 
-CRITERIA_VERSION = "QA-M1-LIB-001 v1.3"
+CRITERIA_VERSION = "QA-M1-LIB-001 v1.5"
 PASS, FAIL, BLOCKED = "通过", "不通过", "待验证"
 
 # ---- 契约候选面（来源：ARCH-M1-001 v1.6 §1/§1b/§2 对策文字，非冻结签名）----
