@@ -36,6 +36,14 @@ physics_dt / reset / revision）。websockets 为可选依赖（pip install
   - 多客户端：同一帧（同一 seq）广播给所有连接，不各自步进。
   - `reset` 后 `seq` 继续严格递增（协议 §2.4 会话级单调时钟），`sim_time`
     回到 0 重新递增（新回合）——前端曲线按 seq 对齐/在 reset 时清曲线。
+
+安全红线（ARCH-RT-001 v0.1.1-alpha §1/§6，P0）：
+  - **只绑回环**：`host` 仅 `127.0.0.1` / `::1` / `localhost`，其它值构造即
+    `ValueError`（CLI 打 `拒绝启动` 后返回码 2，不 bind）。
+  - **Origin 白名单**：WS 握手时 `Origin` 头存在必须命中白名单（默认本机回环源
+    `http://127.0.0.1:<任意端口>` / `http://localhost:<任意端口>`；`--allow-origin`
+    追加精确来源），不命中 → HTTP 403 拒握手；不带 Origin 头（CLI/脚本）放行；
+    `/health` 不受限。
 """
 from __future__ import annotations
 
@@ -43,8 +51,19 @@ import json
 import threading
 import time
 from typing import Iterable
+from urllib.parse import urlsplit
 
 __all__ = ["LiveServer", "preset_scene", "PRESETS", "COMMANDS"]
+
+# ---- 安全红线（ARCH-RT-001 v0.1.1-alpha §1 / §6；P0） ----
+# 只绑回环：host 只允许这三个值（不给 0.0.0.0 / 局域网地址留后门）。
+LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
+# 浏览器 Origin 默认白名单：**本机回环源的任意端口**（http/https）。
+# 前端静态页常起在另一个端口（如 http://127.0.0.1:5173 / http://localhost:8080），
+# 所以按「主机是回环」放行而不是只放行本 WS 端口（协议 §1 的口径「只放行本机」）。
+# 非回环源（http://evil.example.com 等）一律拒；`Origin: null` 也拒。
+# 需要放行其它来源 → 构造参数 allow_origins / CLI `--allow-origin` 显式追加（精确匹配）。
+_LOOPBACK_ORIGIN_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 # ---- 命令面（顺序即 ack error.available 的展示序） ----
 COMMANDS = (
@@ -78,21 +97,81 @@ def _payload_str(msg: dict) -> str:
     return json.dumps(msg, ensure_ascii=False, separators=(",", ":"))
 
 
+def _is_loopback_host(host) -> bool:
+    """host 是否只可能是本机回环（P0：不接受 0.0.0.0 / 局域网 / 空串）。"""
+    if not isinstance(host, str):
+        return False
+    h = host.strip()
+    if h.startswith("[") and h.endswith("]"):      # "[::1]" 写法
+        h = h[1:-1]
+    return h.lower() in LOOPBACK_HOSTS
+
+
+def _origin_allowed(origin, extra: Iterable[str] = ()) -> bool:
+    """浏览器 `Origin` 白名单判定（P0）。
+
+    - 无/空 Origin（CLI/脚本客户端不带该头）→ 放行（由调用方处理 None）；
+    - 结构化 Origin：`scheme://host[:port]`，host 是回环（127.0.0.1 / localhost /
+      ::1）且 scheme 是 http/https → 放行（端口不限，前端静态页常另起端口）；
+    - `extra` 里的字符串（`--allow-origin` 追加）做**精确匹配**放行；
+    - 其余（外站 Origin、`null`、畸形串）→ 拒。
+    """
+    if not isinstance(origin, str):
+        return True                                 # 无 Origin 头：放行
+    o = origin.strip()
+    if o == "":
+        return True
+    ex = {str(x) for x in extra}
+    if o in ex:
+        return True
+    try:
+        u = urlsplit(o)
+    except Exception:
+        return False
+    if u.scheme not in ("http", "https"):
+        return False
+    host = (u.hostname or "").lower()
+    if host not in _LOOPBACK_ORIGIN_HOSTS:
+        return False
+    # 带 userinfo / 路径 / 查询的 Origin 不是浏览器会发的形态 → 拒
+    if u.username is not None or u.password is not None \
+            or u.path not in ("", "/") or u.query or u.fragment:
+        return False
+    return True
+
+
 class LiveServer:
     """实时推帧服务（线程模型：1 个 ticker 线程 + 每连接 1 个 handler 线程）。
 
     所有 Sim 访问都在 `self._lock` 内串行（websockets 同步连接不是线程安全的
     并发写；`self._send_lock` 专管发送，锁序恒为 `_lock` → `_send_lock`）。
+
+    安全红线（ARCH-RT-001 v0.1.1-alpha §1/§6，P0）：
+      1) **只绑回环**：host 只接受 `127.0.0.1` / `::1` / `localhost`，其它值
+         （含 `0.0.0.0`）**构造即抛 ValueError**——本机 WS 无鉴权，绑到局域网
+         等于把 `set_ctrl` 的控制权交出去。
+      2) **Origin 白名单**：浏览器握手带 `Origin` 头时必须命中白名单（默认本机
+         回环源 `http://127.0.0.1:<任意端口>` / `http://localhost:<任意端口>`，
+         `allow_origins=` 可追加精确来源），不命中 → **HTTP 403 拒握手**
+         （客户端看到 InvalidStatus 403；契约口径 403 / close 1008 二选一，
+         本实现走握手期 403，连不上更彻底）。**不带 Origin 头（CLI/脚本客户端）
+         放行**，`/health` 也不受 Origin 限制。
     """
 
     def __init__(self, sim, *, host: str = "127.0.0.1", port: int = 8675,
-                 hz: float = 60.0, rate: float = 1.0, paused: bool = False):
+                 hz: float = 60.0, rate: float = 1.0, paused: bool = False,
+                 allow_origins: Iterable[str] = ()):
+        if not _is_loopback_host(host):
+            raise ValueError(
+                f"host 只允许回环 {list(LOOPBACK_HOSTS)}（安全红线：本机 WS 无鉴权，"
+                f"不得绑到局域网/公网），收到 {host!r}")
         if not _is_num(hz) or not (_HZ_MIN <= float(hz) <= _HZ_MAX):
             raise ValueError(f"hz 须在 [{_HZ_MIN}, {_HZ_MAX}]，收到 {hz!r}")
         if not _is_num(rate) or not (_RATE_MIN <= float(rate) <= _RATE_MAX):
             raise ValueError(f"rate 须在 [{_RATE_MIN}, {_RATE_MAX}]，收到 {rate!r}")
         self.sim = sim
         self.host = host
+        self.allow_origins = tuple(str(o) for o in (allow_origins or ()))
         self.port = int(port)
         self.hz = float(hz)
         self.rate = float(rate)
@@ -119,6 +198,11 @@ class LiveServer:
     # ------------------------------------------------------------------ 生命周期
     def start(self) -> "LiveServer":
         """非阻塞：绑定端口 + 起 ticker / serve 线程，返回自身。"""
+        # 再校验一次 host：构造后被改属性（srv.host = "0.0.0.0"）也不许绑出去
+        if not _is_loopback_host(self.host):
+            raise ValueError(
+                f"host 只允许回环 {list(LOOPBACK_HOSTS)}（安全红线），"
+                f"收到 {self.host!r}")
         try:
             from websockets.sync.server import serve as _ws_serve
         except ImportError as e:                      # pragma: no cover
@@ -156,11 +240,13 @@ class LiveServer:
 
     @property
     def url(self) -> str:
-        return f"ws://{self.host}:{self.port}/ws"
+        h = f"[{self.host}]" if ":" in self.host else self.host
+        return f"ws://{h}:{self.port}/ws"
 
     @property
     def health_url(self) -> str:
-        return f"http://{self.host}:{self.port}/health"
+        h = f"[{self.host}]" if ":" in self.host else self.host
+        return f"http://{h}:{self.port}/health"
 
     def serve_forever(self) -> None:                  # pragma: no cover (CLI)
         """阻塞运行（Ctrl+C 退出）。"""
@@ -284,6 +370,20 @@ class LiveServer:
         if path == "/health":
             resp = conn.respond(200, _payload_str(self.health()))
             # websockets Headers 的 [k]=v 是**追加**（重复头会同时发出）→ 先删再加
+            del resp.headers["Content-Type"]
+            resp.headers["Content-Type"] = "application/json; charset=utf-8"
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
+        # ---- Origin 白名单（P0）：WS 握手期校验；不命中 → 403 拒握手 ----
+        origin = request.headers.get("Origin")
+        if not _origin_allowed(origin, self.allow_origins):
+            body = _payload_str({
+                "ok": False,
+                "error": "E_ORIGIN",
+                "message": f"Origin {origin!r} 不在白名单（只放行本机回环源；"
+                           f"用 --allow-origin 追加）",
+            })
+            resp = conn.respond(403, body)
             del resp.headers["Content-Type"]
             resp.headers["Content-Type"] = "application/json; charset=utf-8"
             resp.headers["Cache-Control"] = "no-store"
@@ -521,24 +621,37 @@ def main(argv: Iterable[str] | None = None) -> int:       # pragma: no cover
     src.add_argument("--preset", default="so101",
                      help=f"内置场景 {list(PRESETS)}（默认 so101）")
     src.add_argument("--scene", help="场景文件路径（Scene.save 产出的 JSON）")
-    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help=f"只允许回环 {list(LOOPBACK_HOSTS)}（安全红线；"
+                         f"非回环值启动即报错退出）")
     ap.add_argument("--port", type=int, default=8675)
     ap.add_argument("--hz", type=float, default=60.0, help="每秒 state 帧数")
     ap.add_argument("--rate", type=float, default=1.0, help="初始倍速（仿真秒/墙钟秒）")
     ap.add_argument("--paused", action="store_true", help="以暂停态启动")
     ap.add_argument("--engine", default="auto", choices=["auto", "mujoco", "simplecore"])
+    ap.add_argument("--allow-origin", action="append", default=[],
+                    metavar="ORIGIN",
+                    help="Origin 白名单追加（精确匹配，如 http://localhost:5173；"
+                         "可重复；默认已放行本机回环源的任意端口）")
     a = ap.parse_args(list(argv) if argv is not None else None)
 
+    # 安全红线：非回环 host 启动即报错退出（不 bind、不建 Sim）
+    if not _is_loopback_host(a.host):
+        print(f"[lulusim.live] 拒绝启动：host 只允许回环 {list(LOOPBACK_HOSTS)}，"
+              f"收到 {a.host!r}", flush=True)
+        return 2
     scene = load_scene(a.scene) if a.scene else preset_scene(a.preset)
     sim = Sim(scene, engine=a.engine)
     srv = LiveServer(sim, host=a.host, port=a.port, hz=a.hz, rate=a.rate,
-                     paused=a.paused)
+                     paused=a.paused, allow_origins=a.allow_origin)
     srv.start()
     print(f"[lulusim.live] WS   {srv.url}")
     print(f"[lulusim.live] HTTP {srv.health_url}")
     print(f"[lulusim.live] engine={sim.engine_name} {sim.engine_version} "
           f"hz={srv.hz:g} rate={srv.rate:g} paused={srv.paused} "
           f"physics_dt={sim.physics_dt:g}s")
+    if srv.allow_origins:
+        print(f"[lulusim.live] allow-origin += {list(srv.allow_origins)}")
     print("[lulusim.live] Ctrl+C 退出", flush=True)
     try:
         while True:

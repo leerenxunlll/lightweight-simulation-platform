@@ -411,3 +411,111 @@ def test_live_module_has_no_engine_import():
     text = p.read_text(encoding="utf-8")
     assert not re.search(r"^\s*(import mujoco|from mujoco)", text, re.M)
     assert "import websockets" not in text  # 惰性 import（start 内）
+
+
+# ================================================================ 13. P0 安全红线
+#  ARCH-RT-001 v0.1.1-alpha §1/§6：只绑回环 + Origin 白名单
+# ------------------------------------------------------------------ 13a 只绑回环
+def test_non_loopback_host_rejected_at_construction():
+    """P0-1：非回环 host 构造即 ValueError（不给 0.0.0.0 / 局域网留后门）。"""
+    sim = lulusim.Sim(preset_scene("so101"))
+    for bad in ("0.0.0.0", "::", "192.168.1.5", "10.0.0.1", "example.com", "", None):
+        with pytest.raises(ValueError):
+            LiveServer(sim, host=bad, port=0)
+
+
+def test_non_loopback_host_rejected_at_start_even_if_mutated():
+    """P0-1 负向：构造后硬改属性也不许绑出去（start() 再校验）。"""
+    sim = lulusim.Sim(preset_scene("so101"))
+    srv = LiveServer(sim, port=0)
+    srv.host = "0.0.0.0"
+    with pytest.raises(ValueError):
+        srv.start()
+
+
+def test_loopback_hosts_accepted():
+    """P0-1 正向：127.0.0.1 / localhost 可绑（::1 视网卡是否支持，不强求）。"""
+    sim = lulusim.Sim(preset_scene("track"))
+    srv = LiveServer(sim, host="127.0.0.1", port=0, paused=True).start()
+    try:
+        with _connect(srv) as ws:
+            assert _recv(ws)["type"] == "scene"
+    finally:
+        srv.stop()
+    srv2 = LiveServer(sim, host="localhost", port=0, paused=True).start()
+    try:
+        with _connect(srv2) as ws:
+            assert _recv(ws)["type"] == "scene"
+    finally:
+        srv2.stop()
+
+
+def test_cli_rejects_non_loopback_host():
+    """P0-1 CLI 负向：`--host 0.0.0.0` 立即返回码 2，不 bind。"""
+    from lulusim import live
+    rc = live.main(["--preset", "track", "--host", "0.0.0.0", "--port", "0"])
+    assert rc == 2
+
+
+# ------------------------------------------------------------------ 13b Origin 白名单
+def _connect_origin(srv, origin):
+    kw = {"open_timeout": 5, "max_size": None, "close_timeout": 2}
+    if origin is not None:
+        kw["origin"] = origin
+    return ws_client.connect(srv.url, **kw)
+
+
+def test_bad_origin_rejected_with_403(arm_server):
+    """P0-2 负向：外站 Origin → 握手 403 拒；且不进入 handler（clients 仍 0）。"""
+    from websockets.exceptions import InvalidStatus
+    for evil in ("http://evil.example.com", "https://evil.example.com",
+                 "http://127.0.0.1.evil.com", "null"):
+        with pytest.raises(InvalidStatus) as ei:
+            with _connect_origin(arm_server, evil):
+                pass
+        assert ei.value.response.status_code == 403, evil
+    # 被拒的连接不占 clients
+    assert arm_server.health()["clients"] == 0
+
+
+def test_loopback_origin_accepted(arm_server):
+    """P0-2 正向：本机回环源（任意端口）→ 正常连上拿 scene+state。"""
+    for good in ("http://127.0.0.1:5173", "http://localhost:8080",
+                 "https://127.0.0.1:8443", "http://localhost",
+                 f"http://127.0.0.1:{arm_server.port}"):
+        with _connect_origin(arm_server, good) as ws:
+            assert _recv(ws)["type"] == "scene", good
+            assert _recv(ws)["type"] == "state", good
+    # 连接关闭后 handler 线程异步摘除（最多等 1s）
+    t0 = time.time()
+    while time.time() - t0 < 1.0 and arm_server.health()["clients"] != 0:
+        time.sleep(0.02)
+    assert arm_server.health()["clients"] == 0
+
+
+def test_no_origin_client_allowed(arm_server):
+    """P0-2：无 Origin 头（CLI/脚本客户端）放行；/health 也不受限制。"""
+    with ws_client.connect(arm_server.url, open_timeout=5, max_size=None,
+                           close_timeout=2) as ws:
+        assert _recv(ws)["type"] == "scene"
+        assert _recv(ws)["type"] == "state"
+        assert _send_cmd(ws, cmd="status")["ok"] is True
+    with urllib.request.urlopen(arm_server.health_url, timeout=5) as r:
+        assert r.status == 200
+
+
+def test_allow_origin_extra_is_exact_match(arm_server):
+    """P0-2：构造参数 allow_origins 精确追加（其它外站仍 403）。"""
+    sim = lulusim.Sim(preset_scene("track"))
+    srv = LiveServer(sim, port=0, paused=True,
+                     allow_origins=["http://frontend.example.com:5173"]).start()
+    try:
+        with _connect_origin(srv, "http://frontend.example.com:5173") as ws:
+            assert _recv(ws)["type"] == "scene"
+        from websockets.exceptions import InvalidStatus
+        with pytest.raises(InvalidStatus) as ei:
+            with _connect_origin(srv, "http://frontend.example.com:9999"):
+                pass
+        assert ei.value.response.status_code == 403
+    finally:
+        srv.stop()
