@@ -124,7 +124,16 @@ def main():
     # TODO: 航点段（target=(x,y,z) 语义实测：add_quad 即传 target？读资产确认）
     # TODO: N1 自由落体 / N2 clamp 可观测性 / N3 events 排空往返 / N4 mixer 方向
     # TODO: 平台悬停 helper 可用性对照（跑一次，不进判分）
-    # TODO: live --preset quad + /health presets 断言（钱端方演示页前置）
+    # TODO: live --preset quad + /health presets 含 quad 断言（钱端方演示页前置）
+    #   —— 跑书（ab5d9a5 实测确认的口径）：
+    #   隔离端口段自配（多 agent 共用回环，勿抢 8675/8676——归钱端方 8901 serve 子树）：
+    #     LULUSIM_DIR=<检出根> LIVE_PRESETS=so101=8935,track=8936,quad=8937 PORT=8931 \
+    #       node spike/demo/serve.mjs --with-live
+    #     REAL_WS=ws://127.0.0.1:8935/ws VERIFY_PRESETS=so101,track,quad node spike/demo/verify_live.mjs
+    #   文案断言判据（钱端方建议，别锚整句）：failed.why 含子串 "探测目录=" 与 "LULUSIM_DIR"；
+    #   JSON 侧另有 lulusim_dir 结构化字段可直接等值断言（ab5d9a5 实测 /api/presets 已回显）。
+    #   10048 纪律备案：绕开 serve 手起 lulusim.live 才可能撞占用；serve bind 前先探
+    #   /health、已在跑标 by=external。quad 首帧时延单列对照 so101 临时 Sim 冷编译。
     print("[T3'] 骨架 v2：MuJoCo 真动力学口径就绪，待落地填充")
     return False
 

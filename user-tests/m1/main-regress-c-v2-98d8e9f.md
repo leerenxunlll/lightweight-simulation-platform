@@ -33,6 +33,11 @@ sha 一致性确认：首轮误取主工作区 HEAD（4d37f16），已在 98d8e9
 **280a696 顺带验证**：8675 被占时 `python -m lulusim.live` 输出友好中文提示
 「端口 8675 已被占用，请换 --port…」并干净退出——PortInUseError 修复实测生效。
 quad 落地后同跑书重跑（presets 含 quad + 首帧时延单列）。
+**10048 归因结案（钱端方时间线证实）**：8675 由其 8901 serve 子进程树持有，重启窗口内
+先占后放，非 spawn 竞态；serve bind 前先探 /health 已跑则标 by=external。外部测试纪律
+= 整段自配隔离端口段（LIVE_PRESETS/PORT/REAL_WS 全换），已写进 T3' 跑书（901857f 后继）。
+**ab5d9a5 复验**：探测失败横幅与 failed.why 均回显「探测目录=… LULUSIM_DIR=… 覆盖」，
+JSON 侧另含 lulusim_dir 结构化字段；文案断言判据取双子串（"探测目录=" ∧ "LULUSIM_DIR"）。
 
 ## quad 落地进度核查（任务 #40 第 3 件前置）
 
