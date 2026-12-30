@@ -23,8 +23,23 @@ sha 一致性确认：首轮误取主工作区 HEAD（4d37f16），已在 98d8e9
 `result_json.commit_sha = 98d8e9f33255a…` 与 `origin/main` 严格一致。
 **教训记录**：复跑必须 `cd` 进被测检出内执行，否则 `commit_sha()` 回落取执行目录仓库 HEAD。
 
+## 附：钱端方 0a1e01c 演示页交叉复跑（外部视角，同日）
+
+隔离检出 `dev/qian-duanfang@0a1e01c` 实跑 `verify_live.mjs`（REAL_WS 指自建 8699）：
+**34/34 PASS**，透传断言（server_presets=["so101","track"]⊇配置）与首帧时延单列复验成立。
+对表读数：so101 open→scene 3ms / →state 15ms；track 7ms / 8ms（钱基线 5/21、2/6，同量级）。
+环境适配备案（非产品缺陷）：默认 LULUSIM_DIR=REPO/../lulu-wt-ai 仅相邻 worktree 布局成立，
+外部检出需显式 LULUSIM_DIR/LULUSIM_PYTHON/DEMO_GLB_DIR 三变量；已建议报错文案带探测路径回显。
+**280a696 顺带验证**：8675 被占时 `python -m lulusim.live` 输出友好中文提示
+「端口 8675 已被占用，请换 --port…」并干净退出——PortInUseError 修复实测生效。
+quad 落地后同跑书重跑（presets 含 quad + 首帧时延单列）。
+
 ## quad 落地进度核查（任务 #40 第 3 件前置）
 
+
 - `git grep` on 98d8e9f：`lulusim/` 无 `add_quad`；`live.py:612` `PRESETS = ("so101", "track")`——**quad 未落**。
-- 已按艾皮安预告 API 面预置 `t3p_quad_lulusim.py` 骨架（7bf9056），一到落地即填充实测。
-- 待答疑问卷 Q1~Q4 已写入骨架注释（mixer 可查询性 / thrusts 单位语义 / qpos_layout 是否含 drone 段 / dt 差异）。
+- 艾皮安 12:14 更正口径：SimpleCore 预告作废，改道 MuJoCo 真动力学（§5-R1）；
+  骨架已按新口径重写 v2（901857f）：add_quad 走 place_robot 资产 + set_ctrl t1..t4(N) + N1~N4 负向。
+- dev/ai-pian 最新 a28e62f 亦无 quad（轮询两次）；Q1~Q4 书面答复已记录在骨架头，落地实测复核。
+- live 断言段（--preset quad + /health presets）并入钱端方 0a1e01c 同跑书（其透传/时延框架 34/34 复验成立）。
+- Q4 对照基线：so101 live 启动横幅实测 `physics_dt=0.005s`；艾皮安称 quad 资产 0.002s——落地后核 `sim.physics_dt` 与横幅一致性。
