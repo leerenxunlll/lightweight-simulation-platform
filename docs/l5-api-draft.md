@@ -129,6 +129,19 @@ LulusimError
 
 显式 `engine=` 绕过路由，但能力缺口在 load/调用点抛 `CapabilityError`。
 
+### 2.6 reset 语义（API-025 对齐，b4 落码前置裁定）
+
+实测（本机 2026-12-30，so101+cube 场景）：attach 后 keyframe 被重命名为 `arm/home`，
+且 `key_qpos` 扩为**全模型帧**——freejoint 段被写成搭建时 cube 位形
+（`[0.45,0.35,0.02,1,0,0,0]`），`mj_resetDataKeyframe(m,d,0)` 会**静默把 cube 回滚
+到搭建位形**（API-025 实证）。因此：
+
+- `robot.reset("home")` **只复位该 robot 的 qpos/ctrl 关节段**（按名切片：
+  `model.jnt_qposadr[arm/*]` + 对应 `actuator_ctrlrange`），**绝不整帧 reset**；
+- 场景级 `sim.reset("home")`（若提供）须显式声明作用域并在文档标注
+  「会复位场上所有自由体到当前场景声明位形」；
+- 负向用例（b4）：先移动 cube → `robot.reset("home")` → 断言 cube 位姿未变。
+
 ### 2.6 任务层原语（L4，M1b b5/b7，**草案不落码**）
 
 `robot.ik(target, frame="tcp"|"palm")`  默认 `"tcp"`（批复①e；`palm` 显式且
