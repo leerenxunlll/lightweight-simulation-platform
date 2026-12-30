@@ -89,6 +89,10 @@ frames/
 !docs/**/*.mp4
 !assets/**/*.mp4
 
+# ---- wheel 构建产物（assets 真源在仓库根 assets/，构建时整棵拷入 lulusim/assets/）----
+# scripts/build_wheel.py 产物；69MB vendor 副本严禁入库（苏算子发现，见 2026-07 通报）
+lulusim/assets/
+
 # ---- 日志 / 临时文件 ----
 logs/
 *.log
