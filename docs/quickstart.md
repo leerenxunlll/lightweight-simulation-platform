@@ -189,7 +189,7 @@ node spike/demo/serve.mjs --with-live
 > 启动横幅判据：**三行 preset（so101/track/quad）全 ✔** = 一切正常（含「外部进程已在跑→标 external 直接复用」）；出现 **✗** → 看 §4.1。
 > 页面端口占用：`PORT=9002 node spike/demo/serve.mjs --with-live`（页面地址跟着 PORT 变）；**仿真后端端口（8675/8676/8677）冲突用 `LIVE_PRESETS` 改**，如 `LIVE_PRESETS=so101=8775,track=8776,quad=8777 node spike/demo/serve.mjs --with-live`。
 
-- **可选场景**：preset 选择器提供 **so101（机械臂）/ track（小车）/ quad（无人机）** 三个（serve 缺省 `so101=8675,track=8676,quad=8677`，main 6d743e7 起三选）。首帧实测参考（2026-12-30，verify_live 三选全量 36/36 PASS）：so101 scene/state 3/19ms、track 2/20ms、quad 4/14ms（**quad 冷编译一次性开销首跑 open→state 曾观测 ~194ms，进程热后 14ms**，已列单飞监控项，非缺陷）。注意 **track 当前无 3D 几何体**——页面显示占位提示，小车位置与 5 通道灰度数值在传感器面板实时可见，这是设计行为不是 bug；quad 为全 primitive 渲染（零 GLB 依赖）。
+- **可选场景**：preset 选择器提供 **so101（机械臂）/ track（小车）/ quad（无人机）** 三个（serve 缺省 `so101=8675,track=8676,quad=8677`，main 6d743e7 起三选）。首帧实测参考（2026-12-30，verify_live 三选全量 36/36 PASS）：so101 scene/state 3/19ms、track 2/20ms、quad 4/14ms（**quad 冷进程首跑 open→state 两轮分别观测 194ms / 158ms，进程热后 14ms**——一次性冷编译开销，已单列监控项，非缺陷）。注意 **track 当前无 3D 几何体**——页面显示占位提示，小车位置与 5 通道灰度数值在传感器面板实时可见，这是设计行为不是 bug；quad 为全 primitive 渲染（零 GLB 依赖）。
 - **V1 页面边界**（如实告知）：可暂停/单步/倍速/重置 + 视角操作；**关节/轮速/无人机推力指令按钮 V1 不在页面上**——控制请走 Python API（本文 §1/§2/§3）；**paused/rate 为服务进程级全局态**（跨连接保留，契约 ARCH-RT-001 v0.1.3 §5.1 裁决；`reset` 不清 paused/rate，只复位物理态；页面按服务端真值校准显示）；每个 preset 一个服务进程；暂停期间服务端不推帧（靠 status 心跳同步）。
 - 首次启动 serve 会做预检：缺 GLB 机械臂显示不全，按提示补一次转换（三层提示都给同一补法，V1 不自动转换——分钟级任务不该藏在一条命令里）：
   `cd spike/asset-convert && python -m mjcf_convert ../../assets/vendor/robotstudio_so101 ./out_so101 --asset-id so101`（本机实测产出 17 个 GLB）。
