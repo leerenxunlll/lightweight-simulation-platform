@@ -308,9 +308,9 @@ try {
   //    前置同 REAL_WS：这台机器要能 import lulusim（serve 自己探测解释器）
   // =========================================================================
   if (REAL_WS) {
-    // 要验的 preset 名单（quad 落地后 VERIFY_PRESETS=so101,track,quad 即跑三选，脚本零改动）。
+    // 要验的 preset 名单（缺省三选；隔离环境缺 quad 时 VERIFY_PRESETS=so101,track 即回退两选）。
     // 断言不硬编码数量：注册表/选择器都按这份配置动态核对。
-    const vPresets = (process.env.VERIFY_PRESETS || 'so101,track')
+    const vPresets = (process.env.VERIFY_PRESETS || 'so101,track,quad')
       .split(',').map((s) => s.trim()).filter(Boolean);
     // 每个 preset 的画面预期（艾皮安答复的实况：track=b7 无几何；quad=机体+4 桨盘基本体有几何）
     const PRESET_EXPECT = {

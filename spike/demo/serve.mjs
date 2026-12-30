@@ -13,7 +13,7 @@
 //      离线取不到 / GLB 缺失时**明确告诉你怎么补**，而不是让页面白屏
 //   4. `--with-live`：探测/拉起艾皮安的 lulusim.live 实时服务（每 preset 一进程一端口），
 //      并向页面提供 `/api/presets`（preset→端口 注册表，页面选择器读它，不硬编码）。
-//      · 默认拉起 LIVE_PRESETS（缺省 "so101=8675,track=8676"；quad 落地后加 "quad=8677"）
+//      · 默认拉起 LIVE_PRESETS（缺省 "so101=8675,track=8676,quad=8677"，与后端 PRESETS 同源）
 //      · 端口已被占用且 /health 通 → 视为已在跑，不重复起
 //      · 解释器探测：LULUSIM_PYTHON → python → py -3，要求能在 LULUSIM_DIR 下
 //        `import lulusim.live`；找不到 → 明确报「未检测到 lulusim」并给手动起法，不崩
@@ -41,7 +41,7 @@ const FIXTURES = path.join(HERE, 'fixtures');
 const ARGS = process.argv.slice(2);
 const WITH_LIVE = ARGS.includes('--with-live');
 const NO_SPAWN = ARGS.includes('--no-spawn');
-const LIVE_PRESETS = (process.env.LIVE_PRESETS || 'so101=8675,track=8676')
+const LIVE_PRESETS = (process.env.LIVE_PRESETS || 'so101=8675,track=8676,quad=8677')
   .split(',').map((s) => s.trim()).filter(Boolean).map((kv) => {
     const [preset, port] = kv.split('=');
     return { preset: preset.trim(), port: Number(port) };
