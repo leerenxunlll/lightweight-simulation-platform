@@ -178,7 +178,7 @@ REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs
 | 项 | 值 |
 |---|---|
 | 来源 | `tools/record_grasp.py` 用真实 **lulusim + MuJoCo 后端**逐步跑出来的录制（**不是**手写关键帧） |
-| 引擎 | mujoco 4.2.0（platform 0.1.0.dev0） |
+| 引擎 | mujoco 4.2.0（platform 0.1.0.dev0 —— **录制时**版本，非当前发布号；main 现为 0.1.0b0，本录制件未重出） |
 | 帧数 / 时长 / 频率 | 1080 帧 · 5.400 s · 200 Hz（dt 0.005 s） |
 | 刚体 | 11（0 world / 1 table / 2–9 arm/* / 10 cube） |
 | 网格 | 17 个 GLB（so101 零件；Apache-2.0） |
