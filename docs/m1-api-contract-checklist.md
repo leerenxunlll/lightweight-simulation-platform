@@ -1,4 +1,4 @@
-# M1 API 契约清单与排期复核（ARCH-M1-001 v1.7）
+# M1 API 契约清单与排期复核（ARCH-M1-001 v1.8）
 
 - 编制：研发与架构部 · 高见远（总架构师）
 - 日期：2026-12-29
@@ -65,6 +65,20 @@
      `effective_option` 走 .simrec meta（scene 消息严格 v1.0-frozen 字段，不加非协议键）；
      engine_version 由 backend 暴露（L1 之外零引擎 import）。Entity.params 透传
      （add_car/add_track）写入契约并标注 SimpleCore 专属扩展点；ScriptEngine 评分插件口随 b7。
+- v1.8 变更（2026-12-30）：
+  1. **§2c B7 行工况文本同步**（QA-M1-LIB-001 v1.6 c83c047 裁决 + yan-api eb4289e 自查）：
+     前提硬断言 `d.ncon==0` + 最差位形 q=[-1.23,0.06,0.02,0.21] + 静态保持 1s + **必须带载 60g
+     （挂 palm）**；<2mm 不放宽；原「T2 31mm 工况」表述作废（31mm 实为穿桌接触污染：
+     fl_tip↔table dist=−0.0289、ncon=8、接触把指尖顶起 +31mm 向上，非重力沉降；测试部独立
+     复核 60 随机位形有效 20 个 无 gravcomp median 2.30/max 6.20mm、带载 60g 7.31mm、
+     gravcomp 后全 0.00mm——架构师已复跑 yan-api c_group_retest.py B7 得 7.06mm/0.00mm 吻合）。
+     31mm 留档为「穿桌污染伪测量」反面案例（与 API-017/B6 同根因）。
+  2. **G1「未显式指定」判定口径**（艾皮安 dd3622b）：看 `options.<f> is not None`，**不看值是否
+     等于引擎默认**——显式 iterations=100 / impratio=1 / cone=pyramidal / integrator=euler
+     不得被当成未指定而静默采纳子资产值（yan-api T4 G1 对照实证：attach 默认 warning 下 6 字段
+     静默丢值，cone elliptic→pyramidal、impratio 10→1、integrator implicitfast→Euler 三项物理级
+     劣化仅 1 条 warning 文本无程序化事件）；负向判据=冲突未显式覆盖必须 OptionConflictError
+     （warning 不算），option_policy=parent|child 生效后逐字段读回双值并排校验。
 
 ---
 
@@ -169,7 +183,7 @@ G1–G6 缺口（assets/reports/scene_api_report.md，M1 L2/L5 契约设计直�
 | 项 | 复测方法 | PASS 判据 |
 |---|---|---|
 | B6 | `repro_api017_tcp_bias.py` 断言反转 | cube 距抓取点 <1m，或收到 solver_warning 告警 |
-| B7 | 静态保持 grasp 指令，量 palm 稳态偏差（开 gravcomp 后）。**负载工况口径（v1.4 补充，team-lead 提示+艾皮安 A12 数据驱动）**：必须按 T2 的 31mm 偏差工况复测——showcase 自建臂 kp=300~1200 带载 60g（该工况 gravcomp 收益才可测）；SO-101 kp=998 轻载下开关无差异（-0.27mm，艾皮安实测）不能替代该工况。**v1.5：gravcomp 必须走 XML/MjSpec 声明路径**（ARCH-GRAV-001），xArm7 正确路径实测沉降 0.00mm；另跑负向用例：编译后改 `m.body_gravcomp` 数组必须被拒绝或自动转 recompile | **<2mm**（v1.5 注：xArm7 正确路径已实测 0.00mm，余量充分；仍以 M1 封装落地后 T2 工况复测为准，不得静默放宽） |
+| B7 | 静态保持 grasp 指令，量 palm 稳态偏差（开 gravcomp 后）。**工况口径 v1.8（原 v1.4「31mm 工况」文本作废，QA-M1-LIB-001 v1.6 c83c047 / yan-api eb4289e）**：①**前提硬断言 `d.ncon==0`**（干净无穿透位形——yan-api 自查 + 严过关独立复核实证：API-010 原「31mm 重力稳态偏差」实为穿桌接触污染，fl_tip↔table dist=−0.0289、ncon=8、palm 被接触顶起 +31mm 向上，加不加 gravcomp 都是 31mm；31mm 保留为「穿桌污染伪测量」反面案例）；②最差位形 **q=[-1.23, 0.06, 0.02, 0.21]**，静态保持 1s；③**必须带载 60g**（负载 geom 挂 palm；测试部实测 0/0.06/0.15/0.30kg → 无 gravcomp 7.01/7.31/7.85/8.59mm）；④**v1.5：gravcomp 走 XML/MjSpec 声明路径**（ARCH-GRAV-001，编译后直改 `m.body_gravcomp` 数组静默无效）；另跑负向用例：编译后改数组必须被拒绝或自动转 recompile；SO-101 轻载无差异（-0.27mm）数据不能替代 | **<2mm，不放宽**：测试部实测无 gravcomp 空载 median 2.30mm / max 6.20mm（yan-api 2.52/7.06 同量级）、带载 60g 7.31mm（>2mm 有区分度）；MjSpec gravcomp=1 后 **0.00mm**（带载全 0.00）余量充分；复测须带载（空载不得当唯一工况） |
 | B8 | 穿桌位形 qpos=[0.281,0.23,-0.929,2.27] → `reset("home")` → `mj_forward` | 零穿透（枚举 d.contact 无 dist<0 的臂↔桌接触对） |
 | B11 | 测试员追加负向用例：故意注入穿透位形 | **必须收到 solver_warning 事件**（收不到=FAIL） |
 | B13（T3 期） | verify_mixer 双向验证：①正确飞控通过；②**负向用例——故意注入符号错误的飞控** | verify_mixer **必须报出不一致**（只验正向不够，报不出=FAIL；与 B11 同思路，测试员 3b6e301 确认） |
