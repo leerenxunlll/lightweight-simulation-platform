@@ -1,0 +1,255 @@
+{
+  "suite": "DET-REG-001",
+  "criteria": "QA-M1-LIB-001 v1.1 D-01/D-02",
+  "created_utc": "2026-12-30T04:00:42+00:00",
+  "env": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "numpy": "2.6.0",
+    "cpu": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD"
+  },
+  "self_check": [
+    {
+      "case": "N1_perturb_simplecore",
+      "must": "FAIL",
+      "detected": true,
+      "reason": "哈希不一致",
+      "pass": true
+    },
+    {
+      "case": "N1_perturb_mujoco",
+      "must": "FAIL",
+      "detected": true,
+      "reason": "哈希不一致",
+      "pass": true
+    },
+    {
+      "case": "N2_nondeterministic_seed",
+      "must": "FAIL",
+      "detected": true,
+      "reason": "哈希不一致",
+      "pass": true
+    },
+    {
+      "case": "N3_empty_trace",
+      "must": "FAIL",
+      "detected": true,
+      "reason": "空轨迹（不得空对空比对）",
+      "pass": true
+    },
+    {
+      "case": "N3_empty_trace_mujoco",
+      "must": "FAIL",
+      "detected": true,
+      "reason": "空轨迹（不得空对空比对）",
+      "pass": true
+    }
+  ],
+  "self_check_pass": true,
+  "golden": [
+    {
+      "case": "simplecore_line_seed42",
+      "seed": 42,
+      "n_steps": 3000,
+      "sha256_run1": "301d3fc8838902883078bab596b84b7d2dba0f8027d39a09f966d63ae768a6ec",
+      "sha256_run2": "301d3fc8838902883078bab596b84b7d2dba0f8027d39a09f966d63ae768a6ec",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "301d3fc8838902883078bab596b84b7d2dba0f8027d39a09f966d63ae768a6ec",
+      "pass": true
+    },
+    {
+      "case": "simplecore_line_seed7_noise0.05",
+      "seed": 7,
+      "n_steps": 3000,
+      "sha256_run1": "0344b26818797fcfc2f0f2e280496b5d5dd52bdc87391b201a1516dd3f420785",
+      "sha256_run2": "0344b26818797fcfc2f0f2e280496b5d5dd52bdc87391b201a1516dd3f420785",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "0344b26818797fcfc2f0f2e280496b5d5dd52bdc87391b201a1516dd3f420785",
+      "pass": true
+    },
+    {
+      "case": "grasp_seed0",
+      "seed": 0,
+      "n_steps": 4750,
+      "sha256_run1": "3062902f6bf6430e3ae8bfaa042591c1a5bab84c8d2cb8e908a5b59d19a4f769",
+      "sha256_run2": "3062902f6bf6430e3ae8bfaa042591c1a5bab84c8d2cb8e908a5b59d19a4f769",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "3062902f6bf6430e3ae8bfaa042591c1a5bab84c8d2cb8e908a5b59d19a4f769",
+      "pass": true
+    },
+    {
+      "case": "grasp_seed1",
+      "seed": 1,
+      "n_steps": 4750,
+      "sha256_run1": "332f5bbd8f42ce9e77f0f6a180f15e8602178ce2454a3744a0b20821db48f686",
+      "sha256_run2": "332f5bbd8f42ce9e77f0f6a180f15e8602178ce2454a3744a0b20821db48f686",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "332f5bbd8f42ce9e77f0f6a180f15e8602178ce2454a3744a0b20821db48f686",
+      "pass": true
+    },
+    {
+      "case": "grasp_seed2",
+      "seed": 2,
+      "n_steps": 4750,
+      "sha256_run1": "507b06176bd0e527ab86f7da052a6622b3aea09e599fef784b3bec6b9cdd249a",
+      "sha256_run2": "507b06176bd0e527ab86f7da052a6622b3aea09e599fef784b3bec6b9cdd249a",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "507b06176bd0e527ab86f7da052a6622b3aea09e599fef784b3bec6b9cdd249a",
+      "pass": true
+    },
+    {
+      "case": "grasp_seed3",
+      "seed": 3,
+      "n_steps": 4750,
+      "sha256_run1": "ea3c8cf2e4f419803565981ac69f3f1bec6d6c58c8da33d79fac0735d5d4b989",
+      "sha256_run2": "ea3c8cf2e4f419803565981ac69f3f1bec6d6c58c8da33d79fac0735d5d4b989",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "ea3c8cf2e4f419803565981ac69f3f1bec6d6c58c8da33d79fac0735d5d4b989",
+      "pass": true
+    },
+    {
+      "case": "grasp_seed4",
+      "seed": 4,
+      "n_steps": 4750,
+      "sha256_run1": "1be50d77ff0bd4963fa3c68199f7f7fc9cdfa8b3320822cd5b902862e05b0448",
+      "sha256_run2": "1be50d77ff0bd4963fa3c68199f7f7fc9cdfa8b3320822cd5b902862e05b0448",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "1be50d77ff0bd4963fa3c68199f7f7fc9cdfa8b3320822cd5b902862e05b0448",
+      "pass": true
+    },
+    {
+      "case": "grasp_seed5",
+      "seed": 5,
+      "n_steps": 4750,
+      "sha256_run1": "6be5f44bf6100db6bdb6432a71458167cb45c6fc699926fd180d02ccdddcbea0",
+      "sha256_run2": "6be5f44bf6100db6bdb6432a71458167cb45c6fc699926fd180d02ccdddcbea0",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "6be5f44bf6100db6bdb6432a71458167cb45c6fc699926fd180d02ccdddcbea0",
+      "pass": true
+    },
+    {
+      "case": "grasp_seed6",
+      "seed": 6,
+      "n_steps": 4750,
+      "sha256_run1": "a7747e65adc55b89d9e16ae9c604842b3d4f1c70ff12019d1cef05b5275fe5ef",
+      "sha256_run2": "a7747e65adc55b89d9e16ae9c604842b3d4f1c70ff12019d1cef05b5275fe5ef",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "a7747e65adc55b89d9e16ae9c604842b3d4f1c70ff12019d1cef05b5275fe5ef",
+      "pass": true
+    },
+    {
+      "case": "grasp_seed7",
+      "seed": 7,
+      "n_steps": 4750,
+      "sha256_run1": "b43670cdc003c9e59cdb1c2d1ef1e9f78e39238ae41481156bb4dc6831bc3ded",
+      "sha256_run2": "b43670cdc003c9e59cdb1c2d1ef1e9f78e39238ae41481156bb4dc6831bc3ded",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "b43670cdc003c9e59cdb1c2d1ef1e9f78e39238ae41481156bb4dc6831bc3ded",
+      "pass": true
+    },
+    {
+      "case": "grasp_seed8",
+      "seed": 8,
+      "n_steps": 4750,
+      "sha256_run1": "0a9098db9f481521cbf206c9379b33134eae9d96926005782f7c194c61079686",
+      "sha256_run2": "0a9098db9f481521cbf206c9379b33134eae9d96926005782f7c194c61079686",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "0a9098db9f481521cbf206c9379b33134eae9d96926005782f7c194c61079686",
+      "pass": true
+    },
+    {
+      "case": "grasp_seed9",
+      "seed": 9,
+      "n_steps": 4750,
+      "sha256_run1": "7cf872e4561e97264e5ccfbe46bccbdf2e9425ff294c8f4fe0ab19e7d368d647",
+      "sha256_run2": "7cf872e4561e97264e5ccfbe46bccbdf2e9425ff294c8f4fe0ab19e7d368d647",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "7cf872e4561e97264e5ccfbe46bccbdf2e9425ff294c8f4fe0ab19e7d368d647",
+      "pass": true
+    },
+    {
+      "case": "showcase_arm",
+      "seed": 42,
+      "n_steps": 3000,
+      "sha256_run1": "1ba372ca5de33b8e75e8a69d7b5ed422227b37efbe3785a79a6b04797097db5b",
+      "sha256_run2": "1ba372ca5de33b8e75e8a69d7b5ed422227b37efbe3785a79a6b04797097db5b",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "1ba372ca5de33b8e75e8a69d7b5ed422227b37efbe3785a79a6b04797097db5b",
+      "pass": true
+    },
+    {
+      "case": "showcase_dual_arm",
+      "seed": 42,
+      "n_steps": 3000,
+      "sha256_run1": "3d3db42675edb663ddc013033af825e7788369b4fd34e11b8cf2e7d0c97179a7",
+      "sha256_run2": "3d3db42675edb663ddc013033af825e7788369b4fd34e11b8cf2e7d0c97179a7",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "3d3db42675edb663ddc013033af825e7788369b4fd34e11b8cf2e7d0c97179a7",
+      "pass": true
+    },
+    {
+      "case": "showcase_mobile_arm",
+      "seed": 42,
+      "n_steps": 3000,
+      "sha256_run1": "b641001e3117163980c25d3060876cc016bd39a2ec713f8cbf8008d48e25eb77",
+      "sha256_run2": "b641001e3117163980c25d3060876cc016bd39a2ec713f8cbf8008d48e25eb77",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "b641001e3117163980c25d3060876cc016bd39a2ec713f8cbf8008d48e25eb77",
+      "pass": true
+    },
+    {
+      "case": "showcase_quadrotor",
+      "seed": 42,
+      "n_steps": 3000,
+      "sha256_run1": "04e027361bb3ba99313139bc5bb70759365856fb2ac93852a2f238fcaeb2578b",
+      "sha256_run2": "04e027361bb3ba99313139bc5bb70759365856fb2ac93852a2f238fcaeb2578b",
+      "same_process_bitwise": true,
+      "reason": "逐位一致",
+      "cross_process_bitwise": true,
+      "sha256_subprocess": "04e027361bb3ba99313139bc5bb70759365856fb2ac93852a2f238fcaeb2578b",
+      "pass": true
+    }
+  ],
+  "state_resume": {
+    "case": "D-02_phase1_state_resume",
+    "engine": "mujoco",
+    "resume_bitwise_equal": false,
+    "negative_no_restore_detected": true,
+    "pass": false,
+    "note": "阶段二（平台快照 API save/load）待艾皮安 a3 交付后补，当前待验证"
+  },
+  "long_run": null,
+  "d02_phase2": "待验证（依赖艾皮安 a3 平台快照 API）",
+  "overall_pass": false
+}
