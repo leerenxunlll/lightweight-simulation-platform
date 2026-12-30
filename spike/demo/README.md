@@ -5,6 +5,7 @@
 - 位置：`spike/demo/`（独立成体系，不依赖、不引用主工作区 `demo/` 那份 scratch）
 - 消费面：复用 `spike/snap-adapter/src/viewport.mjs` + `protocol.mjs`（a4 唯一视口与解析器，不复制第二份）
 - 状态：**30 项真机校验全 PASS**（`results/verify_report.json`）+ **6 项缺 GLB 负向校验全 PASS**（`results/degraded_report.json`）
+- 另有一个**实时交互 alpha** 页 `live.html`（真 WS 流 + 连接态 UI + 运行控制面板）：**26 项真机校验全 PASS**（`results/live_report.json`，含 3 项对艾皮安真服务 `lulusim.live`）+ **11 项连接状态机单测**（`spike/demo/live/test_live.mjs`）。详见下面「实时交互 alpha」段。
 
 ---
 
@@ -34,6 +35,108 @@ node spike/demo/serve.mjs
 | 顶部徽标 | `MuJoCoCore 4.2.0 · 真实物理仿真录制`（引擎版本取自录制 meta） |
 | 顶部「数据来源 ▾」 | 默认折叠成一行 8 条事实；点开是 10 格校验明细（引擎 / 帧数 / 刚体槽位 / 网格 / seq / world 槽 / 告警 / 求解参数 / 动作阶段 / 时间单调） |
 | 底部状态条 | `seq` · `sim_time` · `body 数` · `seq gaps` · `warnings` · `revision` · `FPS` · 视角距 · 方块原始 xfrc（3 位姿 + 4 四元数） |
+
+---
+
+## 实时交互 alpha：`live.html`（WS 实时流，不是回放）
+
+`index.html` 读的是录制件（`fixtures/grasp.simrec`，1080 帧放完就停）；`live.html` 连的是**活的服务端**（艾皮安 `lulusim.live`），
+帧由服务端按墙钟推、控制命令发回去真的改仿真状态。协议字段逐字对齐 `docs/realtime-alpha-contract.md`（ARCH-RT-001 v0.1.1-alpha，1487fce）。
+
+### 两种打开方式
+
+```bash
+# ① 真服务（推荐的看法）：艾皮安的 lulusim 实时服务 + 静态页
+python -m lulusim.live --preset so101 --port 8675     # 终端 1（在 lulu-wt-ai 里）
+node spike/demo/serve.mjs                             # 终端 2（默认 8901）
+#   浏览器开 http://127.0.0.1:8901/live.html     ← 默认就联 ws://127.0.0.1:8675/ws
+
+# ② 没有后端时（假 WS 服务，消息口径同契约，读录制件当快照源）
+node spike/demo/live/mock_ws_server.mjs               # 终端（默认 MOCK_PORT=8911）
+#   浏览器开 http://127.0.0.1:8901/live.html?ws=ws://127.0.0.1:8911/ws
+```
+
+- 换地址：`?ws=ws://host:port/ws`（页面右上角会把当前 URL 显示出来，别猜）
+- mock 可调：`MOCK_PORT=9001 MOCK_HZ=60 MOCK_SLOW=1 MOCK_LAG_MS=25 node spike/demo/live/mock_ws_server.mjs`（`MOCK_SLOW=1` 让 `engine_tick_ms=7.5`，验「慢于实时」黄条）
+- `live.html` 与 `index.html` 顶部互链（「回放版 →」/「实时版 →」）
+- 打开后先出连接遮罩「连接中…」，连上（收到 scene + 首帧 state）遮罩才消失、控制按钮才解禁
+
+### 页面上能做什么（实时版）
+
+| 位置 | 交互 / 读数 |
+|---|---|
+| 顶部徽标 | 连接态：`连接中…` / `已连接（实时）` / `已断开·重连中（第 N 次，Xs 后重试）` / `已关闭`（`role=status`） |
+| 顶部 | 当前 WS 地址 · 「重连」按钮（不等退避立刻重连）· 「回放版 →」 |
+| 3D 视口 | 与 `index.html` 同一个 `SnapshotViewport` + `OrbitRig`（拖拽/缩放/平移/双击复位/单点选中/5 个视角预设） |
+| 视口左上日志面板 | 每条命令一行回执：`ack · pause#1 · 已暂停`、`ack · step#2 · +1 步 · seq=…`、`ack · reset#5 · seq=… · scope=scene`；失败红字 `✗ … E_ARGS` |
+| 控制行 | ⏸ 暂停 / ▶ 继续（同一按钮，按 ack 回填文案）· 单步 ▶（`step n=1`）· ⏮ 重置（`reset`）· 倍速 0.25/0.5/1/2/4×（`set_rate`）· `sim_time` 时钟 + 跳动的实时点 |
+| 键盘 | `Space` 暂停/继续 · `→` 单步 · `R` 重置（与按钮同一条 `link.cmd` 路径） |
+| 黄条（慢于实时） | `engine_tick_ms` > 名义步长 5 ms 连续 ≥5 帧才亮，写「连续 N 帧 tick=X ms > 5 ms」；回落即灭 |
+| 红条（断开重连） | 断开时出现「已断开，正在重连…第 N 次 / Xs 后重试」+「立即重连」按钮；重连成功自动消失 |
+| 底部状态条 | `conn`（idle/connecting/open/reconnecting/closed）· `RTT` ms · `下行` Hz · `tick` ms · `seq` · `seq 步长` · `慢于实时 是/否` · `body` · `revision` · `重连 N 次` · `FPS` |
+
+**断开时的降级**（负向也验了）：徽标切 `reconnecting` + 红条 + 4 个控制元素 `disabled`；`link.cmd()` 返回 `false`（**不静默排队**）。
+
+### 上下行 schema（摘要；全文见 `docs/realtime-alpha-contract.md`）
+
+下行（server → client，JSON 文本帧）：
+
+```jsonc
+{"type":"scene", ...}                                  // 连上立刻发 / reset 后重发；schema 同录制件首行（含 scene.assets）
+{"type":"state", ...}                                  // 每帧；含 engine_tick_ms（null 时按契约省略该键 → UI 显示「–」）
+{"type":"ack","cmd":"pause","id":7,"ok":true,"paused":true}          // 成功（按 cmd 带字段：step→steps/seq/sim_time、reset→scope/sim_time/seq/note、set_rate→rate、status→一整套 health 字段）
+{"type":"ack","cmd":"x","id":7,"ok":false,"error":{"code":"E_ARGS|E_CMD_UNKNOWN|E_NAME|E_CAPABILITY|E_CMD_FAILED|E_JSON","message":"…","available":[…]}}
+```
+
+上行（client → server）：
+
+```jsonc
+{"type":"cmd","cmd":"pause"}  {"type":"cmd","cmd":"resume"}
+{"type":"cmd","cmd":"step","n":1}  {"type":"cmd","cmd":"reset"}
+{"type":"cmd","cmd":"set_rate","rate":2}
+{"type":"cmd","cmd":"set_ctrl","robot":"…","target":{…}}  {"type":"cmd","cmd":"set_wheels","car":"…","wl":0,"wr":0}
+{"type":"cmd","cmd":"status"}
+// id 每条客户端都必须带（服务端原样回显）；set_option / run_script 契约里是留位，前端不发
+```
+
+- **按 `error.code` 分支**，不解析 `message` 文案（`E_CMD_UNKNOWN` 的 `available` 直接列可发命令）
+- **心跳**：`{"type":"cmd","cmd":"status","id":"hb<N>"}`，约 1 次/秒；RTT 用 ack 的 `id` 回显算。**不是** `{"type":"ping"}`——`lulusim.live` 只吃 `type:"cmd"`，`ping` 会被回 `E_ARGS`（真机联调实测）。心跳 ack 内部消化，不进命令日志
+- `reset` 后：页面自己断轴（`sim_time` 回 0、时钟重开），`seq` 仍严格递增**不归零**（服务端已保证）
+- `set_ctrl` / `set_wheels` 的 `target` / `car` 用执行器/车体短名，名字不对服务端回 `E_NAME` + `available`；**alpha 页面上没放这两个的按钮**（等真机需要再开）
+
+### 校验（可复跑）
+
+```bash
+# 连接状态机单测（11 项，零外部依赖；自带随机端口 mock，不需要先起服务）
+node --test spike/demo/live/test_live.mjs
+
+# 真机校验 23 项（自带 serve + 3 个 mock；不需要先起任何服务）→ results/live_report.json + results/shots/live-*.png
+node spike/demo/verify_live.mjs
+
+# 再加 3 项对艾皮安真服务（需先起：python -m lulusim.live --preset so101 --port 8675）→ 26 项
+REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs
+```
+
+前置只有一条：`playwright-core` 已装（`cd spike/asset-convert/test && npm i`）+ 本机 Edge（`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`，路径写死在脚本里）+ `vendor/three` 三文件（`serve.mjs` 首跑会自动取，或从 `spike/demo/vendor/` 拷）。
+
+### 实时版 26 项覆盖什么（全 PASS，详见 `results/live_report.json`）
+
+- **连接态**：连上前按钮全禁用 → 徽标 `st-connecting`/`st-open`、遮罩消失 → 状态迁移序 `idle → connecting → open` → 状态条 `conn=open`
+- **数据**：scene 11 body / revision≥1 / 0 协议错；states 持续增长；`engine_tick_ms` 有读数；RTT 有读数；下行 ≈60 帧/墙秒
+- **控制链路逐条真点**：⏸ → ack `paused:true` + 按钮文案变「▶ 继续」+ 500 ms 内 states 不增 → 单步 → ack `steps:1` 且恰好 +1 帧 → ▶ → ack `paused:false` + 复流 → 倍速 2× → ack `rate:2` 且 Hz 从 60 升到 >80 → ⏮ → ack `scope:"scene"` + `sim_time` 回 0 + `seq` 更大（不归零）+ 无 `E_SEQ_MONO` + 日志有 `ack · reset#N` + `seq 步长 ≥1`
+- **断线重连（负向）**：`test_drop`（mock 主动 1011 掐线）→ `reconnecting` + 红条 + 按钮全禁用 → 1 次退避后自动回 `open`、遮罩不在、states 继续增、`重连=1`、无错；`pageerror = 0`
+- **慢于实时（负向）**：`MOCK_SLOW=1`（tick 7.5 ms）→ 黄条 + 状态条「慢于实时 是」；正常服务不亮
+- **连不上（负向）**：连一个没人听的端口 → 徽标是重连中（不是「已连接」）+ 按钮禁用 + 红条 + `link.cmd('pause') === false`（不静默排队）
+- **真服务 3 项**（`REAL_WS=…` 才跑）：open + scene 11 body + 0 错；RTT/Hz/tick 有读数；⏸ 停推 + 单步 +1 + ▶ 复流
+
+### 实时版已知边界（诚实清单）
+
+- **mock 的物理是回放录制件**：`mock_ws_server.mjs` 读 `fixtures/grasp.simrec` 当快照源，`set_ctrl` / `set_wheels` 只回 ack 不驱动物理；`engine_tick_ms` 是常量（7.5 / 0.4 ms）用来验提示；`reset` 是游标归零（不是真的重置引擎）。**真物理只在艾皮安的 `lulusim.live` 里**。
+- `seq` 两套口径：录制件/回放 = 每帧 +1（`index.html` 状态条看 `seq gaps`）；`lulusim.live` = **已执行物理步数**（每帧可能 +n）。所以 `live.html` 状态条不显示 `gaps`（会误报），改显示 **`seq 步长`**（相邻两帧 seq 增量），title 里写明不是丢帧。
+- 重连后视口接受 seq 倒退**只认显式声明**：`LiveLink` 给每条连接的首帧带 `{newSession:true}` → `viewport.onState` 计 `stats.streamResets++`、`seqGaps=0`，不把「会话切换」记成丢帧；`lulusim.live` seq 全局递增时这条分支不会进（未声明的倒退仍按协议抛 `E_SEQ_MONO`）。
+- 连接被拒时 node/浏览器事件不一致（node 22 undici 只发 `error` 不发 `close`）→ `LiveLink` 用幂等 `handleDown()` 同时接 `onError(E_WS)` 与 `onClose`，重连不会卡在 `connecting`。
+- `?ws=` 只影响前端连哪台，服务端的 `--preset` / `--scene` / `--paused` 由启动命令决定。
+- `live.html` 只做「连接 + 控制 + 看」，没做曲线面板（alpha 范围外）；`index.html` 的曲线/阶段条不在实时版里。
 
 ---
 
@@ -98,7 +201,13 @@ verify_degraded.mjs     负向校验 6 项（自己起一个缺 GLB 的 serve，
 tools/record_grasp.py   用 lulusim（MuJoCo）重录 grasp.simrec + grasp.phases.json（末尾自检 assets 非空）
 fixtures/grasp.simrec   录制数据（2.0 MB，JSONL：首行 scene + 1080 行 state）
 fixtures/grasp.phases.json  动作阶段表
-results/verify_report.json  results/degraded_report.json  results/shots/*.png（评审凭证）
+live.html               实时交互 alpha 页（真 WS 流：连接态 UI + 控制面板 + 回执日志 + 黄/红条）
+src/live-link.js        LiveLink 连接状态机（连接中/已连接/断开+指数退避重连/RTT/Hz/慢于实时；不碰渲染与协议校验）
+live/mock_ws_server.mjs 假 lulusim（零依赖 RFC6455 子集；消息口径同契约；读录制件当快照源；MOCK_PORT/MOCK_HZ/MOCK_SLOW/MOCK_LAG_MS/MOCK_RATE）
+live/test_live.mjs      连接状态机单测 11 项（node --test；自带随机端口 mock）
+live/alias-hooks.mjs    测试用 node 模块别名（把 ../snap/src/* 解析到 snap-adapter/src/*）
+verify_live.mjs         实时版真机校验 23 项（+ REAL_WS 时 3 项真服务）→ results/live_report.json + results/shots/live-*.png
+results/verify_report.json  results/degraded_report.json  results/live_report.json  results/shots/*.png（评审凭证）
 vendor/                 three 0.170.0（**不入库**，serve 首次运行自动从 unpkg 取并校验 sha256）
 ```
 
@@ -111,6 +220,11 @@ node spike/demo/verify.mjs           # 终端 2 → 30 项，results/verify_repo
 
 # 缺 GLB 负向校验（自带 serve，不需要先起服务）
 node spike/demo/verify_degraded.mjs  # → 6 项，results/degraded_report.json
+
+# 实时交互 alpha（自带随机端口 serve + mock；详见上面「实时交互 alpha」段）
+node --test spike/demo/live/test_live.mjs             # 11 项连接状态机单测
+node spike/demo/verify_live.mjs                       # 23 项（mock）→ results/live_report.json
+REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs   # 26 项（+3 项真服务）
 ```
 
 ### 主校验 30 项覆盖什么（全 PASS，详见 `results/verify_report.json`）
@@ -148,3 +262,4 @@ node spike/demo/verify_degraded.mjs  # → 6 项，results/degraded_report.json
 - `spike/snap-adapter/` 是 a4 唯一消费面；本演示页只 import 它的 `src/viewport.mjs` 与 `src/protocol.mjs`（经 `serve.mjs` 的 `/snap/*` 别名），**不改它的行为**（`frameBodyFilter` 是新增可选参数，默认不过滤）。
 - 后端/数据面（lulusim 录制、assets 出口、协议变更）归艾皮安；本目录不改 `lulu-wt-ai` 下任何文件（只在 `record_grasp.py` 里 import lulusim）。
 - 主工作区 `demo/web/` 是早期 scratch，**本目录不依赖、不引用**。
+- 实时链路（WS 服务、物理步进、`/health`、`seq` 全局递增、`engine_tick_ms` 口径）归艾皮安 `lulusim.live`；本目录只做**前端连接态 + 控制面板 + 消费**，不改他的服务，mock 仅用于他服务未起时的前端侧开发与负向校验（消息口径与 `docs/realtime-alpha-contract.md` 对齐）。

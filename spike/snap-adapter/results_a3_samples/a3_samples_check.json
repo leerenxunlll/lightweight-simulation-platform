@@ -6,7 +6,7 @@
   "mujoco_solver_warning.simrec",
   "simplecore_track.simrec"
  ],
- "generated_at": "2026-12-30T07:32:43.935Z",
+ "generated_at": "2026-12-30T11:30:15.724Z",
  "summary": {
   "total": 31,
   "pass": 31,
@@ -14,13 +14,13 @@
  },
  "checks": [
   {
-   "name": "mujoco_clean.simrec：parseSimrec 不抛错（revision=0 被接受）",
+   "name": "mujoco_clean.simrec：parseSimrec 不抛错（revision=1 被接受）",
    "pass": true,
    "detail": {
     "file": "mujoco_clean.simrec",
     "engine": "mujoco",
-    "revision": 0,
-    "lastRevision": 0,
+    "revision": 1,
+    "lastRevision": 1,
     "bodies": 10,
     "states": 34,
     "xfrcLen": 70,
@@ -34,11 +34,11 @@
      "engine_version",
      "seed",
      "task_id",
-     "created_utc"
+     "created_utc",
+     "effective_option",
+     "option_log"
     ],
-    "sceneExtraKeys": [
-     "effective_option"
-    ],
+    "sceneExtraKeys": [],
     "quaternionOrderAnchor": "ok",
     "playbackDuration": 0.5000000000000003
    }
@@ -74,11 +74,11 @@
    }
   },
   {
-   "name": "mujoco_clean.simrec：revision=0（a3 M1a 无编辑恒定）",
+   "name": "mujoco_clean.simrec：revision=1（协议 v1.0.1 §2.1：初值 1、恒 ≥1；a3 无编辑恒定）",
    "pass": true,
    "detail": {
-    "revision": 0,
-    "lastRevision": 0
+    "revision": 1,
+    "lastRevision": 1
    }
   },
   {
@@ -104,13 +104,13 @@
    }
   },
   {
-   "name": "mujoco_solver_warning.simrec：parseSimrec 不抛错（revision=0 被接受）",
+   "name": "mujoco_solver_warning.simrec：parseSimrec 不抛错（revision=1 被接受）",
    "pass": true,
    "detail": {
     "file": "mujoco_solver_warning.simrec",
     "engine": "mujoco",
-    "revision": 0,
-    "lastRevision": 0,
+    "revision": 1,
+    "lastRevision": 1,
     "bodies": 2,
     "states": 2,
     "xfrcLen": 14,
@@ -124,13 +124,13 @@
      "engine_version",
      "seed",
      "task_id",
-     "created_utc"
+     "created_utc",
+     "effective_option",
+     "option_log"
     ],
-    "sceneExtraKeys": [
-     "effective_option"
-    ],
+    "sceneExtraKeys": [],
     "quaternionOrderAnchor": "ok",
-    "playbackDuration": 0.05999999999999999
+    "playbackDuration": 0.024000000000000007
    }
   },
   {
@@ -164,11 +164,11 @@
    }
   },
   {
-   "name": "mujoco_solver_warning.simrec：revision=0（a3 M1a 无编辑恒定）",
+   "name": "mujoco_solver_warning.simrec：revision=1（协议 v1.0.1 §2.1：初值 1、恒 ≥1；a3 无编辑恒定）",
    "pass": true,
    "detail": {
-    "revision": 0,
-    "lastRevision": 0
+    "revision": 1,
+    "lastRevision": 1
    }
   },
   {
@@ -193,13 +193,13 @@
    }
   },
   {
-   "name": "simplecore_track.simrec：parseSimrec 不抛错（revision=0 被接受）",
+   "name": "simplecore_track.simrec：parseSimrec 不抛错（revision=1 被接受）",
    "pass": true,
    "detail": {
     "file": "simplecore_track.simrec",
     "engine": "simplecore",
-    "revision": 0,
-    "lastRevision": 0,
+    "revision": 1,
+    "lastRevision": 1,
     "bodies": 2,
     "states": 27,
     "xfrcLen": 14,
@@ -213,13 +213,13 @@
      "engine_version",
      "seed",
      "task_id",
-     "created_utc"
+     "created_utc",
+     "effective_option",
+     "option_log"
     ],
-    "sceneExtraKeys": [
-     "effective_option"
-    ],
+    "sceneExtraKeys": [],
     "quaternionOrderAnchor": "ok",
-    "playbackDuration": 0.40000000000000024
+    "playbackDuration": 0.13500000000000004
    }
   },
   {
@@ -253,11 +253,11 @@
    }
   },
   {
-   "name": "simplecore_track.simrec：revision=0（a3 M1a 无编辑恒定）",
+   "name": "simplecore_track.simrec：revision=1（协议 v1.0.1 §2.1：初值 1、恒 ≥1；a3 无编辑恒定）",
    "pass": true,
    "detail": {
-    "revision": 0,
-    "lastRevision": 0
+    "revision": 1,
+    "lastRevision": 1
    }
   },
   {
@@ -300,7 +300,7 @@
    "name": "scene 携带未知扩展键（option_log）→ 不拒绝且原样保留（a3 可放 meta）",
    "pass": true,
    "detail": {
-    "revision": 0,
+    "revision": 1,
     "extraKept": true
    }
   },
