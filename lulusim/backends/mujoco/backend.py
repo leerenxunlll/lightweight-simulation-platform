@@ -1,0 +1,505 @@
+# -*- coding: utf-8 -*-
+"""MuJoCoBackend：L1 适配（MjSpec 常驻真源；EngineBackend v1.1-draft）。
+
+M1a 范围（WBS a2/a3）：
+  - PlatformScene → MjSpec 纯 API 编译（零手写 XML 字符串，FR-23 引擎面）；
+  - place_robot：MjSpec.from_file(资产) + attach(prefix=name+"/")，
+    G1 option 合并策略显式化（默认冲突报错，option_policy 可显式覆盖）；
+  - 臂链默认 gravcomp=1（B7：**MjSpec 声明路径**，ARCH-GRAV-001——
+    编译后直改 m.body_gravcomp 数组静默无效，本后端不提供该路径）；
+  - read_state/snapshot：xfrc=d.xpos/xquat（body 0 即 world，天然含槽位）；
+  - B11 sanity：单步自由体位移 >1m 或速度 >50m/s → events solver_warning
+    （不中断仿真，绝不静默；API-021 推力发散同族由同一监测覆盖）。
+
+B14 edit_scene / set_gravcomp recompile：Protocol v1.1 草案待架构师确认后落码
+（当前 runtime_edit=False，调用显式 CapabilityError，不静默 no-op）。
+
+确定性：固定 timestep、无墙钟参与物理；engine_tick_ms 仅诊断字段。
+noise_hook（b9 注入点）：默认 None，None 路径零额外状态。
+"""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+from ...core.types import (
+    CapabilityError, Capabilities, Command, Entity, NameNotFoundError,
+    OptionConflictError, Scene, SolverOptions, State,
+)
+from ..base import Handle
+
+from ...assets import assets_dir as _assets_dir
+
+
+def _assets() -> Path:
+    """每次解析（支持运行时改 LULUSIM_ASSETS_DIR；wheel/开发布局自适应）。"""
+    return _assets_dir()
+
+_CAPS = Capabilities(
+    kinematics=True, gravity=True, planar_friction=True,
+    contact_dynamics=True, raycast=True, render_rgb=True,
+    runtime_edit=False,                # B14 待 Protocol v1.1 批准落码
+)
+
+_GEOM = {
+    "box": mujoco.mjtGeom.mjGEOM_BOX,
+    "sphere": mujoco.mjtGeom.mjGEOM_SPHERE,
+    "cylinder": mujoco.mjtGeom.mjGEOM_CYLINDER,
+    "capsule": mujoco.mjtGeom.mjGEOM_CAPSULE,
+    "plane": mujoco.mjtGeom.mjGEOM_PLANE,
+}
+_INTEGRATOR = {
+    "euler": mujoco.mjtIntegrator.mjINT_EULER,
+    "implicitfast": mujoco.mjtIntegrator.mjINT_IMPLICITFAST,
+    "rk4": mujoco.mjtIntegrator.mjINT_RK4,
+}
+_CONE = {
+    "pyramidal": mujoco.mjtCone.mjCONE_PYRAMIDAL,
+    "elliptic": mujoco.mjtCone.mjCONE_ELLIPTIC,
+}
+
+# G1 合并关注的求解字段（attach 不继承子模型 option——静默丢失=物理劣化）。
+# iterations/ls_iterations：mujoco 4.2.0 attach 自带 warning 实测（so101 子模型
+# 10/20 vs 父默认 100/50）——纳入显式合并，消灭静默/仅警告路径。
+_MERGE_FIELDS = ("noslip_iterations", "impratio", "cone", "integrator",
+                 "iterations", "ls_iterations")
+
+# B11 sanity 阈值（契约 B11：>1m/步、>50m/s）
+_SANITY_DISP_M = 1.0
+_SANITY_SPEED_MPS = 50.0
+
+
+def _geom_size(shape: str, size) -> list[float]:
+    """平台 size 语义 → MuJoCo size[3]（G4：cylinder size[2] 恒 0 等坑封装掉）。"""
+    if shape == "plane":
+        return [size[0], size[1], 0.1]
+    if shape == "sphere":
+        return [size[0], 0, 0]
+    if shape in ("cylinder", "capsule"):
+        return [size[0], size[1], 0]
+    return [size[0], size[1], size[2]]
+
+
+def _opt_view(opt) -> dict:
+    """option 可比字段快照（cone/integrator 转 int 便于比对）。"""
+    return {
+        "timestep": float(opt.timestep),
+        "noslip_iterations": int(opt.noslip_iterations),
+        "impratio": float(opt.impratio),
+        "cone": int(opt.cone),
+        "integrator": int(opt.integrator),
+        "iterations": int(opt.iterations),
+        "ls_iterations": int(opt.ls_iterations),
+    }
+
+
+class _Session:
+    def __init__(self, scene: Scene, spec, model, data):
+        self.scene = scene
+        self.spec = spec                 # 常驻真源（B14 前置）
+        self.model = model
+        self.data = data
+        self.seq = 0
+        self.tick_ms: float | None = None
+        self.events: list[dict] = []
+        self.noise_hook = None           # b9 注入点（苏算子会签后启用）
+        self.effective_option: dict = _opt_view(model.opt)
+        self.option_log: list[str] = []
+        self.robot_prefix: dict[str, str] = {}
+        self._prev_free: dict[int, np.ndarray] = {}
+        self.renderer = None
+
+    # ---- 命名寻址（B9：显式报错带可用名列表） ----
+    def obj_id(self, objtype, name: str) -> int:
+        i = mujoco.mj_name2id(self.model, objtype, name)
+        if i < 0:
+            names = []
+            n = {mujoco.mjtObj.mjOBJ_BODY: self.model.nbody,
+                 mujoco.mjtObj.mjOBJ_JOINT: self.model.njnt,
+                 mujoco.mjtObj.mjOBJ_ACTUATOR: self.model.nu,
+                 mujoco.mjtObj.mjOBJ_SITE: self.model.nsite,
+                 mujoco.mjtObj.mjOBJ_SENSOR: self.model.nsensor,
+                 mujoco.mjtObj.mjOBJ_GEOM: self.model.ngeom,
+                 mujoco.mjtObj.mjOBJ_KEY: self.model.nkey,
+                 mujoco.mjtObj.mjOBJ_CAMERA: self.model.ncam}.get(objtype, 0)
+            for k in range(n):
+                nm = mujoco.mj_id2name(self.model, objtype, k)
+                if nm:
+                    names.append(nm)
+            raise NameNotFoundError(str(objtype), name, names)
+        return i
+
+
+def _apply_scene_options(spec, options: SolverOptions, log: list[str]) -> None:
+    """场景显式求解参数 → spec.option（未指定字段留引擎默认，后续采纳子资产）。"""
+    o = spec.option
+    if options.timestep is not None:
+        o.timestep = options.timestep
+    if options.integrator is not None:
+        o.integrator = _INTEGRATOR[options.integrator]
+    if options.noslip_iterations is not None:
+        o.noslip_iterations = options.noslip_iterations
+    if options.impratio is not None:
+        o.impratio = options.impratio
+    if options.cone is not None:
+        o.cone = _CONE[options.cone]
+    if options.iterations is not None:
+        o.iterations = options.iterations
+    if options.ls_iterations is not None:
+        o.ls_iterations = options.ls_iterations
+
+
+def _merge_child_option(parent_spec, child_spec, robot_name: str,
+                        policy: str, log: list[str]) -> None:
+    """G1 合并策略（高见远批复②）：
+    父默认→采纳子值+log；父子均非默认且不等→policy=error 报错列字段 /
+    parent 保留父值+log / child 采纳子值+log。timestep 子≠父一律报错。
+    """
+    defaults = _opt_view(mujoco.MjSpec().option)
+    pv, cv = _opt_view(parent_spec.option), _opt_view(child_spec.option)
+    if pv["timestep"] == defaults["timestep"] and cv["timestep"] != defaults["timestep"]:
+        # 场景未显式指定 timestep → 采纳首个资产值（与其余字段同规则）；
+        # 多机器人 timestep 不一致时后续 attach 仍走下方硬报错。
+        parent_spec.option.timestep = cv["timestep"]
+        log.append(f"{robot_name}: 采纳资产 timestep={cv['timestep']}（场景未显式指定）")
+        pv["timestep"] = cv["timestep"]
+    if abs(cv["timestep"] - pv["timestep"]) > 1e-12:
+        raise OptionConflictError(
+            f"place_robot({robot_name!r}): timestep 冲突 场景={pv['timestep']} "
+            f"资产={cv['timestep']}——全场景必须统一，请在 Scene(options=...) "
+            "显式指定与资产一致的 timestep（无静默合并空间）")
+    conflicts = []
+    for f in _MERGE_FIELDS:
+        if cv[f] == pv[f]:
+            continue
+        parent_default = pv[f] == defaults[f]
+        child_default = cv[f] == defaults[f]
+        if child_default:
+            continue                   # 子未声明，父值生效
+        if parent_default:
+            setattr(parent_spec.option, f, cv[f])
+            log.append(f"{robot_name}: 采纳资产 {f}={cv[f]}（场景未显式指定）")
+        elif policy == "error":
+            conflicts.append(f"{f}: 场景={pv[f]} 资产={cv[f]}")
+        elif policy == "parent":
+            log.append(f"{robot_name}: {f} 场景优先={pv[f]}（资产值 {cv[f]} 被覆盖，显式 policy=parent）")
+        elif policy == "child":
+            setattr(parent_spec.option, f, cv[f])
+            log.append(f"{robot_name}: {f} 资产优先={cv[f]}（场景值 {pv[f]} 被覆盖，显式 policy=child）")
+        else:
+            raise ValueError(f"option_policy 非法：{policy!r}（error|parent|child）")
+    if conflicts:
+        raise OptionConflictError(
+            f"place_robot({robot_name!r}): 求解参数冲突（attach 不继承子模型 option，"
+            "静默合并=物理劣化）：\n  " + "\n  ".join(conflicts) +
+            "\n请显式 option_policy='parent'|'child'，或在 Scene(options=...) 统一。")
+
+
+def _build_spec(scene: Scene) -> tuple:
+    """PlatformScene → MjSpec（纯 API，FR-23 引擎面）。"""
+    s = mujoco.MjSpec()
+    s.modelname = scene.name
+    s.compiler.degree = False            # radian（A1 教训）
+    log: list[str] = []
+    _apply_scene_options(s, scene.options, log)
+    # 离屏帧缓冲（G3：默认 640×480 不够录制）
+    s.visual.global_.offwidth = 1920
+    s.visual.global_.offheight = 1080
+
+    robot_prefix: dict[str, str] = {}
+    for e in scene.entities:
+        if e.kind == "ground":
+            g = e.geom
+            s.worldbody.add_geom(name=e.name, type=_GEOM["plane"],
+                                 size=_geom_size("plane", g.size),
+                                 friction=list(g.friction), rgba=list(g.rgba))
+        elif e.kind in ("table", "obstacle"):
+            b = s.worldbody.add_body(name=e.name, pos=list(e.pose.pos),
+                                     quat=list(e.pose.quat))
+            g = e.geom
+            b.add_geom(name=e.name + "_geom", type=_GEOM[g.shape],
+                       size=_geom_size(g.shape, g.size),
+                       friction=list(g.friction), rgba=list(g.rgba))
+        elif e.kind == "object":
+            # 注意：body 名与 freejoint 名不得相同——MuJoCo 跨命名空间同名时
+            # mj_id2name(BODY) 反查会命中 joint 名返回 None（B9 同族实测坑）
+            b = s.worldbody.add_body(name=e.name, pos=list(e.pose.pos),
+                                     quat=list(e.pose.quat))
+            b.add_freejoint(name=e.name + "_free")
+            g = e.geom
+            b.add_geom(name=e.name + "_geom", type=_GEOM[g.shape],
+                       size=_geom_size(g.shape, g.size), mass=e.mass,
+                       friction=list(g.friction), rgba=list(g.rgba))
+        elif e.kind == "robot":
+            path = _assets() / f"{e.asset_id}_platform.xml"
+            if not path.exists():
+                avail = sorted(p.stem.removesuffix("_platform")
+                               for p in _assets().glob("*_platform.xml"))
+                raise NameNotFoundError("asset", e.asset_id, avail)
+            child = mujoco.MjSpec.from_file(str(path))
+            _merge_child_option(s, child, e.name,
+                                e.params.get("option_policy", "error"), log)
+            # B7：臂链默认 gravcomp=1（MjSpec 声明路径，ARCH-GRAV-001）
+            for body in child.bodies:
+                body.gravcomp = 1.0
+            prefix = e.name + "/"
+            frame = s.worldbody.add_frame(pos=list(e.pose.pos),
+                                          quat=list(e.pose.quat))
+            s.attach(child, prefix=prefix, frame=frame)
+            robot_prefix[e.name] = prefix
+        elif e.kind in ("car", "track"):
+            raise CapabilityError(
+                f"MuJoCo 后端 M1a 不支持 {e.kind!r}（SimpleCore 运动学实体；"
+                "小车 MJCF 资产 M1b）——请用 engine='simplecore'")
+        else:
+            raise ValueError(f"未知实体 kind={e.kind!r}")
+
+    # 传感器
+    for sp in scene.sensors:
+        if sp.type == "camera":
+            pos = sp.params.get("pos", [0.0, -1.5, 1.5])
+            quat = sp.params.get("quat", [0.924, 0.383, 0, 0])
+            parent = s.worldbody
+            if sp.owner is not None:
+                # 挂 robot 末端（eye-in-hand）：owner 的 tcp site 所在 body
+                prefix = robot_prefix.get(sp.owner, "")
+                parent = s.body(prefix + sp.params.get("body", "gripper"))
+            s_cam = parent.add_camera(
+                name=sp.name, pos=list(pos), quat=list(quat),
+                fovy=float(sp.params.get("fovy", 50)),
+                mode=mujoco.mjtCamLight.mjCAMLIGHT_FIXED)
+        elif sp.type == "touch":
+            # G3：touch site 必须挂可动 body（weld-to-world 恒 0 的坑显式校验）
+            owner = sp.owner
+            if owner is None:
+                raise ValueError(f"touch 传感器 {sp.name!r} 必须指定 owner（可动 body）")
+            ent = scene.get(owner)
+            if ent.kind != "object":
+                raise CapabilityError(
+                    f"touch owner {owner!r} 不是可动物体（weld/静态 body 接触被过滤，"
+                    "读数恒 0——G3 教训）；M1a 仅支持 object")
+            body = s.body(owner)
+            g = ent.geom
+            pad = float(sp.params.get("pad", 0.001))
+            body.add_site(name=sp.name + "_site", pos=[0, 0, 0],
+                          size=[v + pad for v in _geom_size(g.shape, g.size)],
+                          type=_GEOM[g.shape], rgba=[0.9, 0.5, 0.2, 0.15], group=4)
+            s.add_sensor(name=sp.name, type=mujoco.mjtSensor.mjSENS_TOUCH,
+                         objtype=mujoco.mjtObj.mjOBJ_SITE, objname=sp.name + "_site")
+        elif sp.type == "framepos":
+            site = sp.params.get("site")
+            if site is None:
+                raise ValueError(f"framepos 传感器 {sp.name!r} 需 params.site")
+            if sp.owner is not None:
+                site = robot_prefix.get(sp.owner, "") + site
+            s.add_sensor(name=sp.name, type=mujoco.mjtSensor.mjSENS_FRAMEPOS,
+                         objtype=mujoco.mjtObj.mjOBJ_SITE, objname=site)
+        elif sp.type == "gray":
+            raise CapabilityError("gray 传感器为 SimpleCore 能力（地面图案函数）")
+        else:
+            raise ValueError(f"未知传感器 type={sp.type!r}")
+
+    import warnings
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = s.compile()
+    for w in caught:
+        msg = str(w.message)
+        if msg.startswith("Attach conflict"):
+            # 已显式合并的字段（_merge_child_option 处理后面板一致）不再出现；
+            # 仍出现的 attach 冲突 = 合并面未覆盖的字段 → 记入 option_log
+            # 升级为平台可见警告（不静默；G1 纪律，M1b 扩面）。
+            log.append("attach 内建冲突警告（合并面外字段，父值生效）：" + msg)
+            warnings.warn("lulusim G1: " + msg, stacklevel=2)
+        else:
+            warnings.warn(msg, stacklevel=2)
+    data = mujoco.MjData(model)
+    # 初始位形：有 home keyframe 的机器人置 home（B8 前置；M1a 全模型 key 布局
+    # 由 attach 合并——用 key 0 若存在），其余物体已由 body pos 声明。
+    if model.nkey > 0:
+        mujoco.mj_resetDataKeyframe(model, data, 0)
+    mujoco.mj_forward(model, data)
+    return s, model, data, robot_prefix, log
+
+
+class MuJoCoBackend:
+    name = "mujoco"
+    capabilities = _CAPS
+
+    def __init__(self):
+        self._sessions = 0
+
+    def load_scene(self, scene: Scene) -> Handle:
+        self._sessions += 1
+        spec, model, data, prefixes, log = _build_spec(scene)
+        sess = _Session(scene, spec, model, data)
+        sess.robot_prefix = prefixes
+        sess.option_log = log
+        return Handle(backend=self.name, session_id=self._sessions,
+                      revision=0, impl=sess)
+
+    # ---- 步进（B11 sanity 包装） ----
+    def step(self, h: Handle, n: int = 1) -> None:
+        h.check_valid()
+        sess: _Session = h.impl
+        m, d = sess.model, sess.data
+        # freejoint 表：(qpos_adr, dof_adr, body_id)
+        # 注意方向：jnt_bodyid[joint]→body；body_jntadr 是反向映射（误用会
+        # 把 joint 索引当 body 索引，B9 同族静默错指——实测踩过）
+        frees = [(int(m.jnt_qposadr[j]), int(m.jnt_dofadr[j]), int(m.jnt_bodyid[j]))
+                 for j in range(m.njnt)
+                 if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE]
+        for _ in range(n):
+            prev = {qa: d.qpos[qa:qa + 3].copy() for qa, _, _ in frees}
+            t0 = time.perf_counter()
+            mujoco.mj_step(m, d)
+            sess.tick_ms = (time.perf_counter() - t0) * 1000.0
+            sess.seq += 1
+            # B11：自由体单步位移/速度 sanity（API-017/API-021 同族覆盖）
+            for qa, da, bid in frees:
+                disp = float(np.linalg.norm(d.qpos[qa:qa + 3] - prev[qa]))
+                speed = float(np.linalg.norm(d.qvel[da:da + 3]))
+                if disp > _SANITY_DISP_M or speed > _SANITY_SPEED_MPS:
+                    bname = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, bid) or f"body{bid}"
+                    sess.events.append({
+                        "seq": sess.seq, "sim_time": float(d.time),
+                        "kind": "solver_warning",
+                        "payload": {"body": bname, "disp_m": disp,
+                                    "speed_mps": speed,
+                                    "hint": "疑似接触穿透/数值爆炸：检查 TCP 偏置与初始位形（B6/B8）"},
+                    })
+
+    def read_state(self, h: Handle) -> State:
+        h.check_valid()
+        sess: _Session = h.impl
+        m, d = sess.model, sess.data
+        xfrc = np.zeros((m.nbody, 7))
+        xfrc[:, :3] = d.xpos
+        xfrc[:, 3:] = d.xquat            # MuJoCo 原生 [qw,qx,qy,qz]；body0=world
+        sensors: dict = {}
+        for i in range(m.nsensor):
+            nm = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_SENSOR, i) or f"sensor{i}"
+            adr, dim = int(m.sensor_adr[i]), int(m.sensor_dim[i])
+            val = d.sensordata[adr:adr + dim]
+            sensors[nm] = float(val[0]) if dim == 1 else val.tolist()
+        ev, sess.events = sess.events, []
+        return State(sim_time=float(d.time), qpos=d.qpos.copy(),
+                     qvel=d.qvel.copy(), xfrc=xfrc, ctrl=d.ctrl.copy(),
+                     sensors=sensors, events=ev, engine_tick_ms=sess.tick_ms)
+
+    def write_command(self, h: Handle, cmd: Command) -> None:
+        h.check_valid()
+        sess: _Session = h.impl
+        if cmd.kind != "ctrl":
+            raise CapabilityError(f"MuJoCo 后端仅支持 kind='ctrl'，收到 {cmd.kind!r}")
+        prefix = sess.robot_prefix.get(cmd.target, "")
+        for act_name, v in cmd.values.items():
+            full = prefix + act_name if prefix and "/" not in act_name else act_name
+            aid = sess.obj_id(mujoco.mjtObj.mjOBJ_ACTUATOR, full)
+            if v is None:
+                continue
+            lo, hi = sess.model.actuator_ctrlrange[aid]
+            if sess.model.actuator_ctrllimited[aid]:
+                v = float(np.clip(v, lo, hi))
+            sess.data.ctrl[aid] = v
+
+    def raycast(self, h: Handle, origin, direction):
+        h.check_valid()
+        sess: _Session = h.impl
+        gid = np.zeros(1, dtype=np.int32)
+        dist = mujoco.mj_ray(sess.model, sess.data, np.asarray(origin, dtype=float),
+                             np.asarray(direction, dtype=float), None, 1, -1, gid)
+        return {"dist": float(dist), "geom": int(gid[0])}
+
+    def render_rgb(self, h: Handle, camera: str) -> np.ndarray:
+        h.check_valid()
+        sess: _Session = h.impl
+        cid = sess.obj_id(mujoco.mjtObj.mjOBJ_CAMERA, camera)
+        if sess.renderer is None:
+            sess.renderer = mujoco.Renderer(sess.model, height=480, width=640)
+        sess.renderer.update_scene(sess.data, camera=cid)
+        return sess.renderer.render()
+
+    def edit_scene(self, h: Handle, ops):
+        raise CapabilityError(
+            "runtime_edit（B14）待 EngineBackend Protocol v1.1 架构师确认后落码；"
+            "当前 capabilities.runtime_edit=False，不静默 no-op")
+
+    def scene_bodies(self, h: Handle) -> list[dict]:
+        """协议 scene.bodies（mjModel 遍历；id=mjModel body 索引，M1a 无运行时
+        编辑故天然稳定；B14 落码时由适配层维护稳定 id↔索引映射）。"""
+        h.check_valid()
+        m = h.impl.model
+        kinds = {int(mujoco.mjtGeom.mjGEOM_PLANE): "plane",
+                 int(mujoco.mjtGeom.mjGEOM_BOX): "box",
+                 int(mujoco.mjtGeom.mjGEOM_SPHERE): "sphere",
+                 int(mujoco.mjtGeom.mjGEOM_CYLINDER): "cylinder",
+                 int(mujoco.mjtGeom.mjGEOM_CAPSULE): "capsule",
+                 int(mujoco.mjtGeom.mjGEOM_MESH): "mesh"}
+        out = []
+        for b in range(m.nbody):
+            name = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b) or f"body{b}"
+            geoms = []
+            for g in range(m.ngeom):
+                if m.geom_bodyid[g] != b:
+                    continue
+                mesh = None
+                if int(m.geom_type[g]) == int(mujoco.mjtGeom.mjGEOM_MESH):
+                    mid = int(m.geom_dataid[g])
+                    mesh = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_MESH, mid) or f"mesh{mid}"
+                geoms.append({
+                    "kind": kinds.get(int(m.geom_type[g]), "unknown"),
+                    "size": m.geom_size[g].tolist(),
+                    "pos": m.geom_pos[g].tolist(),
+                    "quat": m.geom_quat[g].tolist(),
+                    "rgba": m.geom_rgba[g].tolist(),
+                    "mesh": mesh,
+                })
+            joint = None
+            ja = int(m.body_jntadr[b])
+            if ja >= 0:
+                jname = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, ja) or f"joint{ja}"
+                jtype = {int(mujoco.mjtJoint.mjJNT_FREE): "free",
+                         int(mujoco.mjtJoint.mjJNT_HINGE): "hinge",
+                         int(mujoco.mjtJoint.mjJNT_SLIDE): "slide"}.get(int(m.jnt_type[ja]), "ball")
+                joint = {"name": jname, "type": jtype,
+                         "axis": m.jnt_axis[ja].tolist(),
+                         "range": m.jnt_range[ja].tolist()}
+            parent = int(m.body_parentid[b]) if b > 0 else None
+            out.append({"id": b, "name": name if b > 0 else "world",
+                        "parent": parent, "geoms": geoms, "joint": joint})
+        return out
+
+    def layouts(self, h: Handle) -> tuple[list[str], list[str]]:
+        """qpos/qvel 逐元素命名（协议 §2.1：不猜顺序；free 7/6 维）。"""
+        h.check_valid()
+        m = h.impl.model
+        qpos_l, qvel_l = [], []
+        for j in range(m.njnt):
+            jn = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j) or f"joint{j}"
+            t = int(m.jnt_type[j])
+            if t == int(mujoco.mjtJoint.mjJNT_FREE):
+                qpos_l += [f"{jn}.{s}" for s in ("x", "y", "z", "qw", "qx", "qy", "qz")]
+                qvel_l += [f"{jn}.{s}" for s in ("vx", "vy", "vz", "wx", "wy", "wz")]
+            elif t in (int(mujoco.mjtJoint.mjJNT_HINGE), int(mujoco.mjtJoint.mjJNT_SLIDE)):
+                qpos_l.append(jn)
+                qvel_l.append(jn + "_v")
+            elif t == int(mujoco.mjtJoint.mjJNT_BALL):
+                qpos_l += [f"{jn}.{s}" for s in ("qw", "qx", "qy", "qz")]
+                qvel_l += [f"{jn}.{s}" for s in ("wx", "wy", "wz")]
+        return qpos_l, qvel_l
+
+    def snapshot(self, h: Handle) -> dict:
+        h.check_valid()
+        sess: _Session = h.impl
+        st = self.read_state(h)
+        return {
+            "type": "state", "seq": sess.seq, "sim_time": st.sim_time,
+            "qpos": st.qpos.tolist(), "qvel": st.qvel.tolist(),
+            "xfrc": st.xfrc.ravel().tolist(), "sensors": st.sensors,
+            "ctrl": st.ctrl.tolist(), "engine_tick_ms": st.engine_tick_ms,
+            "events": st.events,
+        }
