@@ -100,14 +100,18 @@ def main() -> int:
     if not args.keep:
         shutil.rmtree(venv, ignore_errors=True)
         # 构建产物清理（单一真源纪律：仓库不留 vendor 副本；保留 __init__.py）
+        # best-effort：个别环境安全删除策略可能拦个别文件，清理失败不影响判据
         pkg_assets = ROOT / "lulusim" / "assets"
         for child in pkg_assets.iterdir():
             if child.name == "__init__.py":
                 continue
-            if child.is_dir():
-                shutil.rmtree(child)
-            else:
-                child.unlink()
+            try:
+                if child.is_dir():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
+            except OSError as e:
+                print(f"[smoke] 提示：清理 {child.name} 失败（不影响判定）: {e}")
     print("[smoke] PASS：干净 venv 一条命令安装 + 双引擎 hello world + .simrec")
     return 0
 

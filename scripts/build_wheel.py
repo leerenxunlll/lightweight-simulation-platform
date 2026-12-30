@@ -23,19 +23,12 @@ def main() -> int:
     args = ap.parse_args()
 
     src = ROOT / "assets"
-    # 保留包代码（__init__.py），只清数据子目录
-    for child in PKG_ASSETS.iterdir():
-        if child.name == "__init__.py":
-            continue
-        if child.is_dir():
-            shutil.rmtree(child)
-        else:
-            child.unlink()
     PKG_ASSETS.mkdir(parents=True, exist_ok=True)
     # 平台增强版 XML + vendor 原样 + manifest（reports/out 不随包分发）
+    # 覆盖式拷贝（dirs_exist_ok）——不删目录，对误删防护/权限环境更稳
     for xml in src.glob("*_platform.xml"):
         shutil.copy2(xml, PKG_ASSETS / xml.name)
-    shutil.copytree(src / "vendor", PKG_ASSETS / "vendor")
+    shutil.copytree(src / "vendor", PKG_ASSETS / "vendor", dirs_exist_ok=True)
     print(f"[build] assets 拷入 {PKG_ASSETS}（vendor 原样）")
 
     r = subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps",
