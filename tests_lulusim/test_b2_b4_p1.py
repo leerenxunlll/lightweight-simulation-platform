@@ -83,6 +83,48 @@ def test_b6_site_metadata_present_in_all_assets():
         assert np.all(np.isfinite(r.get_tcp()))
 
 
+def test_b6_envelope_world_z_matches_bruteforce_conservative():
+    """B6 包络可当安全下探的下界用：把包络 8 角点经 get_ee_pose() 变换到世界系，
+    最低点应与暴力枚举（实测末端全部可碰撞 geom 顶点世界 z）一致且**不高于**
+    实测最低点（保守下界；否则用户按包络下探会撞桌）。"""
+    import itertools
+
+    import mujoco
+    sim = lulusim.Sim(_arm_scene())
+    r = sim.robot("arm")
+    m, d = sim._handle.impl.model, sim._handle.impl.data
+    T = r.get_ee_pose()
+    lo, hi = np.asarray(r.get_ee_envelope()["lo"]), np.asarray(r.get_ee_envelope()["hi"])
+    z_env = min((T @ np.array([a, b, c, 1.0]))[2]
+                for a, b, c in itertools.product((lo[0], hi[0]), (lo[1], hi[1]),
+                                                 (lo[2], hi[2])))
+    # 暴力：末端（tcp 所属 body + 直接子 body）可碰撞 geom 顶点世界 z 最小值
+    sid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, "arm/tcp")
+    owner = int(m.site_bodyid[sid])
+    bodies = {owner} | {b for b in range(1, m.nbody)
+                        if int(m.body_parentid[b]) == owner}
+    zs = []
+    for g in range(m.ngeom):
+        if int(m.geom_bodyid[g]) not in bodies:
+            continue
+        if m.geom_contype[g] == 0 and m.geom_conaffinity[g] == 0:
+            continue
+        c = d.geom_xpos[g]
+        Rg = d.geom_xmat[g].reshape(3, 3)
+        sz = m.geom_size[g]
+        if int(m.geom_type[g]) == int(mujoco.mjtGeom.mjGEOM_BOX):
+            zs += [(Rg @ np.array([sx * sz[0], sy * sz[1], sz2 * sz[2]]) + c)[2]
+                   for sx in (-1, 1) for sy in (-1, 1) for sz2 in (-1, 1)]
+        else:
+            h = sz[1] + sz[0]
+            zs.append((c + Rg @ np.array([0, 0, h]))[2])
+            zs.append((c - Rg @ np.array([0, 0, h]))[2])
+    z_bf = min(zs)
+    print(f"[B6] 包络下界世界 z={z_env:.5f} | 暴力枚举={z_bf:.5f} | 差={(z_env-z_bf)*1000:.2f}mm")
+    assert z_env <= z_bf + 1e-4, "包络高于实测最低点（不保守，安全下探会撞）"
+    assert abs(z_env - z_bf) < 0.003, "包络与实测末端几何偏差过大（>3mm）"
+
+
 def test_b6_regression_repro_api017_assertion_inverted():
     """B6 回归用例（契约 §2c）：repro_api017_tcp_bias.py 断言反转。
 

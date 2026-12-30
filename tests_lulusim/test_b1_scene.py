@@ -52,8 +52,11 @@ def test_ac_c6_two_robots_three_sensors():
     assert np.allclose(tcp, r_a.get_tcp(), atol=1e-9)    # 传感器与门面同源
     touch = sim.read_sensor("cube_touch")
     assert abs(touch - 0.06 * 9.81) < 0.05
-    # camera 能在 data 里按名寻址（渲染走 a2 render_rgb；此处只验存在）
-    assert "top_cam" in sim._handle.impl.model.__class__.__name__ or True
+    # camera 已编译进模型且可按名寻址（渲染 API 在 a2 已验；此处只验存在）
+    import mujoco
+    m = sim._handle.impl.model
+    cid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "top_cam")
+    assert cid >= 0, "camera 传感器未进模型（mount_sensor 未落地）" 
 
 
 def test_scene_save_load_roundtrip(tmp_path):
