@@ -16,7 +16,7 @@ def test_export_surface():
     """API-006：门面导出面完整（L5 用户所需全部可从顶层 import）。"""
     import lulusim
     for name in ("Sim", "Scene", "Pose", "SolverOptions", "State", "Command",
-                 "Capabilities", "LulusimError", "NameNotFoundError",
+                 "Capabilities", "Robot", "LulusimError", "NameNotFoundError",
                  "CapabilityError", "OptionConflictError", "parse_simrec"):
         assert hasattr(lulusim, name), f"导出面缺失：{name}"
 

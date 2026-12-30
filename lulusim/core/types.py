@@ -156,12 +156,20 @@ class Scene:
         self._names: set[str] = set()
 
     # ---- 内部 ----
-    def _register(self, e: Entity) -> Entity:
+    def _register(self, e: Entity, *, id: int | None = None) -> Entity:
+        """登记实体。id 显式给定时保留原 id（场景文件读盘还原，协议 §0.5
+        id 只增不重排——读盘不重新编号）。"""
         if e.name in self._names:
             raise ValueError(f"实体名重复：{e.name!r}（场景内名字必须唯一）")
         self._names.add(e.name)
-        e.id = self._next_id
-        self._next_id += 1
+        if id is not None:
+            if id < 1:
+                raise ValueError(f"实体 id 须为 ≥1 整数（0=world），收到 {id}")
+            e.id = int(id)
+            self._next_id = max(self._next_id, e.id + 1)
+        else:
+            e.id = self._next_id
+            self._next_id += 1
         self.entities.append(e)
         return e
 
@@ -271,6 +279,18 @@ class Scene:
         if owner is not None:
             self.get(owner).sensors.append(spec)
         return spec
+
+    # ---- 场景文件存取（FR-23「场景=可序列化文件」，b1；批复①c） ----
+    def save(self, path) -> "Path":
+        """场景存盘（JSON，带 schema_version + protocol_version；见 core.scene_io）。"""
+        from .scene_io import save_scene
+        return save_scene(self, path)
+
+    @classmethod
+    def load(cls, path) -> "Scene":
+        """场景读盘（schema_version 不支持显式报错，不猜字段）。"""
+        from .scene_io import load_scene
+        return load_scene(path)
 
 
 # ---------------------------------------------------------------- 状态/指令

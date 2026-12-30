@@ -119,6 +119,16 @@ class Sim:
              "option_log": list(getattr(self._handle.impl, "option_log", []) or [])}
         return m
 
+    # ---- L5 机器人门面（M1b b1：场景放机器人后的控制/查询入口） ----
+    def robot(self, name: str):
+        """按场景名取机器人门面对象（B6/B8/B9/G2/G6）。
+
+        sim.robot("arm").get_tcp() / .reset("home") / .set_ctrl({...})
+        查无名 → NameNotFoundError 带可用机器人名列表。
+        """
+        from .robot import Robot
+        return Robot(self, name)
+
     # ---- 录制（G5 统一入口；签名待钱端方 b10 会签） ----
     def start_record(self, path: str | Path, *, task_id: str | None = None) -> Path:
         p = Path(path)

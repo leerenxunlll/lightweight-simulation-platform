@@ -1,0 +1,113 @@
+# -*- coding: utf-8 -*-
+"""Robot：L5 机器人门面（B6 TCP / B8 reset / B9 显式寻址 / G2 切片 / G6 控制）。
+
+层纪律：本模块属 L5，**零引擎 import**——引擎实现下沉在
+`lulusim/backends/mujoco/robot.py::RobotView`（唯一允许 import 引擎的层）。
+本类只做 duck-typing 转发 + 平台语义文档。
+
+设计红线（契约 ARCH-M1-001）：
+  - B6 三层防线：tcp site 元数据（资产层 A11）+ get_tcp()/get_ee_envelope()
+    （查询层）+ ik(target, frame=...) 默认 "tcp"（任务层，M1b b5）；
+  - B8：reset("home") **只复位本机器人关节段**（按名切片），绝不整帧
+    mj_resetDataKeyframe——attach 后 key_qpos 扩全模型帧，freejoint 段是搭建
+    位形快照，整帧 reset 会静默把场上物体回滚（API-025 实证，L5 草案 §2.6）；
+  - G2：qpos_slice / dof_slice 暴露，禁止用户裸切；
+  - B9：一切未知名显式 NameNotFoundError 带可用名列表。
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from .core.types import NameNotFoundError
+
+
+class Robot:
+    """平台机器人视图（由 `Sim.robot(name)` 返回）。
+
+    属性：name / asset_id / prefix / joint_names / actuator_names /
+          tcp_site / qpos_slice / dof_slice / ctrl_slice
+    方法：get_tcp() / get_ee_pose() / get_ee_envelope() /
+          reset(key="home") / set_ctrl(dict) / get_ctrl() /
+          get_joint_positions() / contact_pairs() / penetration_report() /
+          check_self_collision(qpos=None)
+    """
+
+    def __init__(self, sim, name: str):
+        if sim.engine_name != "mujoco":
+            raise NameNotFoundError(
+                "robot（SimpleCore 无资产机器人；机器人需 engine='mujoco'）",
+                name, [])
+        impl = sim._handle.impl
+        view = getattr(impl, "robot_view", None)
+        if view is None:
+            raise NameNotFoundError("robot", name, [])
+        self._view = view(name)            # L1 侧查无名抛 NameNotFoundError
+        self.name = self._view.name
+        self.asset_id = self._view.asset_id
+        self.prefix = self._view.prefix
+
+    # ---- 属性转发 ----
+    @property
+    def joint_names(self) -> list[str]:
+        return self._view.joint_names
+
+    @property
+    def actuator_names(self) -> list[str]:
+        return self._view.actuator_names
+
+    @property
+    def tcp_site(self) -> str:
+        """资产 tcp site 全名（prefix+tcp）；名非标准或缺失 → NameNotFoundError。"""
+        return self._view.tcp_site
+
+    @property
+    def qpos_slice(self) -> slice:
+        """G2：qpos 中本机器人的列段（禁止用户裸切全局数组）。"""
+        return self._view.qpos_slice
+
+    @property
+    def dof_slice(self) -> slice:
+        return self._view.dof_slice
+
+    @property
+    def ctrl_slice(self) -> slice:
+        return self._view.ctrl_slice
+
+    # ---- B6 TCP / 末端位姿 / 包络 ----
+    def get_tcp(self) -> np.ndarray:
+        """TCP（指尖夹持中心）世界位置，m。"""
+        return self._view.get_tcp()
+
+    def get_ee_pose(self) -> np.ndarray:
+        """末端 4×4 齐次位姿（tcp site 世界系）。"""
+        return self._view.get_ee_pose()
+
+    def get_ee_envelope(self) -> dict:
+        """末端 geom 包络（tcp 局部系 AABB）——安全下探/避碰用。"""
+        return self._view.get_ee_envelope()
+
+    # ---- B8 reset / 碰撞检查 ----
+    def reset(self, key: str = "home") -> None:
+        """复位到命名 keyframe（只复位本机器人关节段；API-025）。"""
+        self._view.reset(key)
+
+    def contact_pairs(self, *, include_scene: bool = True) -> list[dict]:
+        return self._view.contact_pairs(include_scene=include_scene)
+
+    def penetration_report(self) -> dict:
+        return self._view.penetration_report()
+
+    def check_self_collision(self, qpos: dict[str, float] | None = None) -> dict:
+        """B8：给定位形 → 穿透报告（读无副作用，恢复原状态）。"""
+        return self._view.check_self_collision(qpos)
+
+    # ---- G6 控制 ----
+    def set_ctrl(self, values: dict[str, float]) -> None:
+        """按语义名寻址 + ctrlrange 自动 clamp（不裸切 ctrl 数组）。"""
+        self._view.set_ctrl(values)
+
+    def get_ctrl(self) -> dict[str, float]:
+        return self._view.get_ctrl()
+
+    def get_joint_positions(self) -> dict[str, float]:
+        return self._view.get_joint_positions()

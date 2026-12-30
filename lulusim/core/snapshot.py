@@ -20,7 +20,7 @@ SCHEMA_VERSION = 1                       # 协议 version（schema 版本，非�
 
 def build_scene_msg(scene: Scene, *, engine: str, bodies: list[dict],
                     qpos_layout: list[str], qvel_layout: list[str],
-                    revision: int = 0, scene_id: str | None = None,
+                    revision: int = 1, scene_id: str | None = None,
                     assets: list[dict] | None = None,
                     sites: list[dict] | None = None) -> dict:
     """协议 §2.1 scene 消息——**字段严格按 v1.0-frozen，不加非协议键**

@@ -5,8 +5,12 @@
 - 依据：ARCH-WBS-001 v1.0 §1（lulusim 单包 L1–L5 分层，命名 `lulusim`）；
   ARCH-M1-001 v1.6/v1.7（B1–B14 / G1–G6 / §2c 判据）；ARCH-SNAP-001 v1.0-frozen；
   高见远 2026-12-30 四点批复（①a–f）。
-- 状态：**草案，待架构师逐条批**；本稿全部签名与 a1/a2/a3 已交付实现一致
-  （commit d0ec7f0，35 单测 + 干净 venv 冒烟 PASS）。
+- 状态：**v0.1 已获架构师批准**（契约 v1.7，gao-jianyuan 8a58653：
+  「L5 门面（ARCH-L5-001 v0.1）批准：seed=None→0；auto 路由 R1–R3 确定性可查；
+  add_object(on=) 贴面且 Entity.pose 可查询；ik 默认 tcp；effective_option 走
+  .simrec meta；engine_version 由 backend 暴露；Entity.params 透传写入契约」）。
+  Protocol v1.1 同日批准生效；快照协议 revision 初值澄清 = 1（v1.0.1）。
+  本稿签名与已交付实现逐条一致（a1/a2/a3 + b1/b2/b4）。
 
 ---
 
@@ -16,6 +20,7 @@
 import lulusim
 lulusim.__version__             # "0.1.0.dev0"
 lulusim.Sim / Scene / Pose / SolverOptions / State / Command / Capabilities
+lulusim.Robot                   # 机器人门面（Sim.robot(name) 返回）
 lulusim.LulusimError / NameNotFoundError / CapabilityError / OptionConflictError
 lulusim.parse_simrec            # .simrec 回放解析
 ```
@@ -72,7 +77,7 @@ sim.run(1.0, record="demo.simrec")                # 录制 + 统一入口（G5�
 | `add_car(name="car", x, y, yaw, params=None)` | — | Entity | SimpleCore 差速车（MuJoCo 侧小车 M1b） |
 | `add_track(name="track", **track_params)` | 透传 `Track` 字段 | Entity | SimpleCore 地面图案 |
 | `mount_sensor(type, name, *, owner=None, **params)` | type ∈ camera\|touch\|framepos\|gray | SensorSpec | owner 显式校验存在（B9） |
-| `save(path) / Scene.load(path)` | **M1b b1 交付** | — | 文件必须带 `schema_version`；schema 对齐协议 §2.1 scene 消息（批复①c） |
+| `save(path) / Scene.load(path)` | **b1 已交付**（`core/scene_io.py`） | Path / Scene | JSON 文档带 `schema_version=1` + `protocol_version=1`；quat `[qw,qx,qy,qz]`、SI、无欧拉角（协议 §0）；实体 id 读盘还原不重排（§0.5）；save→load→save byte 级一致；schema_version 不支持显式 ValueError |
 | `get(name)` | — | Entity | 查无名抛 `NameNotFoundError` |
 
 `Entity.pose` / `Entity.geom` 均为平台自有类型（`Pose`、`GeomSpec`），可查询。
@@ -82,9 +87,17 @@ sim.run(1.0, record="demo.simrec")                # 录制 + 统一入口（G5�
 `timestep` / `integrator` / `noslip_iterations` / `impratio` / `cone` /
 `iterations` / `ls_iterations`——全部 `None` = 未指定。
 
-**合并规则（批复②，已实现）**：父未指定 → 采纳子资产值（记 log）；
-父子均非默认且不等 → `option_policy="error"`（默认）**抛 OptionConflictError
-列出冲突字段**；`"parent"` 场景优先 / `"child"` 资产优先。`timestep` 冲突一律报错。
+**合并规则（批复②，b1 已实现；v1.7 口径）**：场景**未显式指定**（`options.<f> is
+None`）→ 采纳子资产值（记 log）；场景显式指定且与子值不等 → `option_policy="error"`
+（默认）**抛 OptionConflictError 列出冲突字段**；`"parent"` 场景优先 / `"child"`
+资产优先。`timestep` 冲突一律报错（无 policy 空间）。
+
+**显式值不得被默认吞噬（b1 修，yan-api T4 实测坑）**：「未指定」判定看字段是否
+`is not None`，**不看值是否等于引擎默认**——否则用户显式写 `iterations=100` /
+`impratio=1` / `cone="pyramidal"` / `integrator="euler"`（恰为 MuJoCo 默认）会被
+当成未指定、静默采纳资产值，用户改参毫无效果。负向基准（§2c 同款五值组）：
+timestep 0.005→0.002、iterations 10→100、cone elliptic→pyramidal、impratio 10→1、
+integrator implicitfast→euler → 默认必抛错且列全字段（`test_b1_scene.py`）。
 生效值可查：`sim.effective_option`（dict）+ 进 `.simrec` meta 的 `effective_option`（
 **不放 scene 消息**——冻结协议 §2.1 字段集不动，高见远批复②的「可校验」经 meta 扩展位兑现）。
 
@@ -102,13 +115,13 @@ sim.run(1.0, record="demo.simrec")                # 录制 + 统一入口（G5�
 | `sim.command(target, kind, **values)` | kind ∈ ctrl\|wheels | `ctrl` 值按语义名寻址 + ctrlrange 自动 clamp |
 | `sim.snapshot()` | dict | 协议 §2.2 state 消息（确定性流：剔除 `engine_tick_ms`） |
 | `sim.snapshot_with_diagnostics()` | dict | 含 `engine_tick_ms`（GUI 性能面板；不进确定性哈希） |
-| `sim.scene_message()` | dict | 协议 §2.1 scene 消息（**字段严格按 v1.0-frozen，不加非协议键**） |
+| `sim.scene_message()` | dict | 协议 §2.1 scene 消息（**字段严格按 v1.0-frozen，不加非协议键**）；`revision` 初值 = 1（协议 v1.0.1 澄清，≥1 整数） |
 | `sim.scene_meta()` | dict | `.simrec` meta 扩展位：`effective_option` + `option_log`（G1 可校验落点） |
 | `sim.engine_version` | str | 由 backend 暴露（L2–L5 零引擎 import，纪律单测校验） |
 | `sim.start_record(path, task_id=None) / stop_record()` | path 必须 `.simrec` | 首行 scene+meta |
 | `sim.run(seconds, record=None, hz=60.0)` | — | 物理步长与渲染节拍解耦；返回录制路径 |
 | `sim.render_rgb(camera)` | **M1b** | MuJoCo 已实现，L5 暴露待 B4 |
-| `sim.robot(name)` / 机械臂控制对象 | **M1b b1** | `get_tcp()/get_ee_pose()/get_ee_envelope()/set_ctrl(dict)/reset("home")/qpos_slice/dof_slice` |
+| `sim.robot(name) -> Robot` | **b1/b2/b4 已交付** | 机器人门面：`get_tcp()/get_ee_pose()/get_ee_envelope()/reset("home")/set_ctrl(dict)/get_ctrl()/get_joint_positions()/contact_pairs()/penetration_report()/check_self_collision(qpos)/qpos_slice/dof_slice/ctrl_slice/joint_names/actuator_names/tcp_site`（见 §2.7） |
 
 ### 2.4 异常层次
 
@@ -142,6 +155,26 @@ LulusimError
   「会复位场上所有自由体到当前场景声明位形」；
 - 负向用例（b4）：先移动 cube → `robot.reset("home")` → 断言 cube 位姿未变。
 
+### 2.7 `Robot`（机器人门面，b1/b2/b4 已交付；L5 零引擎 import，实现下沉 L1 `RobotView`）
+
+| 成员 | 说明 |
+|---|---|
+| `name / asset_id / prefix / tcp_site` | `tcp_site` 全名 `name/tcp`（A11 体检：资产必带显式 tcp site） |
+| `joint_names / actuator_names` | 按 prefix 归属本机器人（多机器人命名空间隔离） |
+| `qpos_slice / dof_slice / ctrl_slice` | G2：切片暴露，**禁止用户裸切全局数组** |
+| `get_tcp() -> ndarray(3)` | TCP（指尖夹持中心）世界位置；与 framepos site 传感器同源（差 <1e-9） |
+| `get_ee_pose() -> ndarray(4,4)` | tcp site 世界系 SE3（xpos+xmat） |
+| `get_ee_envelope() -> {"lo","hi","in_tcp_frame":True}` | 末端可碰撞 geom（owner body + 直接子 body）顶点→tcp 局部系 AABB；安全下探用 |
+| `reset(key="home")` | **只复位本机器人 qpos/ctrl 关节段**（API-025 裁定，§2.6） |
+| `set_ctrl(dict)` / `get_ctrl()` | G6：语义名寻址 + ctrlrange 自动 clamp；未知名 → NameNotFoundError 带可用名 |
+| `get_joint_positions()` | `{关节短名: rad}` |
+| `contact_pairs(include_scene=True)` | 当前接触对 `[{g1,g2,dist_m,penetration}]` |
+| `penetration_report()` | `{n_contacts, n_penetrations, worst_m, pairs}`（B8 判据读数） |
+| `check_self_collision(qpos=None)` | 设 qpos→mj_forward→报告→**恢复原 qpos**（读无副作用） |
+
+`Robot` 在 L5（`lulusim/robot.py`）只做转发，引擎实现为 L1
+`lulusim/backends/mujoco/robot.py::RobotView`（层纪律单测校验：backends 之外零引擎 import）。
+
 ### 2.6 任务层原语（L4，M1b b5/b7，**草案不落码**）
 
 `robot.ik(target, frame="tcp"|"palm")`  默认 `"tcp"`（批复①e；`palm` 显式且
@@ -160,12 +193,19 @@ Handle 失效机制：`Handle.invalidated` + `check_valid()`（B14 负向用例�
 
 ---
 
-## 4. 待架构师确认的开放项
+## 4. 架构师确认结论（v1.7，8a58653，2026-12-30）
 
-1. ~~`sim.py` 惰性 import 引擎~~ **已按建议改**：`engine_version` 由 backend 属性暴露，
-   `test_layer_discipline_no_engine_import_outside_backends` 全仓库零例外通过。
-2. `Entity.params` 透传（`add_car(params=…)` / `add_track(**track_params)`）是否写进契约。
-3. `ScriptEngine` 混合脚本（`grading` 插件口）不在本稿，随 b7。
-4. `snapshot()` 剔除 `engine_tick_ms` 的确定性口径与钱端方消费面会签（已发）。
-5. `effective_option` 落 `.simrec` meta（不动 scene 消息）——已按「默认不动冻结协议」实现，
-   待架构师追认；如裁可进 scene 亦为 additive 可选字段，改动一处即可。
+1. `engine_version` 由 backend 暴露（L1 之外零引擎 import）——**已批准**，纪律单测全仓库零例外。
+2. `Entity.params` 透传（`add_car(params=…)` / `add_track(**track_params)`）——**已批准写入契约**，
+   标注 SimpleCore 专属扩展点。
+3. `ScriptEngine` 混合脚本（`grading` 插件口）——**随 b7**，本稿不收。
+4. `snapshot()` 剔除 `engine_tick_ms` 的确定性口径——与钱端方消费面会签中（已发样例）。
+5. `effective_option` 走 `.simrec` meta（scene 消息严格 v1.0-frozen 不加非协议键）——**已批准**。
+6. 场景文件 schema（`lulusim.scene` + `schema_version` + `protocol_version`）——b1 自定，
+   对齐协议 §0 数值规范与 §0.5 id 稳定性；如架构师要求改文档结构，改动集中在 `core/scene_io.py`。
+
+## 5. 变更记录
+
+- v0.1（a711a94 / 3715936 / 4fb382a）：初稿 + G1 meta 落点 + §2.6 reset 语义（API-025 实证）。
+- v0.2（b1/b2/b4 交付时）：批准状态回填（v1.7）；新增 §2.7 `Robot` 门面（b1/b2/b4）；
+  `Scene.save/load` 交付细节；G1「显式值不得被默认吞噬」口径；revision 初值=1。

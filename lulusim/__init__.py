@@ -21,10 +21,11 @@ from .core.types import (
     LulusimError, NameNotFoundError, CapabilityError, OptionConflictError,
 )
 from .sim import Sim, __version__
+from .robot import Robot
 from .record import parse_simrec
 
 __all__ = [
     "Sim", "Scene", "Pose", "SolverOptions", "State", "Command", "Capabilities",
-    "LulusimError", "NameNotFoundError", "CapabilityError", "OptionConflictError",
-    "parse_simrec", "__version__",
+    "Robot", "LulusimError", "NameNotFoundError", "CapabilityError",
+    "OptionConflictError", "parse_simrec", "__version__",
 ]

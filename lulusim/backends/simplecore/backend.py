@@ -169,7 +169,7 @@ class SimpleCoreBackend:
         self._sessions += 1
         sess = _Session(scene)
         return Handle(backend=self.name, session_id=self._sessions,
-                      revision=0, impl=sess)
+                      revision=1, impl=sess)
 
     def step(self, h: Handle, n: int = 1) -> None:
         h.check_valid()

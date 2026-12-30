@@ -27,7 +27,7 @@ class Handle:
     """后端会话句柄。edit_scene 后旧句柄置 invalidated=True（使用即报错）。"""
     backend: str
     session_id: int
-    revision: int = 0
+    revision: int = 1
     invalidated: bool = False
     impl: Any = None                   # 后端私有实现对象（上层不得触碰）
 

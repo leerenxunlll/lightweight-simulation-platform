@@ -112,6 +112,11 @@ class _Session:
         self._prev_free: dict[int, np.ndarray] = {}
         self.renderer = None
 
+    def robot_view(self, name: str):
+        """L5 Robot 门面的实现对象（`RobotView`，引擎细节全在 L1）。"""
+        from .robot import RobotView
+        return RobotView(self, name)
+
     # ---- 命名寻址（B9：显式报错带可用名列表） ----
     def obj_id(self, objtype, name: str) -> int:
         i = mujoco.mj_name2id(self.model, objtype, name)
@@ -153,42 +158,44 @@ def _apply_scene_options(spec, options: SolverOptions, log: list[str]) -> None:
 
 
 def _merge_child_option(parent_spec, child_spec, robot_name: str,
-                        policy: str, log: list[str]) -> None:
-    """G1 合并策略（高见远批复②）：
-    父默认→采纳子值+log；父子均非默认且不等→policy=error 报错列字段 /
-    parent 保留父值+log / child 采纳子值+log。timestep 子≠父一律报错。
+                        policy: str, log: list[str],
+                        explicit: set) -> None:
+    """G1 合并策略（高见远批复②；v1.7 口径）：
+    场景**未显式指定** → 采纳子值+log；场景显式指定且与子值不等 → policy=error
+    报错列字段 / parent 保留父值+log / child 采纳子值+log；timestep 冲突一律报错。
+
+    `explicit`：场景显式写下的字段集合（`options.<f> is not None`）。
+    关键坑（yan-api T4 / API-025 同族）：**显式写入的值恰好等于引擎默认值**
+    （iterations=100、impratio=1、cone="pyramidal"、integrator="euler"）
+    不得被当成「未指定」而静默采纳子资产值——否则用户改参数毫无效果。
+    采纳子值后该字段并入 explicit（第二个机器人再冲突时走报错/policy）。
     """
     defaults = _opt_view(mujoco.MjSpec().option)
     pv, cv = _opt_view(parent_spec.option), _opt_view(child_spec.option)
-    if pv["timestep"] == defaults["timestep"] and cv["timestep"] != defaults["timestep"]:
-        # 场景未显式指定 timestep → 采纳首个资产值（与其余字段同规则）；
-        # 多机器人 timestep 不一致时后续 attach 仍走下方硬报错。
-        parent_spec.option.timestep = cv["timestep"]
-        log.append(f"{robot_name}: 采纳资产 timestep={cv['timestep']}（场景未显式指定）")
-        pv["timestep"] = cv["timestep"]
-    if abs(cv["timestep"] - pv["timestep"]) > 1e-12:
-        raise OptionConflictError(
-            f"place_robot({robot_name!r}): timestep 冲突 场景={pv['timestep']} "
-            f"资产={cv['timestep']}——全场景必须统一，请在 Scene(options=...) "
-            "显式指定与资产一致的 timestep（无静默合并空间）")
     conflicts = []
-    for f in _MERGE_FIELDS:
+    for f in ("timestep",) + _MERGE_FIELDS:
+        if cv[f] == defaults[f]:
+            continue                # 子资产未声明该字段（引擎默认）→ 父值生效
         if cv[f] == pv[f]:
+            explicit.add(f)
             continue
-        parent_default = pv[f] == defaults[f]
-        child_default = cv[f] == defaults[f]
-        if child_default:
-            continue                   # 子未声明，父值生效
-        if parent_default:
+        if f not in explicit:
             setattr(parent_spec.option, f, cv[f])
+            explicit.add(f)
             log.append(f"{robot_name}: 采纳资产 {f}={cv[f]}（场景未显式指定）")
+        elif f == "timestep":
+            conflicts.append(
+                f"timestep: 场景={pv[f]} 资产={cv[f]}"
+                "（全场景必须统一，无 policy 空间——请在 Scene(options=...) 对齐资产值）")
         elif policy == "error":
             conflicts.append(f"{f}: 场景={pv[f]} 资产={cv[f]}")
         elif policy == "parent":
-            log.append(f"{robot_name}: {f} 场景优先={pv[f]}（资产值 {cv[f]} 被覆盖，显式 policy=parent）")
+            log.append(f"{robot_name}: {f} 场景优先={pv[f]}"
+                       f"（资产值 {cv[f]} 被覆盖，显式 policy=parent）")
         elif policy == "child":
             setattr(parent_spec.option, f, cv[f])
-            log.append(f"{robot_name}: {f} 资产优先={cv[f]}（场景值 {pv[f]} 被覆盖，显式 policy=child）")
+            log.append(f"{robot_name}: {f} 资产优先={cv[f]}"
+                       f"（场景值 {pv[f]} 被覆盖，显式 policy=child）")
         else:
             raise ValueError(f"option_policy 非法：{policy!r}（error|parent|child）")
     if conflicts:
@@ -204,6 +211,11 @@ def _build_spec(scene: Scene) -> tuple:
     s.modelname = scene.name
     s.compiler.degree = False            # radian（A1 教训）
     log: list[str] = []
+    # explicit：场景显式写下的字段集合（is not None）——G1 判定「未指定」必须
+    # 看这个，不能拿「值等于引擎默认」当未指定（yan-api T4：改 100/1/euler 无感）
+    explicit: set[str] = {f for f in ("timestep", "integrator", "noslip_iterations",
+                                      "impratio", "cone", "iterations", "ls_iterations")
+                          if getattr(scene.options, f) is not None}
     _apply_scene_options(s, scene.options, log)
     # 离屏帧缓冲（G3：默认 640×480 不够录制）
     s.visual.global_.offwidth = 1920
@@ -241,7 +253,8 @@ def _build_spec(scene: Scene) -> tuple:
                 raise NameNotFoundError("asset", e.asset_id, avail)
             child = mujoco.MjSpec.from_file(str(path))
             _merge_child_option(s, child, e.name,
-                                e.params.get("option_policy", "error"), log)
+                                e.params.get("option_policy", "error"), log,
+                                explicit)
             # B7：臂链默认 gravcomp=1（MjSpec 声明路径，ARCH-GRAV-001）
             for body in child.bodies:
                 body.gravcomp = 1.0
@@ -340,7 +353,7 @@ class MuJoCoBackend:
         sess.robot_prefix = prefixes
         sess.option_log = log
         return Handle(backend=self.name, session_id=self._sessions,
-                      revision=0, impl=sess)
+                      revision=1, impl=sess)
 
     # ---- 步进（B11 sanity 包装） ----
     def step(self, h: Handle, n: int = 1) -> None:
