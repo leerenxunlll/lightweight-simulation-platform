@@ -24,7 +24,23 @@
 3. **连带 L4 原语**：`tasks.primitives.safe_descend` 内部走 `view.sweep_penetration`→`penetration_report`（源码注释自述"61 点逐点 FK 读穿透"）。若扫描路径上任何采样点带场景穿透对（如本例静止 table↔cube 全程在场），`sw["n_penetrations"]!=0` 恒真 → 触发二分回退分支 → **safe_descend 可能永远报 blocked 或提前退让**。本次因命令被安全策略拦截未跑通端到端（frame 参数只收 'tcp'|'palm'，我已确认），落地后需补一条端到端负向用例。
 4. 与艾皮安 P1 条（场景接触污染）同源，建议修复口径：`penetration_report`/`check_self_collision` 透传 `include_scene`（默认值语义由 CTO 裁），且 `safe_descend` 的 sweep 明确只查"机器人相关对"。
 
-## 待 b5/修复后补测清单
+## 复测清单（按高见远 API-031 定案口径改版，艾皮安 push 后即跑）
+
+- [ ] `penetration_report`/`check_self_collision` 返回体 pairs 逐条带 `scope`
+      （robot_robot/robot_scene/scene_scene 三档归因隔离断言）+ 顶层
+      `worst_robot_m`（机器人相关对最差值）——默认 include_scene=True 保兼容
+- [ ] 污染场景下 `include_scene=False → n_pen==0`
+- [ ] `safe_descend` 空旷目标（高见远实测恒 blocked 场景复现）→
+      safe=True 且 blocked=False；sweep 只计机器人相关对
+- [ ] API-032 负向：sphere 三元组 (0.02,0.03,0.04) 必须报错不静默丢维；
+      box 非三元组报错；capsule/cylinder/ellipsoid 按 MuJoCo 维数语义
+- [ ] API-033 裁①核对项：clamp 场景 events==0 契约显式例外（与 gravcomp
+      并列）进 quad 单测后我复跑；V1.1 若上限流 ctrl_clamped notice，判据
+      预写=原值/终值双数 payload
+- [ ] 高见远加测口径备案：preset so101 开箱第一屏 n_pen=19（worst −2.11mm）
+      ——修复验收须跑标准 preset 面，不只自定义场景
+
+## 待 b5/补测清单（旧版留档）
 
 - [ ] check_self_collision(include_scene=False) 在污染场景下 n_pen==0
 - [ ] safe_descend 端到端：目标无遮挡时应 safe=True 且不被静止 table↔cube 触发 blocked
