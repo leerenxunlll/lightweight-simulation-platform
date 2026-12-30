@@ -136,7 +136,8 @@ quad 合入 main 后按字面跑 quickstart 块3，报错性质从占位期 Attr
 
 **① demo 路径** `python examples/quad_hover.py`（客户标准「飞起来」入口）ALL PASS：
 悬停最大偏差 **2.42cm**（AC-H1 ±5cm）／航点误差 **0.50/0.42/0.50cm**（<2cm）／solver_warning **0**（循环收排空式）／RTF≈22x。
-`--live` 等价路径（8698；8677 被遗留进程占用属环境非缺陷）：/health ok、scene→state、seq 0→13507 sim_time 27.0s **真推帧**。日志 `evidence_qa/C-07-T3QUAD/quad_hover_live_8698.log` + `demo_live_ws_check.log`。
+`--live` 等价路径（8697；8677 被遗留进程占用属环境非缺陷）：/health ok、scene→state、seq 0→13507 sim_time 27.0s **真推帧**。日志 `evidence_qa/C-07-T3QUAD/quad_hover_live_8697.log`（全量飞行判定+live 横幅） + `demo_live_ws_check.log`（8698 首轮 WS 连证）。
+> 补记（证据质量自纠）：本行最初引用的 8698 日志因 terminate 未 flush 为 0 字节，已用 8697 重跑取回全量原件（判定数字与首轮逐位一致），0 字节文件删除。教训：terminate 杀进程前必须确认 stdout 已落盘，否则「证据存在」是假象。
 
 **② 库路径** `Sim(preset_scene("quad")).run(seconds=5)` 无异常；physics_dt=0.002；sanity_thresholds 七键可程序化读取，bounds 自动推导 [-6,6,-6,6,-1,3.6] explicit=False。
 
@@ -169,6 +170,6 @@ quad 合入 main 后按字面跑 quickstart 块3，报错性质从占位期 Attr
 
 ## 12. 终版证据索引
 
-`tests/m1/evidence_qa/C-07-T3QUAD/`：result_json.json（15 checks，tested_commit=033dbc5）、manifest.json、solver_warning_events.jsonl（注入段）、quad_hover_live_8698.log、demo_live_ws_check.log。
+`tests/m1/evidence_qa/C-07-T3QUAD/`：result_json.json（15 checks，tested_commit=033dbc5）、manifest.json、solver_warning_events.jsonl（注入段）、quad_hover_live_8697.log（demo live 全量原件）、demo_live_ws_check.log（8698 首轮 WS 连证）。
 `qs_main_0/1/2.py` 逐字提取（qa-v1-verify）+ 块3 TypeError 原文留档（修复后复验基线）。
 初版 §1–§7 全部维持有效（c9f4ad6→033dbc5 间 live/quickstart 面仅增量 quad，无回归）。
