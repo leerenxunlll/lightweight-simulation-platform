@@ -357,7 +357,11 @@ sim_time=0.275, iters=55`（墙上 0.12s）；不可达 `[0.9,0.9,0.9]`（timeou
    - 其余（`http://evil.example.com`、`Origin: null`、畸形串、带路径/userinfo 的串）
      → **HTTP 403 拒握手**（客户端 `websockets` 侧看到 `InvalidStatus` 403，
      body 为 `{"ok":false,"error":"E_ORIGIN","message":…}`）；不会进入 handler。
-   - `/health` 仍 200（GET，不受 Origin 限制；`/health` 里 `clients` 只统计已握手连接）。
+      - `/health` 仍 200（GET，不受 Origin 限制；`/health` 里 `clients` 只统计已握手连接）。
+3. **端口占用友好提示**（客户视角）：端口已被占用时 `start()` 抛 `PortInUseError`
+   （`OSError` 子类，跨平台 errno 98 / 10048），CLI 打一行
+   `[lulusim.live] 启动失败：[Errno 10048] 端口 <N> 已被占用，请换 --port 其它端口，或先关闭占用该端口的进程`
+   并返回码 **3**（不裸 traceback、不吐栈）；其它 bind 失败同样友好提示返回 3。
 
 **下行（服务→前端）——直接复用快照协议消息原样 dict（前端消费面零改动）**
 
@@ -406,7 +410,7 @@ sim_time=0.275, iters=55`（墙上 0.12s）；不可达 `[0.9,0.9,0.9]`（timeou
 8. 未做（诚实声明）：鉴权（仅绑 loopback，无 token）；TLS；二进制帧；`run_script`；
    `set_option`（属 b6 B14 同路径，届时随 runtime edit 一起）。
 
-**实测**（`tests_lulusim/test_live_server.py` 23 例，真起端口真 WS 客户端）：
+**实测**（`tests_lulusim/test_live_server.py` 27 例，真起端口真 WS 客户端）：
 首帧 scene 后 state（assets 1 资产 17 mesh；`xfrc` 长 = 7×bodies、world 槽恒等）；
 流式 2s rate=1→ sim/wall=1.000（frames 61）、rate=2→ 2.039；
 step n=1+7 → seq=8、sim_time=8*dt；暂停 0.4s 窗口 0 帧、resume 复流；
@@ -415,13 +419,16 @@ set_rate 4x 实测速度 2.5–5.5 区间；set_ctrl clamp 到 1.91986、未知�
 +available `['arm']`；坏 JSON/未知命令后连接仍可用；两客户端同帧逐字段相等；
 无客户端 0.4s 后 seq=0/sim_time=0；`/health` 200 `application/json`；
 SimpleCore 循迹 preset：set_wheels 后车前进、reset 回 (0,0,0)。
-**安全红线（P0，5 例）**：`host=0.0.0.0` / 局域网地址 / 空串 → `ValueError`；
-构造后硬改 `srv.host="0.0.0.0"` 再 `start()` 仍被拒；CLI `--host 0.0.0.0` → 返回码 2 且
-未端口未起；`Origin: http://evil.example.com` 与 `Origin: null` → 握手 `InvalidStatus` 403
-且 `/health` 的 `clients` 仍为 0；`Origin: http://127.0.0.1:<任意端口>`、
-`Origin: http://localhost:<任意端口>`、`https://127.0.0.1` → 正常连上拿 scene+state；
-无 Origin 头 → 放行；`allow_origins=["http://evil.example.com"]`（或 CLI `--allow-origin`）
-→ 该来源被放行、其它外站仍 403。
+**安全红线（P0，8 例 + 端口占用 1 例）**：`host=0.0.0.0` / `::` / 局域网 IP / 域名 /
+空串 / None → `ValueError`；构造后硬改 `srv.host="0.0.0.0"` 再 `start()` 仍被拒；
+`127.0.0.1` / `localhost` 可绑；CLI `--host 0.0.0.0` → 返回码 2 且端口未起；
+`Origin: http://evil.example.com` / `https://evil.example.com` / `http://127.0.0.1.evil.com` /
+`null` → 握手 `InvalidStatus` 403 且 `/health` 的 `clients` 仍为 0；
+`Origin: http://127.0.0.1:<任意端口>` / `http://localhost:<任意端口>` / `https://127.0.0.1:8443` /
+`http://localhost` → 正常连上拿 scene+state；无 Origin 头 → 放行（`status` 可用、`/health` 200）；
+`allow_origins=["http://frontend.example.com:5173"]` 精确追加 → 该来源放行、同主机其它端口仍 403。
+**端口占用**：`start()` 抛 `PortInUseError`（`"已被占用"` + 端口号），CLI 返回码 3、
+输出 `启动失败：[Errno 10048] 端口 N 已被占用…`、无 `Traceback`（子进程实测 rc=3）。
 CLI 实测（port 8675）：`/health` 200；WS 首帧 scene(17 mesh) → state(seq 0)。
 
 ---
@@ -470,4 +477,5 @@ Handle 失效机制：`Handle.invalidated` + `check_valid()`（B14 负向用例�
 - v0.8（ARCH-RT-001 v0.1.1-alpha 两条 P0 安全红线补齐）：`host` 仅回环
   （`LOOPBACK_HOSTS`，非回环 `ValueError` / CLI 返回码 2）+ WS 握手 Origin 白名单
   （回环源任意端口放行 / 无 Origin 放行 / 其它 403 + `E_ORIGIN` / `allow_origins`
-  与 `--allow-origin` 精确追加）；实测 23 例（+5 安全红线用例）。
+  与 `--allow-origin` 精确追加）+ 端口占用友好提示（`PortInUseError`，CLI 返回码 3，
+  不裸 traceback）；实测 27 例（+8 安全红线 +1 端口占用）。
