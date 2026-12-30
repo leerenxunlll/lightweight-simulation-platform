@@ -1,9 +1,10 @@
-# CPU 物理侧性能基线报告（PERF-BASE-001 v1.3）
+# CPU 物理侧性能基线报告（PERF-BASE-001 v1.4）
 
 - 执行：研发与架构部 · 苏算子（算法优化）
-- 日期：2026-12-30（UTC 凭证时间戳 20261230T0346xx–0352xx）
-- 任务：M1 #31 交付① / WBS c1 前置 —— 「性能不劣化」门禁（QA-M1-LIB-001 **v1.1** D-04）基线
-- 状态：数据已实测入档（repeats=5 定稿口径）；作为 D-04 门禁基线**待严过关复核签收**
+- 日期：2026-12-30（UTC 凭证时间戳 20261230T0346xx–0611xx）
+- 任务：M1 #31 交付① / WBS c1 前置 —— 「性能不劣化」门禁（QA-M1-LIB-001 **v1.4** D-04）基线
+- 状态：基线数据已由严过关按三条件核对（重算/repeats=5/空闲记录）签收口径确认；
+  R-01 整改（后台负载字段入凭证）已落码，正式签收以严过关复核为准
 - v1.1 变更：按严过关签收整改项以 **repeats=5** 重采正式基线；新增 median 双口径
   （best+median，D-04 v1.1 定稿）；凭证 params 带判据版本号 `QA-M1-LIB-001 v1.1`。
   repeats=3 旧凭证保留作方法学论证证据（口径演进见 §2.3），不作签收基线。
@@ -18,7 +19,18 @@
   **正式基线以新凭证为准：`perf_baseline_20261230T040751Z.json` /
   `perf_baseline_20261230T040813Z.json`**（§3.1 已更新）；旧凭证保留作
   方法学证据（其空转场景重算超差为已知精度问题，verify 脚本如实报 WARN）。
-- 凭证：`results/perf_baseline_*.json`（9 份，UTC 时间戳命名，**只增不覆盖**——
+- v1.4 变更（**R-01 整改，严过关 v1.4 签收要求**）：`bench_physics.py` 新增
+  `background_load()` 采集（psutil `cpu_percent(interval=1)` + loadavg + 采样
+  UTC 时间戳），**执行前后各采一次写入凭证 `env.background_load`
+  {before, after, idle_condition_met}**；凭证新增显式标记
+  `serialization: "full_float64_str"`（替代 verify 的启发式 legacy 判定，
+  严过关小建议采纳）。R-01 整改版首采凭证 `…061047Z`：**执行时机器被其他
+  同事任务占用（cpu_percent before 47.8% / after 45.9%），
+  idle_condition_met=false**——该凭证如实标记为非空闲条件，**不作正式基线**
+  （见 §3.4 说明与数字对照）；正式基线待机器空闲时重采后另附。
+  另采纳严过关口径⑧（D-04 参照=b 两轮 median 较低值）与口径⑨
+  （simplecore_idle 只监控量级 >100 万 steps/s，不设百分比阈值）。
+- 凭证：`results/perf_baseline_*.json`（10 份，UTC 时间戳命名，**只增不覆盖**——
   重跑基准脚本只新增凭证，不清空历史；本报告数字全部可在凭证 JSON 中逐一对账）
 
 ## 1. 测试环境（凭证 JSON `env` 字段同步记录）
@@ -163,6 +175,31 @@ median 口径劣化更大（median 对「多数轮被抢占」敏感），两者
 3. 本对照数据本身证明：不做负载控制，±20~35% 的「假劣化」会淹没 10%
    阈值——门禁执行条件比基线数字本身更重要。
 
+### 3.4 R-01 整改版凭证（`…061047Z`，非空闲条件采集，不作正式基线）
+
+R-01 整改落码后首次采集（`perf_baseline_20261230T061047Z.json`）时机器被
+其他同事任务占用，凭证内 `env.background_load` 如实记录：
+
+```
+before: cpu_percent 47.8 (sampled 2026-12-30T06:10:47Z)
+after : cpu_percent 45.9 (sampled 2026-12-30T06:11:07Z)
+idle_condition_met: false
+```
+
+该凭证数字（median）：mujoco_arm 48,282 / dual_arm 39,521 / mobile_arm 26,366 /
+quadrotor 9,287 / idle 5,100,739 / line 15,924 —— 与空闲基线同向、多数偏低
+（quadrotor −19%），**符合 §3.3 负载敏感性预期**，作「负载条件下采集会被
+`idle_condition_met=false` 显式标出」的执行证据保留，**不作 D-04 正式基线**。
+正式基线仍为 `…040751Z` / `…040813Z` 两份全精度空闲采集凭证；待机器回落
+空闲后另采一份带 `idle_condition_met=true` 的凭证补充入档（只增不覆盖）。
+
+R-01 整改要点（代码层）：
+- `background_load()`：psutil `cpu_percent(interval=1)` + `getloadavg()` +
+  UTC 时间戳 + `<10%` 空闲判据提示；
+- 凭证 `env.background_load.{before,after,idle_condition_met}`；
+- 凭证 `serialization: "full_float64_str"` 显式标记（verify 脚本 legacy 判定
+  改用显式标记，替代原启发式）。
+
 ## 4. 可复跑命令
 
 ```bash
@@ -183,14 +220,23 @@ python spike/perf-baseline/verify_credentials.py
 （机器可读凭证，含环境指纹/参数/判据版本/逐轮墙钟/best+median/µs/RTF/内存）。
 **重跑只新增文件，不覆盖历史凭证。**
 
-## 5. D-04 门禁口径（QA-M1-LIB-001 v1.1 已定稿，严过关采纳）
+## 5. D-04 门禁口径（QA-M1-LIB-001 **v1.4** 定稿，严过关采纳）
 
 - 基线 = 本场景集纯物理循环口径（M0 的 63×/84× 是含录制 IO 的旧口径，
   仅历史参考，两口径禁止直接 diff）；
 - 劣化判定：本批 median 相对基线 median ≤10%；**超阈自动重跑一次再裁决**
   （重跑仍超阈才判劣化 → 研发解释+评审）；
-- 环境指纹：CPU 型号 + python/mujoco/numpy 精确版本（JSON env 已带）；
-- 上游模型变更自动触发 D-03 基线评审，禁止静默变绿。
+- **口径⑧（v1.4）**：基线参照值取两轮正式基线 median 的**较低值**（保守），
+  评审记录须并列两轮原始数字；两轮互差实测 —— mujoco_arm 8.49%、
+  dual_arm 7.33%、mobile_arm 6.12%、quadrotor 10.06%、simplecore_line 7.44%、
+  simplecore_idle 22.65%（基线自身两轮即近阈值，故取低值 + 超阈重跑）；
+- **口径⑨（v1.4）**：simplecore_idle 计时窗 ~0.3ms 由 OS 调度粒度主导，
+  **不设百分比阈值**，只监控量级（median > 100 万 steps/s）；
+- 环境指纹：CPU 型号 + python/mujoco/numpy 精确版本 + **后台负载状态**
+  （`env.background_load`，R-01 整改）——门禁执行须在同等空闲条件
+  （cpu_percent <10%）下跑；缺负载记录则该批 D-04 记「待验证（执行条件
+  证据缺失）」不判通过；
+- 上游模型变更自动触发 D-03 基线评审，禁止静默变绿；
 - 注：WBS c1 的「CI 劣化 >20% 红」为 CI 告警线，D-04 的 10% 为验收评审线，
   两线并存不冲突（10% 触发评审、20% 直接红）。
 

@@ -74,6 +74,30 @@ def env_info() -> dict:
     return info
 
 
+def background_load(sample_seconds: float = 1.0) -> dict:
+    """后台负载快照（R-01 整改：D-04 执行条件证据必须落凭证，不能只有文字声明）。
+
+    采 system-wide CPU 占用（psutil.cpu_percent(interval=…)）+ 1/5/15 分钟
+    负载均值 + 采样时间戳。基线采集要求后台负载 <10%（空闲条件）；
+    门禁执行侧同样须在凭证/执行记录写明此状态，缺证据则该批 D-04 记
+    「待验证（执行条件证据缺失）」。"""
+    ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        import psutil
+        pct = psutil.cpu_percent(interval=sample_seconds)
+        la = psutil.getloadavg()
+        return {"cpu_percent": round(float(pct), 2),
+                "loadavg_1_5_15": [round(float(x), 2) for x in la],
+                "logical_cores": os.cpu_count(),
+                "sampled_at_utc": ts,
+                "sample_seconds": sample_seconds,
+                "hint": "基线/门禁采集要求 cpu_percent < 10（空闲条件）；"
+                        "超出时超阈结果须复跑再裁决（QA-M1-LIB-001 v1.4 D-04）"}
+    except ImportError:
+        return {"cpu_percent": None, "sampled_at_utc": ts,
+                "hint": "psutil 不可用，无法采集后台负载（R-01 证据缺失）"}
+
+
 def peak_working_set_mb() -> float | None:
     """Windows 进程生命周期峰值工作集（GetProcessMemoryInfo.PeakWorkingSetSize）。"""
     if sys.platform != "win32":
@@ -299,7 +323,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="CPU 物理侧性能基线")
     ap.add_argument("--repeats", type=int, default=5,
                     help="计时轮数（QA-M1-LIB-001 v1.1 D-04 定稿口径 repeats>=5）")
-    ap.add_argument("--criteria", type=str, default="QA-M1-LIB-001 v1.1",
+    ap.add_argument("--criteria", type=str, default="QA-M1-LIB-001 v1.4",
                     help="判据版本号（写入凭证 params 便于追溯）")
     ap.add_argument("--sim-seconds", type=float, default=10.0,
                     help="每轮计时窗仿真秒（默认 10s：2s 窗实测调度抖动可达 2x，"
@@ -327,6 +351,10 @@ def main() -> int:
         if n not in SCENARIOS:
             print(f"未知场景 {n}，可选：{SCENARIOS}", file=sys.stderr)
             return 2
+    # R-01 整改：执行前后各采一次后台负载状态（D-04 执行条件证据，落凭证）
+    load_before = background_load(1.0)
+    print(f"[load-before] cpu_percent={load_before['cpu_percent']} "
+          f"sampled_at={load_before['sampled_at_utc']}")
     results = []
     for n in names:
         tmp = RESULTS / f"_tmp_{n}.json"
@@ -341,11 +369,20 @@ def main() -> int:
             return 1
         results.append(json.loads(tmp.read_text(encoding="utf-8")))
         tmp.unlink()
+    load_after = background_load(1.0)
+    print(f"[load-after] cpu_percent={load_after['cpu_percent']} "
+          f"sampled_at={load_after['sampled_at_utc']}")
+    env = env_info()
+    env["background_load"] = {"before": load_before, "after": load_after,
+                              "idle_condition_met": bool(
+                                  (load_before["cpu_percent"] or 0) < 10.0
+                                  and (load_after["cpu_percent"] or 0) < 10.0)}
     payload = {
         "benchmark": "PERF-BASE-001",
+        "serialization": "full_float64_str",   # v1.3+ trials 全精度标记（legacy 判定用，替代启发式）
         "params": {"repeats": args.repeats, "sim_seconds": args.sim_seconds,
                    "warmup_seconds": args.warmup, "criteria": args.criteria},
-        "env": env_info(),
+        "env": env,
         "rendering_note": "本基线仅 CPU 物理侧；渲染帧率结论引用 spike/asset-convert "
                           "（FE-VIEWPORT-001：四臂 21–24 draw call 满帧 59.8FPS，"
                           "2 万刚体 13801 call 8.7FPS，瓶颈 draw call 非面数）",

@@ -68,21 +68,33 @@ def check(path: Path) -> tuple[bool, list[str]]:
     return (len(issues) == 0), issues
 
 
+def is_legacy(d: dict) -> bool:
+    """v1.3 前凭证判定：显式标记优先（serialization=="full_float64_str"
+    → 非 legacy）；无标记的历史凭证按 idle 场景 trials 是否全部呈 6 位
+    round 特征兜底（严过关小建议已采纳：显式标记优于启发式，避免全精度
+    trial 偶然等于 round(w,6) 被误判）。"""
+    if d.get("serialization") == "full_float64_str":
+        return False
+    for r in d["results"]:
+        if r["scenario"] == "simplecore_idle":
+            ws = r["wall_seconds_trials"]
+            if all(abs(w - round(w, 6)) < 1e-18 for w in ws):
+                return True
+    return False
+
+
 def main() -> int:
     paths = [Path(p) for p in sys.argv[1:]] or sorted(
         (HERE / "results").glob("perf_baseline_*.json"))
     all_new_pass = True
     for p in paths:
         ok, issues = check(p)
-        tag = "PASS" if ok else "WARN/FAIL"
+        tag = "PASS" if ok else ("WARN(legacy)" if is_legacy(
+            json.loads(p.read_text(encoding="utf-8"))) else "FAIL")
         print(f"[{tag}] {p.name}")
         for i in issues:
             print(f"    {i}")
-        # v1.3 前历史凭证（trials 6 位精度）超差属预期，不阻塞
-        d = json.loads(p.read_text(encoding="utf-8"))
-        is_legacy = any(isinstance(w, float) and w == round(w, 6)
-                        for r in d["results"] for w in r["wall_seconds_trials"])
-        if not ok and not is_legacy:
+        if not ok and not is_legacy(json.loads(p.read_text(encoding="utf-8"))):
             all_new_pass = False
     print(f"\n结论: {'PASS（历史凭证超差为 v1.3 前已知精度问题，如实保留）' if all_new_pass else 'FAIL——新凭证存在不可重算字段'}")
     return 0 if all_new_pass else 1
