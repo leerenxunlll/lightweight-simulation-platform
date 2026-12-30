@@ -20,6 +20,9 @@ env/
 ENV/
 build/
 dist/
+# lulusim 包内资产为构建产物（scripts/build_wheel.py 从仓库根 assets/ 拷入，不入库）
+lulusim/assets/
+
 *.egg-info/
 *.egg
 .eggs/
