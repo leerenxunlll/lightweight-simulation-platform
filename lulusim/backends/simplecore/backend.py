@@ -30,7 +30,6 @@ from .sensor import GraySensorArray
 from .track import Track
 from .world import FreeBody, World, WorldConfig
 
-from .interfaces import CAPABILITIES as _SC_CAPS
 from ...core.types import Capabilities
 
 _CAPS = Capabilities(
