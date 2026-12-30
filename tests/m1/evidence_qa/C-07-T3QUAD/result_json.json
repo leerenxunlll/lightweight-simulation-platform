@@ -1,0 +1,90 @@
+{
+ "case": "C-07-T3QUAD",
+ "role": "主口径（测试部独立全流程）",
+ "criteria": "QA-M1-LIB-001 v1.7",
+ "commit_sha": "2c3007e8c933ec0b4deeb397072d5b3374f9b281",
+ "tested_commit": "033dbc5865b501fd188065fe12b5cbeea88f790a",
+ "checks": [
+  {
+   "check": "Q1a physics_dt==0.002",
+   "ok": true,
+   "detail": "0.002"
+  },
+  {
+   "check": "Q1b sanity_thresholds 键全",
+   "ok": true,
+   "detail": "['bounds', 'bounds_explicit', 'bounds_margin_m', 'disp_m', 'enabled', 'headroom_m', 'speed_mps']"
+  },
+  {
+   "check": "Q1c bounds 自动推导 6 元数值",
+   "ok": true,
+   "detail": "[-6.0, 6.0, -6.0, 6.0, -1.0, 3.6]"
+  },
+  {
+   "check": "Q2a T3 全流程 solver_warning==0（排空式）",
+   "ok": true,
+   "detail": "事件总数=0 solver=0 悬停max偏差=2.42cm"
+  },
+  {
+   "check": "Q2b 航点误差均 <2cm（真车在飞佐证，非空转）",
+   "ok": true,
+   "detail": "['0.50cm', '0.42cm', '0.50cm']"
+  },
+  {
+   "check": "Q3a freejoint qpos 定位",
+   "ok": true,
+   "detail": "adr=0"
+  },
+  {
+   "check": "Q3b 注入 zmax+5m 后 step 必触发 solver_warning",
+   "ok": true,
+   "detail": "本批事件=4 solver=4 err=None"
+  },
+  {
+   "check": "Q3c payload threshold 双值 + violations/excess 逐位",
+   "ok": true,
+   "detail": "{'measured': 8.600000021086702, 'threshold': 3.6, 'excess': 5.000000021086702, 'position_m': [-0.0050014219844843055, 0.9999946414997719, 8.600000021086702]}"
+  },
+  {
+   "check": "Q4 disp_m=1e-4 收紧后必能报（防永真）",
+   "ok": true,
+   "detail": "收紧后告警=398 条/400步"
+  },
+  {
+   "check": "Q5 bounds 放宽→0 告警 / 恢复 None→再报",
+   "ok": true,
+   "detail": "放宽=0 恢复=4"
+  },
+  {
+   "check": "Q6a quad live 起服务 /health presets 含 quad",
+   "ok": true,
+   "detail": "['so101', 'track', 'quad']"
+  },
+  {
+   "check": "Q6b 首帧 scene→state",
+   "ok": true,
+   "detail": "scene→state"
+  },
+  {
+   "check": "Q6c set_ctrl t1..t4 ack ok+回读",
+   "ok": true,
+   "detail": "{'type': 'ack', 'cmd': 'set_ctrl', 'id': 1, 'ok': True, 'robot': 'drone', 'applied': ['t1', 't2', 't3', 't4'], 'ctrl': {'t1': 2.011, 't2': 2.011, 't3': 2.011, 't4': 2.011}}"
+  },
+  {
+   "check": "Q6d clamp 经 ack 回显 6.0（G6 可观测下限，API-033 裁决口径）",
+   "ok": true,
+   "detail": "{'type': 'ack', 'cmd': 'set_ctrl', 'id': 2, 'ok': True, 'robot': 'drone', 'applied': ['t1', 't2', 't3', 't4'], 'ctrl': {'t1': 6.0, 't2': 0.0, 't3': 0.0, 't4': 0.0}}"
+  },
+  {
+   "check": "Q6e 恶意 Origin 403",
+   "ok": true,
+   "detail": "拒绝=过"
+  }
+ ],
+ "summary": "15/15",
+ "conclusion": "通过",
+ "env": {
+  "python": "3.13.14",
+  "numpy": "2.6.0"
+ }
+}

@@ -1,8 +1,8 @@
 # V1 发布验收报告（初版）—— 外部客户视角
 
-- 报告编号：QA-V1-ACCEPT-001
+- 报告编号：QA-V1-ACCEPT-001 **（终版 v2 —— quad 转正式 + DOC-01 复验，覆盖初版门禁结论）**
 - 测试人：严过关（测试与交付部）
-- 被测载体：main **c9f4ad6**（worktree `qa-v1-verify`，纯 commit 态检出；team-lead 派单时说 4d37f16，远端 main 已推进至 c9f4ad6，含钱端方 e33b931 merge，按最新 main 执行）
+- 被测载体：初版 main **c9f4ad6**；终版补录段 main **033dbc5**（含 quad 13adaa2←ada3985、文档面 c2a9c4d、钱端方 7c0f312、yan-api 453d7d0；worktree `qa-v1-verify` 纯 commit 态）
 - 执行日期：2026-12-30（UTC）
 - 依据：QA-M1-LIB-001 v1.7 纪律 + 契约 docs/realtime-alpha-contract.md v0.1.1-alpha + docs/quickstart.md（dev/xu-qingchu 861d983 快照）字面命令
 - 口径：外部客户身份，只照 README / quickstart 字面命令走，跑不通即缺陷
@@ -14,7 +14,7 @@
 | ① | live 服务端口占用修复复验 | **通过** |
 | ② | so101 抓放 / track 循迹两条 preset 客户工作流 | **通过（附已知限制）** |
 | ③ | 发布门禁初版结论 | **整改后可发布（当前不放行，两条文档门禁）** |
-| PENDING | quad 相关（#37 T3 补跑、V1 quad 工作流、C-05 归属） | 待 quad 合 main 当天转正式 |
+| PENDING | quad 相关（#37 T3 补跑、V1 quad 工作流、C-05 归属） | ~~待 quad 合 main 当天转正式~~ → **已全部转正，见终版补录 §8–§11** |
 
 ## 2. 用例统计（全部真实执行，无预设 PASS）
 
@@ -106,3 +106,69 @@
 - `serve_run.log`（一键双 preset + GLB 提示 + 无孤儿）
 
 关联：C-02 v3 独立重跑复核 `evidence_qa/C-group-v3-rerun/`（审计 9/9，补证成立，C-02 lulusim 路径转通过；ON/OFF 双 0 判别力弱声明维持，主口径仍 showcase 1.03/7.75mm）。
+
+---
+
+# 终版补录（v2，main@033dbc5）
+
+## 8. DOC-01 / DOC-02 复验（初版两条文档门禁关闭确认）
+
+| 缺陷 | 复验结果 |
+|---|---|
+| DEF-V1-DOC-01（P1 quickstart 未合 main） | **关闭**。c2a9c4d（dev/xu-qingchu 8f65062 定稿链）已合 main；clone main 照 quickstart 字面走通，块1/块2 输出与文档**逐字一致**（arm: home tcp [0.207, 0.012, 0.41] / safe_descend / cube z=0.559；car: engine simplecore \| t=12s \| 距中心线 0.001 m） |
+| DEF-V1-DOC-02（P2 README 状态过时） | **关闭**。main README 头行已改「当前版本：v0.1.0（M1 库形态，alpha）」面向拿到就要用的用户 |
+
+## 9. 新缺陷：DEF-V1-QS3（P2，quickstart 块3 与已落地 API 不符）
+
+quad 合入 main 后按字面跑 quickstart 块3，报错性质从占位期 AttributeError 变为：
+`TypeError: Scene.add_quad() got an unexpected keyword argument 'target'`
+
+实证（main@033dbc5）：
+- 实际签名 `Scene.add_quad(name='drone', *, pos=(0,0,0), option_policy='parent')` —— **无 target 参数**；航点由 `QuadController.step(target)` 承担（examples/quad_hover.py 同源用法）。
+- 修正版调用（去掉 target）平台路径**完全通**：悬停前馈 1s 无异常。
+- 块内注释「【待 #37 落地后可运行——现在跑会 AttributeError】」已过期（#37 已落地）；尾行「helper 用法待实测回填」尚未回填。
+
+定性：**文档缺陷非产品缺陷**（产品面 add_quad+QuadController 路径经我 15/15 独立验证全绿）。整改归许清楚：块3 删 target、更新注释与预期输出、回填 QuadController 用法。修复前该条对客户是「照文档跑必报错」，计入门禁观察项（见 §11）。
+
+## 10. quad 三条验收口全过（PENDING 转正式依据）
+
+载体 main@033dbc5（=合并后 ada3985 代码态，验证打到最终载体优先于隔离检出）：
+
+**① demo 路径** `python examples/quad_hover.py`（客户标准「飞起来」入口）ALL PASS：
+悬停最大偏差 **2.42cm**（AC-H1 ±5cm）／航点误差 **0.50/0.42/0.50cm**（<2cm）／solver_warning **0**（循环收排空式）／RTF≈22x。
+`--live` 等价路径（8698；8677 被遗留进程占用属环境非缺陷）：/health ok、scene→state、seq 0→13507 sim_time 27.0s **真推帧**。日志 `evidence_qa/C-07-T3QUAD/quad_hover_live_8698.log` + `demo_live_ws_check.log`。
+
+**② 库路径** `Sim(preset_scene("quad")).run(seconds=5)` 无异常；physics_dt=0.002；sanity_thresholds 七键可程序化读取，bounds 自动推导 [-6,6,-6,6,-1,3.6] explicit=False。
+
+**③ 服务协议** `--preset quad`：/health presets 含 quad；首帧 scene→state；set_ctrl t1..t4 ack+回读；**clamp 99.0→ack 回显 6.0**（G6 可观测下限，按高见远 API-033 裁决①口径验）；恶意 Origin 403。
+
+**C-07 T3 真车全流程**（`tests/m1/qa_m1_c07_t3quad.py` → `evidence_qa/C-07-T3QUAD/`，15/15）：
+- Q2 全流程 0 误报对照（真在飞佐证：悬停 2.42cm+航点三值与 demo 逐位吻合）
+- Q3 注入 zmax+5m 必触发：violations measured 8.600 / threshold 3.6 / excess 5.000 逐位、position_m[2]==measured
+- Q4 防永真自检：disp_m=1e-4 收紧后 400 步报 398 条（活通道）
+- Q5 阈值翻转：显式 bounds 放宽→0 告警／恢复 None→再报 4 条
+- 结论：**C-07 T3 条 PENDING→通过**；tested_commit=033dbc5 落键。
+
+**yan-api T3' 旁证复核**（49190f3）：四硬缺口整改属实——manifest/result_json 四键齐（commit_sha=tested_commit=ada3985 与 c9f4ad6 严格区分）、solver_warning_events.jsonl 1523 条全量原件（995KB，z_peak=22.637m、excess@peak=18.037m）、divergent_run() 可复跑函数固化、role 自标「旁证」。接受归档，主口径以我 §10 为准。
+
+## 11. 门禁终版结论（覆盖初版 §6）
+
+已关闭：DOC-01、DOC-02（§8）；C-05 按高见远 d44d57b 裁决**并入 C-07 注销**（台账注记，PENDING 撤销）；quad 三验收口 + C-07 T3 正式转通过（§10）。
+
+**新挡一条（不挡功能，挡客户开箱体验）**：DEF-V1-QS3（P2，quickstart 块3 字面跑报错）——与初版 DOC-01 同性质：文档面与客户视角不符。许清楚单文件修复，分钟级。
+
+**V1 可发布终版判定：整改 DEF-V1-QS3 后即放行（三 preset 功能面零缺陷）**。
+- so101/track：全部门禁绿，无保留意见；
+- quad：功能/协议/防永真/读回全绿，随 V1 发布无技术障碍；
+- 已知限制 6 条中第 5（quad 占位）随 QS3 修复自动失效；第 6（ticks 不可重算）**立即解除**——苏算子 keep-samples 已默认开，我在 130613Z 独立重算 so101/track/quad 全部 p50/p95/p99，与凭证偏差均在显示位数舍入半格内（最大 1.0 格，无真差），「可由落盘样本独立重算」实证成立；
+- 性能数字引用以 130613Z 为准（130429Z 的 quad error 条系苏算子包内过期 assets 所致，其已自纠并向艾皮安认错，如实记录不据此判上游缺口）；
+- D-04 历史基线（040751Z/040813Z 缺 background_load）维持⑫「待验证」，挂夜采重采(a)不挂 #6，与 live 样本可重算性分线；
+- track snapshot −91.7% 分列口径已确认（纯 step 126,397 与 live 带帧 10,837 steps/s 各立参照，禁止混用；engine_tick_ms 与 frame_interval_ms 属不同层不做互相校验）。
+
+**放行建议列「待老板拍板」**：DEF-V1-QS3 修复合入 + 我复跑块3 逐字一致 = tag 条件全满足。**功能面签字通过；文档面待 QS3 一笔修复，修复后无需重审其余项。**
+
+## 12. 终版证据索引
+
+`tests/m1/evidence_qa/C-07-T3QUAD/`：result_json.json（15 checks，tested_commit=033dbc5）、manifest.json、solver_warning_events.jsonl（注入段）、quad_hover_live_8698.log、demo_live_ws_check.log。
+`qs_main_0/1/2.py` 逐字提取（qa-v1-verify）+ 块3 TypeError 原文留档（修复后复验基线）。
+初版 §1–§7 全部维持有效（c9f4ad6→033dbc5 间 live/quickstart 面仅增量 quad，无回归）。

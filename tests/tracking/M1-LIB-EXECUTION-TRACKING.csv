@@ -14,7 +14,7 @@ M1L-C-01,C,B6复测:repro_api017动态序列断言反转+get_tcp核对,2026-12-3
 M1L-C-02,C,B7复测:T2资产(kp300-1200)+带载60g palm稳态<2mm(工况前提d.ncon==0干净位形;v1.6裁决),2026-12-30,main 4d37f16 + user-tests/assets/arm_table.xml,通过(主口径)/退回补证(lulusim证据),tests/m1/evidence_qa/C-group-final/,"DEF-C02-FAKELOAD(P2,证据质量非产品缺陷)","v1.7终裁:showcase带载主口径ON 1.03mm<2mm/OFF 7.75mm>2mm有区分度/负载差分0.060000kg硬证;但yan-api lulusim证据「带载60g」虚挂(向显式mass body加geom mass聚合忽略,总质量差实测0.0000)判无效——重跑须走子body+density路径;0.00/0.00双零缺通道活性证据亦已在我脚本补qfrc三段核查"
 M1L-C-03,C,B7负向:编译后改gravcomp数组必须拒绝或转recompile,2026-12-30,main 4d37f16 (lulusim封装路径),通过,tests/m1/evidence_qa/C-group-final/,—,v1.7终裁:model_array路径CapabilityError拒绝且原因写明物理依据;读回8body与qfrc非零5dof交叉一致(不以读回为据);yan-api证据同口径独立复现一致
 M1L-C-04,C,B8复测:穿桌位形reset(home)零穿透,2026-12-30,main 4d37f16,通过,tests/m1/evidence_qa/C-group-final/,—,"v1.7终裁:注入后45穿透对(含臂34)→reset(home)臂段0穿透;cube段变化0.0<1e-9不回滚;负控先行防假0;main上比yan-api证据更干净(其4e-13,我0.0)"
-M1L-C-05,C,B11负向:注入穿透必须solver_warning+正常0误报,2026-12-30,—,待验证,—,—,yan-api evidence_lulusim缺C-05目录(自述归b5范围);注入面等价已由C-07实测覆盖(ba80cf3);待yan-api补正式C-05证据或并入C-07口径由高见远裁决
+M1L-C-05,C,B11负向:注入穿透必须solver_warning+正常0误报,2026-12-30,—,注销(并入C-07),—,—,"高见远裁决main d44d57b§8末段:注入→solver_warning面由C-07等价覆盖(阈值翻转/双后端/双值payload/防永真),独立重采无新增判别力;M1b放行评审直接引用C-07证据目录"
 M1L-C-06,C,B13负向:verify_mixer注入符号错必须报出(T3期),,,待验证,,,待艾皮安修复通知;yan-api复测(运动员);严过关裁决(裁判审计)
 M1L-D-01,D,同机同种子黄金集逐位一致(DET-REG-001 16/16),2026-12-30,ae317aa,通过(D-01签收),tests/determinism/results/determinism_20261230T061233Z.json (我的独立复跑 qa-det-verify@ae317aa),,自校准5/5+黄金集16/16(同进程+跨进程)+16条sha与苏算子凭证逐位一致(0条不一致);N2归因核查通过(内容哈希非仅头部)
 M1L-D-02,D,跨进程+快照续跑一致(阶段一INTEGRATION已签/阶段二待a3),2026-12-30,ae317aa,阶段一通过/阶段二待验证,tests/determinism/results/determinism_20261230T061233Z.json,,阶段一:INTEGRATION续跑逐位一致+负向2条检出;FULLPHYSICS不含warmstart分叉6.92e-11须用INTEGRATION(已抄艾皮安/架构师);阶段二平台快照API待艾皮安a3
@@ -29,7 +29,7 @@ M1L-E-05,E,reset逐位一致+use-after-destroy报错,,,待验证,,,待研发库�
 M1L-F-01,F,文档示例逐条可运行,,,待验证,,,待研发库交付
 M1L-F-02,F,TCP/稳态误差/传感器方向/关节方向文档化核对,,,待验证,,,待研发库交付
 M1L-F-03,F,交付清单+一键复跑,,,待验证,,,待研发库交付
-M1L-C-07,C,B11扩展(API-021a):FAIL路径或注入越界必收solver_warning+可程序化读取+双值打印+T3 PASS全流程0误报,2026-12-30,b5 0e6806b/4bd15e9 (worktree qa-c07-verify),通过(等价注入路)/PENDING(T3真车对照),tests/m1/evidence_qa/C-07/,—,"29项全过:注入必触发(violations与研发自报逐位吻合)+阈值翻转+双后端+日志双值+三载体落盘;0误报对照配防永真自检;T3全流程0告警待#37 quad(改道MuJoCo真动力学,20:12定稿)当天补跑转正式"
+M1L-C-07,C,B11扩展(API-021a):FAIL路径或注入越界必收solver_warning+可程序化读取+双值打印+T3 PASS全流程0误报,2026-12-30,b5 0e6806b/4bd15e9; T3真车 main 033dbc5,通过(注入路+T3真车全流程均转正),tests/m1/evidence_qa/C-07/ + tests/m1/evidence_qa/C-07-T3QUAD/,—,"29项全过:注入必触发(violations与研发自报逐位吻合)+阈值翻转+双后端+日志双值+三载体落盘;0误报对照配防永真自检;T3全流程0告警待#37 quad(改道MuJoCo真动力学,20:12定稿)当天补跑转正式;2026-12-30终版:T3真车15/15(全流程0误报+注入violations逐位+disp收紧398条防永真+阈值翻转+live协议+clamp回显6.0按API-033裁决①);yan-api T3' 49190f3旁证四缺口整改属实归档"
 M1L-C-08,C,B13扩展:角速度坐标系负向必检出+verify_allocation饱和失真必报出,,,待验证,,,P2;随无人机插件交付启用
 M1L-G-01,G,快照协议四锚点+.simrec回放逐帧一致,,,待验证,,,WBS出口6;依赖a4/b10
 M1L-G-02,G,B14运行时编辑状态迁移零丢失+revision+1+id不复用负向,,,待验证,,,依赖b6
