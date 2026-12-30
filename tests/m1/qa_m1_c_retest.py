@@ -137,8 +137,14 @@ def audit(evidence_dir):
             log.check(f"{cid}:manifest_parse", False, f"manifest 不可解析: {e}")
             continue
         for r in reqs:
-            if r not in man or man[r] in (None, "", False):
-                log.check(f"{cid}:{r}", False, "缺失或空值")
+            if r not in man or man[r] in (None, ""):
+                log.check(f"{cid}:{r}", False, "字段缺失（证据不完整，退回补证）")
+                continue
+            if man[r] is False and FIELD_KIND.get(r) == "bool_true":
+                # 区分「缺字段」与「断言不通过」：false 表示负向未被拒绝/物理量
+                # 核查未通过——**缺陷仍在**（如实 FAIL），不是格式不合规。
+                log.check(f"{cid}:{r}", False,
+                          "字段存在但值为 false——负向未被拒绝/物理量核查未通过（缺陷仍在=FAIL，非格式问题）")
                 continue
             ok, detail = _check_field(sub, r, man[r])
             log.check(f"{cid}:{r}", ok, detail)
