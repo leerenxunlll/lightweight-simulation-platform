@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""审计工具自校准集（qa_m1_c_retest.py --audit 的已知用例校准，QA-M1-LIB-001 v1.3 / 工具 v1.4）。
+"""审计工具自校准集（qa_m1_c_retest.py --audit 的已知用例校准，QA-M1-LIB-001 v1.5 / 工具 v1.4）。
 
 背景：架构师终审对抗性实测抓到真缺口——v1.3 audit 只核 manifest 字段非空，
 不核文件真实存在，六条假 manifest 可整体假 PASS。本校准集固化（全部落盘可复跑）：
@@ -37,7 +37,7 @@ def _w(p, obj):
 
 
 def _good_result(sha=_GOOD_SHA):
-    return {"commit_sha": sha, "env": {"python": "3.13.14"}, "criteria": "QA-M1-LIB-001 v1.3"}
+    return {"commit_sha": sha, "env": {"python": "3.13.14"}, "criteria": "QA-M1-LIB-001 v1.5"}
 
 
 def _run_audit(evdir):
