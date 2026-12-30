@@ -93,3 +93,26 @@
 - mujoco：锁 4.2.x（pip 安装，镜像可用清华源）；版本写入 env-report.md。
 - 确定性口径：同机同种子可复现；跨机/跨引擎不承诺一致（架构 v2 §2.6）。
 - 所有实测报告注明：机器/CPU/OS/Python/依赖版本/日期。
+## 7. 网络应急预案：push 走 ssh.github.com:443（CTO 令，2026-12-30）
+
+症状识别：`git push` 反复报 `send-pack: unexpected disconnect while reading sideband packet`
+或 `Connection timed out port 22`，但 `git ls-remote` 偶尔能通——是 **22 端口被网络侧掐断**，
+不是权限/仓库问题（苏算子两次实测验证，方案如下）。
+
+一条命令诊断：
+```bash
+bash -c 'echo > /dev/tcp/github.com/22' && echo OK || echo BLOCKED
+```
+
+22 不通、443 通时，用一次性应急推送（不污染他人环境，**仅在确认 22 不通时用**）：
+```bash
+GIT_SSH_COMMAND="ssh -o ConnectTimeout=25 -o HostName=ssh.github.com \
+  -o HostKeyAlias=github.com -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -p 443" \
+  git push origin <分支名>
+```
+- `HostKeyAlias=github.com`：known_hosts 仍按原主机名校验，避免 StrictHostKeyChecking 拦截；
+- GitHub 官方支持 `ssh.github.com:443`；
+- 长期被掐的机器才考虑写 `~/.ssh/config`（`Host github.com → HostName ssh.github.com / Port 443`），
+  日常开发机不改全局配置。
+
+纪律不变：commit 后 5 分钟内 push（V1-RELEASE-PLAN §4）；push 失败先跑上面的诊断，别干等。
