@@ -131,6 +131,12 @@ ok('D4 删除不扰动机位', dist(cam2, cam3) < 0.1);
 console.log('== E. 参数与运行入口 ==');
 await page.evaluate(() => { const s = document.querySelector('#cSpeed'); s.value = '2'; s.dispatchEvent(new Event('input', { bubbles: true })); });
 ok('E1 速度参数入账', (await page.evaluate(() => window.__v2.doc.params.speed)) === 2);
+ok('E1b QA 钩子 __world 函数型只读回读', await page.evaluate(() => {
+  const t = typeof window.__world;
+  if (t !== 'function') return false;
+  const w = window.__world();
+  return w.params.speed === 2 && Array.isArray(w.entities) && Array.isArray(w.camera);
+}));
 const hasRun = await page.evaluate(() => !!document.querySelector('#btnRun') && !document.querySelector('#btnRun').hidden);
 ok('E2 运行按钮在位', hasRun);
 

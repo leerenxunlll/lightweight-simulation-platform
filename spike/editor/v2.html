@@ -109,13 +109,15 @@ const D = window.__v2 = { mode: null, errors: [], doc: null, framesSeen: 0,
   camHistory: [], lastCam: null, selected: null, live: false };
 // 冒烟/自动化桥：与画布点取同一条 selectEntity 路径（点取=射线命中→本函数）
 D.select = (key) => selectEntity(key ? doc.entities.find((e) => e.key === key) : null);
-// QA 只读钩子（U7 改参→回读免目测）：账本快照，深拷贝防测试面污染
-window.__editor = { get world() {
-  return { scene_id: 'world_v2', revision: doc.revision, seq: doc.seq,
-    entities: doc.entities.map((e) => ({ key: e.key, assetId: e.assetId, at: e.at.slice(),
-      sx: e.sx ?? 1, yaw0: e.yaw0 ?? 0, tint: e.tint ? e.tint.slice() : null })),
-    params: { ...doc.params }, live: D.live };
-} };
+// QA 只读钩子（U7 改参→回读免目测）：账本快照，深拷贝防测试面污染。
+// 命名对齐 QA 消费面（主理人 23:1x 令）：window.__world=()=>structuredClone(快照) 函数型只读。
+const worldSnapshot = () => ({ scene_id: 'world_v2', revision: doc.revision, seq: doc.seq,
+  entities: doc.entities.map((e) => ({ key: e.key, assetId: e.assetId, at: e.at.slice(),
+    sx: e.sx ?? 1, yaw0: e.yaw0 ?? 0, tint: e.tint ? e.tint.slice() : null })),
+  params: { ...doc.params }, live: D.live,
+  camera: vp.camera.position.toArray(), sceneIds: (vp.sceneMsg || {}).scene_id ?? null });
+window.__world = () => structuredClone(worldSnapshot());
+window.__editor = { get world() { return structuredClone(worldSnapshot()); } };  // 兼容本笔已推姿势
 const $ = (s) => document.querySelector(s);
 const doc = D.doc = createWorld();
 doc.params = { speed: 1 };
