@@ -134,6 +134,35 @@ ok('E1 速度参数入账', (await page.evaluate(() => window.__v2.doc.params.sp
 const hasRun = await page.evaluate(() => !!document.querySelector('#btnRun') && !document.querySelector('#btnRun').hidden);
 ok('E2 运行按钮在位', hasRun);
 
+console.log('== E+. live 真链路（track 通道 8676） ==');
+await page.evaluate(() => document.querySelector('#btnRun').click());
+await page.waitForFunction(() => window.__v2.live === true, null, { timeout: 6000 }).catch(() => {});
+ok('E3 点运行→live 通道 open', await page.evaluate(() => window.__v2.live === true));
+const liveState = await page.evaluate(() => ({
+  sid: (window.__v2.vp.sceneMsg || {}).scene_id,
+  states: window.__v2.vp.stats?.frames ?? 0,
+  hud: document.querySelector('#runState').textContent,
+}));
+ok('E4 live scene 已接管（scene_id≠world_v2）', liveState.sid && liveState.sid !== 'world_v2', JSON.stringify(liveState));
+await sleep(1500);
+const states2 = await page.evaluate(() => window.__v2.vp.stats.frames ?? 0);
+ok('E5 live state 帧持续流入', states2 > (liveState.states || 0), 'states ' + liveState.states + '→' + states2);
+ok('E6 HUD 运行态文案（无黑话）', /运行中/.test(liveState.hud), liveState.hud);
+const camL0 = await page.evaluate(() => window.__v2.lastCam.slice());
+await sleep(1200);
+const camL1 = await page.evaluate(() => window.__v2.lastCam.slice());
+ok('E7 运行中机位连续（Δ<0.1）', dist(camL0, camL1) < 0.1, 'Δ=' + dist(camL0, camL1).toFixed(5));
+await page.evaluate(() => document.querySelector('#btnReset').click());
+await sleep(900);
+const backEdit = await page.evaluate(() => ({
+  live: window.__v2.live, sid: (window.__v2.vp.sceneMsg || {}).scene_id,
+  ents: window.__v2.doc.entities.length,
+}));
+ok('E8 停止回编辑态（world_v2 账本还原）', backEdit.live === false && backEdit.sid === 'world_v2' && backEdit.ents === 4,
+  JSON.stringify(backEdit));
+const camB = await page.evaluate(() => window.__v2.lastCam.slice());
+ok('E9 运行往返机位仍零跳', dist(camL1, camB) < 0.1, 'Δ=' + dist(camL1, camB).toFixed(5));
+
 console.log('== F. 文案红线（QA UI-STRICT-001 反写） ==');
 const WORD = '英' + '雄';
 const domScan = await page.evaluate((bad) => {
