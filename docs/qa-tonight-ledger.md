@@ -15,7 +15,8 @@
 | 4 | 22:3x | 8911 C0 双绿复跑 | QA-UI-STRICT-001（U6 升级账本实证） | 13P/2F（同②红，账本绿） | evidence_qa/UI-STRICT-1798727439648/ | U6 拖放落位 **PASS**：demoEnts=[so101@origin(点装原位), so101@(-0.5,0.5)(拖落新增)]，多实体共场语义成立；观察项 O-1：registry 显 so101 running=true 但 mode=offline（疑瞬断降级，两轮同红才定性） |
 | 5 | 22:4x | 新页首闸 /editor/v2.html@baea797(C0=14d0e65d) | QA-UI-STRICT-001 首闸 | 新页 U4 **FAIL×2 阻断** | UI-STRICT-1798727956681/ | 打回单：/editor/vendor/* 404 三点实测（importmap 相对路径 vs serve 只铺 spike/demo/vendor/），three 断链=世界黑屏，A1 判据不成立；U1/U2/U3/U5/U7 绿（文案面干净记一句） |
 | 6 | 22:4x | 修复复验 main=ccb7920 | QA-UI-STRICT-001 复跑 | **新页 9 项全绿**（1WARN=U7 无钩子） | UI-STRICT-1798728158299/ | vendor 两点 200 实测生效；③冲突判定=无实质冲突（editor 面 vendor 691654B/8e71269b CRLF vs demo 面 691648B/08fd7545 LF，第 3 字节起差=纯 EOL，内容等价）；K 段硬核前置=请钱随第二笔带只读 __world 钩子 |
-| 7 | 待跑 | 窗口合批笔（钱第二笔 live 接线等） | K 段 + UI-STRICT + 资产三件套 | — | — | 每笔合 main 即跑 |
+| 7 | 22:5x | v2.html@ccb7920 | QA-UI-K-V2 新页 K 段软观察 | **6/6 全绿（SOFT 口径）** | UI-K-V2-1798728288740/ | A1 在场 wcEnt=1｜K3 cube×2=1→2→3｜K1 再拖 so101 不丢→4｜K2 canvas 同节点弱证｜K9 零 pageerror；卡面六件 so101/track/quad/cube/post/ball；SOFT=无 __world 钩子，钩子在位升硬核 |
+| 8 | 待跑 | 窗口合批笔（钱第二笔 live 接线等） | K 段 + UI-STRICT + 资产三件套 | — | — | 每笔合 main 即跑 |
 
 ## 二、四款快判（22:2x 交付，老板视角）
 
