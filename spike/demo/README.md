@@ -5,7 +5,7 @@
 - 位置：`spike/demo/`（独立成体系，不依赖、不引用主工作区 `demo/` 那份 scratch）
 - 消费面：复用 `spike/snap-adapter/src/viewport.mjs` + `protocol.mjs`（a4 唯一视口与解析器，不复制第二份）
 - 状态：**30 项真机校验全 PASS**（`results/verify_report.json`）+ **6 项缺 GLB 负向校验全 PASS**（`results/degraded_report.json`）
-- 另有一个**实时交互 alpha** 页 `live.html`（真 WS 流 + 连接态 UI + 运行控制面板）：**43 项真机校验全 PASS**（`results/live_report.json`，含 serve 自拉真服务的三 preset（so101/track/quad）联调、起服清暂停/暂停浮层防呆断言 + 对艾皮安 `lulusim.live` 复测）+ **11 项连接状态机单测**（`spike/demo/live/test_live.mjs`）。详见下面「实时交互 alpha」段。
+- 另有一个**实时交互 alpha** 页 `live.html`（真 WS 流 + 连接态 UI + 运行控制面板）：**45 项真机校验全 PASS**（`results/live_report.json`，含 serve 自拉真服务的三 preset（so101/track/quad）联调、起服清暂停/暂停浮层/客户坑回归断言 + 对艾皮安 `lulusim.live` 复测）+ **11 项连接状态机单测**（`spike/demo/live/test_live.mjs`）。详见下面「实时交互 alpha」段。
 
 ---
 
@@ -139,14 +139,14 @@ node --test spike/demo/live/test_live.mjs
 # 真机校验 23 项（自带 serve + 3 个 mock；不需要先起任何服务）→ results/live_report.json + results/shots/live-*.png
 node spike/demo/verify_live.mjs
 
-# 全量 43 项（需这台机器能 import lulusim：+10 项 serve --with-live 自拉真后端联调（G 段按 VERIFY_PRESETS 名单伸缩，缺省三选 so101/track/quad）+ 3 项对 8675 真服务复测；起服清暂停/浮层 7 项属基础段，纯 mock 不依赖后端）
+# 全量 45 项（需这台机器能 import lulusim：+10 项 serve --with-live 自拉真后端联调（G 段按 VERIFY_PRESETS 名单伸缩，缺省三选 so101/track/quad）+ 3 项对 8675 真服务复测；起服清暂停/浮层/客户坑回归 9 项属基础段，纯 mock 不依赖后端）
 # 若本机 lulusim 检出早于 quad 合入（main 13adaa2 / 8adc534），LULUSIM_DIR 指到含它的检出，或 VERIFY_PRESETS=so101,track 回退两选（34 项）
 REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs
 ```
 
 前置只有一条：`playwright-core` 已装（`cd spike/asset-convert/test && npm i`）+ 本机 Edge（`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`，路径写死在脚本里）+ `vendor/three` 三文件（`serve.mjs` 首跑会自动取，或从 `spike/demo/vendor/` 拷）。
 
-### 实时版校验覆盖什么（30 项基础 / 43 项全量三选，全 PASS，详见 `results/live_report.json`）
+### 实时版校验覆盖什么（32 项基础 / 45 项全量三选，全 PASS，详见 `results/live_report.json`）
 
 - **连接态**：连上前按钮全禁用 → 徽标 `st-connecting`/`st-open`、遮罩消失 → 状态迁移序 `idle → connecting → open` → 状态条 `conn=open`
 - **数据**：scene 11 body / revision≥1 / 0 协议错；states 持续增长；`engine_tick_ms` 有读数；RTT 有读数；下行 ≈60 帧/墙秒
@@ -242,7 +242,7 @@ src/live-link.js        LiveLink 连接状态机（连接中/已连接/断开+�
 live/mock_ws_server.mjs 假 lulusim（零依赖 RFC6455 子集；消息口径同契约；读录制件当快照源；MOCK_PORT/MOCK_HZ/MOCK_SLOW/MOCK_LAG_MS/MOCK_RATE）
 live/test_live.mjs      连接状态机单测 11 项（node --test；自带随机端口 mock）
 live/alias-hooks.mjs    测试用 node 模块别名（把 ../snap/src/* 解析到 snap-adapter/src/*）
-verify_live.mjs         实时版真机校验 30 项（REAL_WS 时 +10 serve --with-live 三选 +3 真服务 = 43）→ results/live_report.json + results/shots/live-*.png
+verify_live.mjs         实时版真机校验 32 项（REAL_WS 时 +10 serve --with-live 三选 +3 真服务 = 45）→ results/live_report.json + results/shots/live-*.png
 results/verify_report.json  results/degraded_report.json  results/live_report.json  results/shots/*.png（评审凭证）
 vendor/                 three 0.170.0（**不入库**，serve 首次运行自动从 unpkg 取并校验 sha256）
 ```
@@ -260,7 +260,7 @@ node spike/demo/verify_degraded.mjs  # → 6 项，results/degraded_report.json
 # 实时交互 alpha（自带随机端口 serve + mock；详见上面「实时交互 alpha」段）
 node --test spike/demo/live/test_live.mjs             # 11 项连接状态机单测
 node spike/demo/verify_live.mjs                       # 23 项（mock）→ results/live_report.json
-REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs   # 43 项（+10 serve 自拉三 preset 真后端 +3 真服务复测）
+REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs   # 45 项（+10 serve 自拉三 preset 真后端 +3 真服务复测）
 ```
 
 ### 主校验 30 项覆盖什么（全 PASS，详见 `results/verify_report.json`）
