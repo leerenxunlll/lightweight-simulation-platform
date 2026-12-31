@@ -56,7 +56,7 @@
 ### 1.6 性能（引用制，产品部不加工）
 
 - 主口径：**实时交互 1.0× 倍速稳定达成**（60Hz 推帧；终采轮实测 fps 58.4 / 59.7 / 59.5，达成倍速 so101 0.998×、track 1.0×、quad 1.0×——「1.0× 稳定达成」为苏算子 release.json 官方口径，so101 原值如实列注）。
-- 原始数字统一引自研发线 `output/v1-perf-numbers.md` + `output/v1-perf-numbers.release.json`（**V1-REL-PERF-001 v0.1 终采轮**，苏算子，采集 2026-12-31T03:41:30Z；凭证 `output/credentials/v1_numbers_20261231T034722Z.json`，commit 锚点 `dev/su-suanzi@16ff528`（19 文件含 md/json/credentials 全量已 push，**待合 main**）；重算命令见该文件页首）。按 CTO v1-plan §7 新判据，**每个引用值带凭证 run_id + 采集 main SHA**（run `034722Z` / 采集时 main `4ab04bd`）。下表**逐字照引其「对外引用值」**（吞吐类=口径⑧跨轮取低；冷启动=延迟类取高，双峰区间已披露）：
+- 原始数字统一引自研发线 `output/v1-perf-numbers.md` + `output/v1-perf-numbers.release.json`（**V1-REL-PERF-001 v0.1 终采轮**，苏算子，采集 2026-12-31T03:41:30Z；凭证 `output/credentials/v1_numbers_20261231T034722Z.json`，commit 锚点 `dev/su-suanzi@16ff528`（20 文件=新增 19（md/json/credentials 全量）+改动 1（v1_release_numbers.py），已 push，**待合 main**）；重算命令见该文件页首）。按 CTO v1-plan §7 新判据，**每个引用值带凭证 run_id + 采集 main SHA**（run `034722Z` / 采集时 main `4ab04bd`）。下表**逐字照引其「对外引用值」**（吞吐类=口径⑧跨轮取低；冷启动=延迟类取高，双峰区间已披露）：
 
   | 项 | so101 (mujoco) | track (simplecore) | quad (mujoco) |
   |---|---|---|---|
