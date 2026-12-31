@@ -1,0 +1,58 @@
+<mujoco model="turtlebot3_burger_ported">
+ <option timestep="0.001" integrator="implicitfast" solver="Newton" iterations="50" tolerance="1e-8"/>
+ <compiler autolimits="true" fusestatic="false"/>
+ <default>
+  <geom solref="0.002 1" solimp="0.99 0.999 0.0001"/>
+ </default>
+ <asset>
+  <mesh name="burger_base" file="C:/Users/XUN/WorkBuddy/lulu-wt-ai/.tmp/v2src/tb3/turtlebot3_description/meshes/bases/burger_base.stl" scale="0.001 0.001 0.001"/>
+  <mesh name="left_tire" file="C:/Users/XUN/WorkBuddy/lulu-wt-ai/.tmp/v2src/tb3/turtlebot3_description/meshes/wheels/left_tire.stl" scale="0.001 0.001 0.001"/>
+  <mesh name="right_tire" file="C:/Users/XUN/WorkBuddy/lulu-wt-ai/.tmp/v2src/tb3/turtlebot3_description/meshes/wheels/right_tire.stl" scale="0.001 0.001 0.001"/>
+  <mesh name="lds" file="C:/Users/XUN/WorkBuddy/lulu-wt-ai/.tmp/v2src/tb3/turtlebot3_description/meshes/sensors/lds.stl" scale="0.001 0.001 0.001"/>
+ </asset>
+ <worldbody>
+  <light pos="0 0 1.5" dir="0 0 -1" diffuse="0.9 0.9 0.9"/>
+  <geom name="floor" type="plane" size="2 2 0.05" rgba="0.55 0.55 0.6 1"/>
+  <body name="base_footprint">
+    <freejoint name="base_free"/>
+    <body name="base_link" pos="0.0 0.0 0.010" euler="0 0 0">
+      <inertial pos="0 0 0" mass="8.2573504e-01" fullinertia="2.2124416e-03 2.1193702e-03 2.0064271e-03 -1.2294101e-05 3.4938785e-05 -5.0120904e-06"/>
+      <geom type="box" size="0.0700 0.0700 0.0715" pos="-0.032 0 0.070" euler="0 0 0" name="base_link_col0"/>
+      <geom type="mesh" mesh="burger_base" pos="-0.032 0 0.0" euler="0 0 0" name="base_link_vis0" group="2" contype="0" conaffinity="0" rgba="0.4 0.4 0.4 1"/>
+      <body name="wheel_left_link" pos="0.0 0.08 0.023" euler="-1.57 0 0">
+        <joint name="wheel_left_joint" type="hinge" axis="0 0 1" damping="0" frictionloss="0"/>
+        <inertial pos="0 0 0" mass="2.8498940e-02" fullinertia="1.1175580e-05 1.1192413e-05 2.0712558e-05 -4.2369783e-11 -5.9381719e-09 -1.4400107e-11"/>
+        <geom type="cylinder" size="0.033 0.0090" pos="0 0 0" euler="0 0 0" name="wheel_left_link_col0" friction="1.0 0.0005 0.0005"/>
+        <geom type="mesh" mesh="left_tire" pos="0 0 0" euler="1.57 0 0" name="wheel_left_link_vis0" group="2" contype="0" conaffinity="0" rgba="0.3 0.3 0.3 1"/>
+      </body>
+      <body name="wheel_right_link" pos="0.0 -0.080 0.023" euler="-1.57 0 0">
+        <joint name="wheel_right_joint" type="hinge" axis="0 0 1" damping="0" frictionloss="0"/>
+        <inertial pos="0 0 0" mass="2.8498940e-02" fullinertia="1.1175580e-05 1.1192413e-05 2.0712558e-05 -4.2369783e-11 -5.9381719e-09 -1.4400107e-11"/>
+        <geom type="cylinder" size="0.033 0.0090" pos="0 0 0" euler="0 0 0" name="wheel_right_link_col0" friction="1.0 0.0005 0.0005"/>
+        <geom type="mesh" mesh="right_tire" pos="0 0 0" euler="1.57 0 0" name="wheel_right_link_vis0" group="2" contype="0" conaffinity="0" rgba="0.3 0.3 0.3 1"/>
+      </body>
+      <body name="caster_back_link" pos="-0.081 0 -0.004" euler="-1.57 0 0">
+        <inertial pos="0 0 0" mass="0.005" fullinertia="0.001 0.001 0.001 0.0 0.0 0.0"/>
+        <geom type="sphere" size="0.006" pos="0 0 0" euler="0 0 0" name="caster_back_link_col0" friction="0.0 0.0 0.0"/>
+      </body>
+      <body name="imu_link" pos="-0.032 0 0.068" euler="0 0 0">
+      </body>
+      <body name="base_scan" pos="-0.032 0 0.172" euler="0 0 0">
+        <inertial pos="0 0 0" mass="0.114" fullinertia="0.001 0.001 0.001 0.0 0.0 0.0"/>
+        <geom type="cylinder" size="0.055 0.0158" pos="0.015 0 -0.0065" euler="0 0 0" name="base_scan_col0"/>
+        <geom type="mesh" mesh="lds" pos="0 0 0.0" euler="0 0 0" name="base_scan_vis0" group="2" contype="0" conaffinity="0" rgba="0.3 0.3 0.3 1"/>
+      </body>
+    </body>
+  </body>
+ </worldbody>
+ <actuator>
+  <motor name="wheel_left" joint="wheel_left_joint" gear="1" ctrlrange="-0.2 0.2"/>
+  <motor name="wheel_right" joint="wheel_right_joint" gear="1" ctrlrange="-0.2 0.2"/>
+ </actuator>
+ <contact>
+  <exclude body1="base_link" body2="world"/>
+ </contact>
+ <keyframe>
+  <key name="home" qpos="0 0 0 1 0 0 0 0 0"/>
+ </keyframe>
+</mujoco>
