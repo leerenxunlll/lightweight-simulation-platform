@@ -1,0 +1,78 @@
+{
+  "evidence_set": "QA-V2-HWSWITCH-G0-001",
+  "created": "2026-12-31",
+  "author": "yan-api（外部参赛学生身份，用户侧脚本）",
+  "commit_sha": "ed2f83d93a983e19dee9c2d7c6dd58ff431e39d5",
+  "tested_commit": "65aad799622b8197702a9dfa52f4b52941fe8265",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/2026-12-29-18-08-13"
+  },
+  "criteria": "QA-M1-LIB-001 M1L-G-03 + ARCH-V2-REVIEW cbe900f §7①③（hw_errors 三形 / G0⇄X6 对偶）",
+  "anchor_note": "tested_commit=65aad79(main tip)。lulusim/ 包代码经 git diff 核实与 tag lulusim-v0.1.0-beta(af83bbf) 起至 tip 零差异 → 本 G0 哈希同时即 V1 冻结基线，后续 tag 若动 lulusim/ 需另立锚",
+  "g0_hashes": {
+    "G0-so101": {
+      "hash_chain": "d67b1fdba7b01b44577644da34f056d562625eed9206ae8d8a49f2d52adc2985",
+      "events_seq_hash": "6f8761a1f95438f27f7300c29e4d9697320b1a1b295a7c03887f11436d211965",
+      "final_qpos_tail": [
+        0.518133,
+        -0.416973,
+        -0.444608
+      ]
+    },
+    "G0-track": {
+      "hash_chain": "e3268450cef9abf1739b5b0b96515cfc1443c1662a03748be479b3cda7863983",
+      "events_seq_hash": "6f8761a1f95438f27f7300c29e4d9697320b1a1b295a7c03887f11436d211965",
+      "final_qpos_tail": [
+        0.07494,
+        -0.009563,
+        -0.253838
+      ]
+    },
+    "G0-quad": {
+      "hash_chain": "e65e96c8de4179083d2cc98fa04faea1a0bc6221e43671636d927383ff0fd5ec",
+      "events_seq_hash": "2f6a5225f7abc10edb60938653a00da4aa8bceb3d0f9c30b928c02776bf30695",
+      "final_qpos_tail": [
+        -0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "cross_process_verification": "两次独立进程全量重跑：hash_chain/events_seq_hash/final_qpos/final_qvel 全等（ALL-MATCH）",
+  "h0_contract": {
+    "signature_init": "(self, scene: 'Scene', *, engine: 'str' = 'auto', seed: 'int | None' = None, task_id: 'str | None' = None, out_dir: 'str | Path' = '.')",
+    "has_kw_hw_errors": false,
+    "has_getattr_hw_errors": false,
+    "has_set_hw_errors": false,
+    "behavior": "NOT-IMPLEMENTED",
+    "trace": "Traceback (most recent call last):\n  File \"C:\\Users\\XUN\\WorkBuddy\\lulu-wt-qaapi\\user-tests\\v2\\hw_g0_baseline.py\", line 153, in probe_hw_contract\n    sim = lulusim.Sim(preset_scene(\"quad\"), hw_errors=None)\nTypeError: Sim.__init__() got an unexpected keyword argument 'hw_errors'\n",
+    "verdict": "BLOCKED-NOT-IMPLEMENTED"
+  },
+  "blocked_cases": [
+    "C1",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "C7b",
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "A1",
+    "A2",
+    "A3"
+  ],
+  "third_party_review": "待：严国关按 QA-M1-C-EVIDENCE-001 四键+sha256 复核本目录后签名冻结基线",
+  "sha256_files": {
+    "G0_quad.json": "3fa7517dca3db6ba6fbadc64ec9270249ffe3b5dcf657099a774a678a497b4b8",
+    "G0_so101.json": "8e002e3d3fa5d0d8218dd11032ee4842d8bd91c1a222e0bf7760ba6b4d0de492",
+    "G0_track.json": "a78f47aa9a39c3775b883179e30d6bb6e10fcd20d9aebb5be2f480d2180fda69",
+    "H0_contract.json": "321392de110fc5829e283da881830187bf05d90854c6e8ea5b728601f229eae0",
+    "result_json.json": "f757a328f27557e46f36a396ed28709f435a654ae766bfd8c3a2d804e0f4eaa6"
+  }
+}
