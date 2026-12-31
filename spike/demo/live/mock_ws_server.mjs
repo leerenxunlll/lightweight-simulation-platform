@@ -50,6 +50,8 @@ const HZ = Number(process.env.MOCK_HZ || 60);          // 帧/墙秒（艾皮安
 const SLOW = process.env.MOCK_SLOW === '1';
 const LAG_MS = Number(process.env.MOCK_LAG_MS || 0);
 const INIT_RATE = Number(process.env.MOCK_RATE || 1);
+// 初始即暂停（验「paused 跨连接残留 → 页面浮层/serve 自动 resume」时用，模拟上一会话留下的暂停现场）
+const INIT_PAUSED = process.env.MOCK_INIT_PAUSED === '1';
 const WS_PATH = '/ws';
 
 // ---------- 读录制件当「仿真快照源」（与真实录制同一 schema） ----------
@@ -103,7 +105,7 @@ const AVAILABLE = ['pause', 'resume', 'step', 'reset', 'set_rate', 'set_ctrl', '
 const G = {
   cursor: 0,                 // 录制帧下标（仿真步游标）
   seq: 0,                    // 全局 seq：严格递增，reset 不归零
-  playing: true,
+  playing: !INIT_PAUSED,
   rate: INIT_RATE,
   wallBase: Date.now(),      // 对齐墙钟的基准
   cursorBase: 0,

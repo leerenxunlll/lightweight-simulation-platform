@@ -1,15 +1,15 @@
 {
  "mode": "live_alpha_verify",
- "generated_at": "2026-12-30T13:09:54.351Z",
+ "generated_at": "2026-12-31T04:12:14.579Z",
  "runs": [
   {
    "name": "mock",
-   "ws": "ws://127.0.0.1:24473/ws",
+   "ws": "ws://127.0.0.1:23753/ws",
    "health": {
     "ok": true,
     "engine": "mujoco",
     "engine_version": "mock",
-    "pid": 33860,
+    "pid": 31276,
     "paused": false,
     "rate": 1,
     "hz": 60,
@@ -18,7 +18,7 @@
     "revision": 1,
     "clients": 0,
     "mock": true,
-    "ws": "ws://127.0.0.1:24473/ws",
+    "ws": "ws://127.0.0.1:23753/ws",
     "slow": false,
     "lagMs": 0,
     "frames": 1080,
@@ -27,7 +27,7 @@
    "snapshot": {
     "loaded": true,
     "sceneReady": true,
-    "states": 494,
+    "states": 486,
     "errors": [],
     "connErrors": 0,
     "warnings": 0,
@@ -55,7 +55,7 @@
       "id": 2,
       "ok": true,
       "steps": 1,
-      "seq": 130
+      "seq": 121
      },
      {
       "type": "ack",
@@ -85,7 +85,7 @@
       "ok": true,
       "scope": "scene",
       "sim_time": 0,
-      "seq": 376
+      "seq": 368
      }
     ],
     "cmdErrors": [],
@@ -94,10 +94,12 @@
     "rev": 1,
     "connText": "已连接（实时）",
     "connClass": "st-open",
-    "rtt": "8",
-    "hz": "86.1",
+    "pauseShown": false,
+    "pauseTxt": "▶ 已暂停，点击继续服务端 paused 是全局态（契约 v0.1.3 §5.1），上一会话的暂停会留到本连接",
+    "rtt": "1",
+    "hz": "77.4",
     "tick": "0.4",
-    "seq": "494",
+    "seq": "486",
     "seqStep": "1",
     "slow": "否",
     "slowBar": false,
@@ -107,7 +109,7 @@
     "errShown": false,
     "errText": "",
     "logLines": [
-     "ack · reset#6 · seq=376 · scope=scene",
+     "ack · reset#6 · seq=368 · scope=scene",
      "→ reset",
      "ack · set_rate#5 · 1×",
      "→ set_rate 1×",
@@ -115,7 +117,7 @@
      "→ set_rate 2×",
      "ack · resume#3 · 已继续",
      "→ resume",
-     "ack · step#2 · +1 步 · seq=130",
+     "ack · step#2 · +1 步 · seq=121",
      "→ step n=1"
     ],
     "btnPlay": {
@@ -127,19 +129,19 @@
     "rateDisabled": false,
     "ctlHint": "控制命令经 WS 发给仿真端（上行 cmd）",
     "clk": "0.595",
-    "fps": "59",
+    "fps": "60",
     "att": "1",
     "reconnects": 1
    }
   },
   {
    "name": "mock_slow",
-   "ws": "ws://127.0.0.1:24474/ws",
+   "ws": "ws://127.0.0.1:23754/ws",
    "health": {
     "ok": true,
     "engine": "mujoco",
     "engine_version": "mock",
-    "pid": 32192,
+    "pid": 12756,
     "paused": false,
     "rate": 1,
     "hz": 60,
@@ -148,7 +150,7 @@
     "revision": 1,
     "clients": 0,
     "mock": true,
-    "ws": "ws://127.0.0.1:24474/ws",
+    "ws": "ws://127.0.0.1:23754/ws",
     "slow": true,
     "lagMs": 0,
     "frames": 1080,
@@ -168,7 +170,7 @@
    "snapshot": {
     "loaded": true,
     "sceneReady": true,
-    "states": 146,
+    "states": 143,
     "errors": [],
     "connErrors": 0,
     "warnings": 0,
@@ -193,8 +195,8 @@
       "id": 2,
       "ok": true,
       "steps": 1,
-      "seq": 379,
-      "sim_time": 1.8949999999999816
+      "seq": 903,
+      "sim_time": 4.514999999999926
      },
      {
       "type": "ack",
@@ -210,11 +212,13 @@
     "rev": 1,
     "connText": "已连接（实时）",
     "connClass": "st-open",
+    "pauseShown": false,
+    "pauseTxt": "▶ 已暂停，点击继续服务端 paused 是全局态（契约 v0.1.3 §5.1），上一会话的暂停会留到本连接",
     "rtt": "1",
     "hz": "1.0",
-    "tick": "0.1",
-    "seq": "479",
-    "seqStep": "6",
+    "tick": "0.0",
+    "seq": "1003",
+    "seqStep": "3",
     "slow": "否",
     "slowBar": false,
     "dropBar": false,
@@ -225,7 +229,7 @@
     "logLines": [
      "ack · resume#3 · 已继续",
      "→ resume",
-     "ack · step#2 · +1 步 · seq=379",
+     "ack · step#2 · +1 步 · seq=903",
      "→ step n=1",
      "ack · pause#1 · 已暂停",
      "→ pause"
@@ -238,16 +242,16 @@
     "btnResetDisabled": false,
     "rateDisabled": false,
     "ctlHint": "控制命令经 WS 发给仿真端（上行 cmd）",
-    "clk": "2.395",
-    "fps": "59",
+    "clk": "5.015",
+    "fps": "60",
     "att": "0",
     "reconnects": 0
    }
   }
  ],
  "summary": {
-  "total": 36,
-  "pass": 36,
+  "total": 45,
+  "pass": 45,
   "fail": 0
  },
  "checks": [
@@ -298,7 +302,7 @@
    "name": "state 在流：states 持续增长且 engine_tick_ms 有读数",
    "pass": true,
    "detail": {
-    "states": 115,
+    "states": 106,
     "tick": "0.4"
    }
   },
@@ -313,7 +317,7 @@
    "name": "下行帧率有读数（≈60 帧/墙秒契约）",
    "pass": true,
    "detail": {
-    "hz": "60.8"
+    "hz": "60.6"
    }
   },
   {
@@ -339,9 +343,17 @@
     },
     "btnTxt": "▶ 继续",
     "states": [
-     129,
-     129
+     120,
+     120
     ]
+   }
+  },
+  {
+   "name": "⏸ 暂停：视口浮层「▶ 已暂停，点击继续」出现（全局暂停残留防呆，老板演示踩坑实证）",
+   "pass": true,
+   "detail": {
+    "pauseShown": true,
+    "pauseTxt": "▶ 已暂停，点击继续服务端 paused 是全局态（契约 v0.1.3 §5.1），上一会话的暂停会留到本连接"
    }
   },
   {
@@ -354,10 +366,10 @@
      "id": 2,
      "ok": true,
      "steps": 1,
-     "seq": 130
+     "seq": 121
     },
-    "statesBefore": 129,
-    "statesAfter": 130
+    "statesBefore": 120,
+    "statesAfter": 121
    }
   },
   {
@@ -373,9 +385,16 @@
     },
     "btnTxt": "⏸ 暂停",
     "states": [
-     130,
-     167
+     121,
+     159
     ]
+   }
+  },
+  {
+   "name": "▶ 继续：浮层收起（paused=false 后不再挡视口）",
+   "pass": true,
+   "detail": {
+    "pauseShown": false
    }
   },
   {
@@ -389,7 +408,7 @@
      "ok": true,
      "rate": 2
     },
-    "hz": "119.9"
+    "hz": "119.6"
    }
   },
   {
@@ -403,12 +422,12 @@
      "ok": true,
      "scope": "scene",
      "sim_time": 0,
-     "seq": 376
+     "seq": 368
     },
-    "clkBefore": "1.865",
+    "clkBefore": "1.825",
     "clkAfter": "0.160",
-    "seqBefore": "373",
-    "seqAfter": "407"
+    "seqBefore": "365",
+    "seqAfter": "399"
    }
   },
   {
@@ -420,7 +439,7 @@
    "name": "日志区有命令回执（ack 可见，含 id 回显）",
    "pass": true,
    "detail": [
-    "ack · reset#6 · seq=376 · scope=scene",
+    "ack · reset#6 · seq=368 · scope=scene",
     "→ reset",
     "ack · set_rate#5 · 1×",
     "→ set_rate 1×"
@@ -450,8 +469,8 @@
    "detail": {
     "status": "open",
     "states": [
-     407,
-     494
+     399,
+     486
     ],
     "reconnects": 1,
     "att": "1",
@@ -500,8 +519,8 @@
     "presets": [
      {
       "preset": "so101",
-      "port": 24477,
-      "ws": "ws://127.0.0.1:24477/ws",
+      "port": 23757,
+      "ws": "ws://127.0.0.1:23757/ws",
       "running": true,
       "by": "serve",
       "server_presets": [
@@ -513,8 +532,8 @@
      },
      {
       "preset": "track",
-      "port": 24478,
-      "ws": "ws://127.0.0.1:24478/ws",
+      "port": 23758,
+      "ws": "ws://127.0.0.1:23758/ws",
       "running": true,
       "by": "serve",
       "server_presets": [
@@ -526,8 +545,8 @@
      },
      {
       "preset": "quad",
-      "port": 24479,
-      "ws": "ws://127.0.0.1:24479/ws",
+      "port": 23759,
+      "ws": "ws://127.0.0.1:23759/ws",
       "running": true,
       "by": "serve",
       "server_presets": [
@@ -565,10 +584,10 @@
     "preset": "so101",
     "geom": 53,
     "bodies": 11,
-    "states": 103,
+    "states": 97,
     "errors": [],
-    "firstSceneMs": 2,
-    "firstStateMs": 16,
+    "firstSceneMs": 3,
+    "firstStateMs": 21,
     "noGeom": false,
     "gray": false,
     "sensors": null,
@@ -580,8 +599,8 @@
    "name": "preset=so101 首帧时延有读数（open→scene / open→state，冷编译监控）",
    "pass": true,
    "detail": {
-    "firstSceneMs": 2,
-    "firstStateMs": 16
+    "firstSceneMs": 3,
+    "firstStateMs": 21
    }
   },
   {
@@ -591,10 +610,10 @@
     "preset": "track",
     "geom": 0,
     "bodies": 2,
-    "states": 101,
+    "states": 99,
     "errors": [],
-    "firstSceneMs": 1,
-    "firstStateMs": 3,
+    "firstSceneMs": 2,
+    "firstStateMs": 5,
     "noGeom": true,
     "gray": true,
     "sensors": {
@@ -615,8 +634,8 @@
    "name": "preset=track 首帧时延有读数（open→scene / open→state，冷编译监控）",
    "pass": true,
    "detail": {
-    "firstSceneMs": 1,
-    "firstStateMs": 3
+    "firstSceneMs": 2,
+    "firstStateMs": 5
    }
   },
   {
@@ -626,10 +645,10 @@
     "preset": "quad",
     "geom": 18,
     "bodies": 6,
-    "states": 110,
+    "states": 113,
     "errors": [],
-    "firstSceneMs": 3,
-    "firstStateMs": 158,
+    "firstSceneMs": 10,
+    "firstStateMs": 190,
     "noGeom": false,
     "gray": false,
     "sensors": null,
@@ -641,8 +660,8 @@
    "name": "preset=quad 首帧时延有读数（open→scene / open→state，冷编译监控）",
    "pass": true,
    "detail": {
-    "firstSceneMs": 3,
-    "firstStateMs": 158
+    "firstSceneMs": 10,
+    "firstStateMs": 190
    }
   },
   {
@@ -662,11 +681,81 @@
    "pass": true,
    "detail": {
     "ports": [
-     24477,
-     24478,
-     24479
+     23757,
+     23758,
+     23759
     ],
     "orphan": []
+   }
+  },
+  {
+   "name": "前置：paused-mock 初始即暂停（/health.paused=true，模拟残留现场）",
+   "pass": true,
+   "detail": {
+    "paused": true
+   }
+  },
+  {
+   "name": "起服清暂停：serve --with-live 对 external 在跑端口显式发 resume（/api/presets.resumed.ok=true）",
+   "pass": true,
+   "detail": {
+    "resumed": [
+     {
+      "preset": "so101",
+      "port": 23760,
+      "ok": true
+     }
+    ],
+    "by": "external"
+   }
+  },
+  {
+   "name": "起服清暂停：后端被清成运行态（/health.paused true→false，§5.1 显式 resume 非服务端隐式）",
+   "pass": true,
+   "detail": {
+    "before": true,
+    "after": false
+   }
+  },
+  {
+   "name": "页面浮层：连暂停态服务，OPEN 后靠心跳校准弹出「▶ 已暂停，点击继续」（不假定已连接=在跑）",
+   "pass": true,
+   "detail": {
+    "pauseShown": true,
+    "pauseTxt": "▶ 已暂停，点击继续服务端 paused 是全局态（契约 v0.1.3 §5.1），上一会话的暂停会留到本连接",
+    "btnPlay": "▶ 继续"
+   }
+  },
+  {
+   "name": "页面浮层：点「继续」发 resume，ack 回来浮层收起 + 推帧恢复（服务端真值驱动）",
+   "pass": true,
+   "detail": {
+    "pauseShown": false,
+    "states": [
+     1,
+     44
+    ]
+   }
+  },
+  {
+   "name": "客户坑回归：LULUSIM_DIR 不存在不 ENOENT 崩（回退本仓库根继续探测，serve 照常可服务）",
+   "pass": true,
+   "detail": {
+    "preflight": true,
+    "presets": true
+   }
+  },
+  {
+   "name": "客户坑回归：探测失败文案如实标「已回退本仓库根」并给 LULUSIM_PYTHON 设法（客户可读）",
+   "pass": true,
+   "detail": {
+    "failed": [
+     {
+      "preset": "so101",
+      "port": 23764,
+      "why": "未检测到能 import lulusim 的 python（探测目录=C:\\Users\\XUN\\WorkBuddy\\lulu-wt-qian（LULUSIM_DIR 不存在，已回退本仓库根）；候选解释器 python / py -3 / LULUSIM_PYTHON。装了 lulusim 的客户直接设 LULUSIM_PYTHON=<解释器路径> 即可；或设 LULUSIM_DIR=<lulusim 仓库根>，或手动起 python -m lulusim.live）"
+     }
+    ]
    }
   },
   {
@@ -682,9 +771,9 @@
    "name": "真服务：RTT/Hz/tick 有读数（心跳改 cmd status 后 RTT 不再为 –）",
    "pass": true,
    "detail": {
-    "rtt": "2",
-    "hz": "62.8",
-    "tick": "0.0"
+    "rtt": "1",
+    "hz": "58.8",
+    "tick": "0.1"
    }
   },
   {
@@ -692,11 +781,11 @@
    "pass": true,
    "detail": {
     "paused": [
-     115,
-     115
+     112,
+     112
     ],
-    "stepped": 116,
-    "resumed": 146,
+    "stepped": 113,
+    "resumed": 143,
     "acks": [
      "pause",
      "step"

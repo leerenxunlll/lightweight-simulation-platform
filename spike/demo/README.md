@@ -5,7 +5,7 @@
 - 位置：`spike/demo/`（独立成体系，不依赖、不引用主工作区 `demo/` 那份 scratch）
 - 消费面：复用 `spike/snap-adapter/src/viewport.mjs` + `protocol.mjs`（a4 唯一视口与解析器，不复制第二份）
 - 状态：**30 项真机校验全 PASS**（`results/verify_report.json`）+ **6 项缺 GLB 负向校验全 PASS**（`results/degraded_report.json`）
-- 另有一个**实时交互 alpha** 页 `live.html`（真 WS 流 + 连接态 UI + 运行控制面板）：**36 项真机校验全 PASS**（`results/live_report.json`，含 serve 自拉真服务的三 preset（so101/track/quad）联调 + 对艾皮安 `lulusim.live` 复测）+ **11 项连接状态机单测**（`spike/demo/live/test_live.mjs`）。详见下面「实时交互 alpha」段。
+- 另有一个**实时交互 alpha** 页 `live.html`（真 WS 流 + 连接态 UI + 运行控制面板）：**45 项真机校验全 PASS**（`results/live_report.json`，含 serve 自拉真服务的三 preset（so101/track/quad）联调、起服清暂停/暂停浮层/客户坑回归断言 + 对艾皮安 `lulusim.live` 复测）+ **11 项连接状态机单测**（`spike/demo/live/test_live.mjs`）。详见下面「实时交互 alpha」段。
 
 ---
 
@@ -93,6 +93,7 @@ node spike/demo/live/mock_ws_server.mjs               # 终端（默认 MOCK_POR
 | 3D 视口 | 与 `index.html` 同一个 `SnapshotViewport` + `OrbitRig`（拖拽/缩放/平移/双击复位/单点选中/5 个视角预设） |
 | 视口左上日志面板 | 每条命令一行回执：`ack · pause#1 · 已暂停`、`ack · step#2 · +1 步 · seq=…`、`ack · reset#5 · seq=… · scope=scene`；失败红字 `✗ … E_ARGS` |
 | 控制行 | ⏸ 暂停 / ▶ 继续（同一按钮，按 ack 回填文案）· 单步 ▶（`step n=1`）· ⏮ 重置（`reset`）· 倍速 0.25/0.5/1/2/4×（`set_rate`）· `sim_time` 时钟 + 跳动的实时点 |
+| 暂停防呆 | 服务端处于暂停态时视口中央弹「▶ 已暂停，点击继续」浮层（点击=发 `resume`）；`serve --with-live` 起服还会自动清残留暂停（开箱即动） |
 | 键盘 | `Space` 暂停/继续 · `→` 单步 · `R` 重置（与按钮同一条 `link.cmd` 路径） |
 | 黄条（慢于实时） | `engine_tick_ms` > 名义步长 5 ms 连续 ≥5 帧才亮，写「连续 N 帧 tick=X ms > 5 ms」；回落即灭 |
 | 红条（断开重连） | 断开时出现「已断开，正在重连…第 N 次 / Xs 后重试」+「立即重连」按钮；重连成功自动消失 |
@@ -138,14 +139,14 @@ node --test spike/demo/live/test_live.mjs
 # 真机校验 23 项（自带 serve + 3 个 mock；不需要先起任何服务）→ results/live_report.json + results/shots/live-*.png
 node spike/demo/verify_live.mjs
 
-# 全量 36 项（需这台机器能 import lulusim：+10 项 serve --with-live 自拉真后端联调（G 段按 VERIFY_PRESETS 名单伸缩，缺省三选 so101/track/quad）+ 3 项对 8675 真服务复测）
+# 全量 45 项（需这台机器能 import lulusim：+10 项 serve --with-live 自拉真后端联调（G 段按 VERIFY_PRESETS 名单伸缩，缺省三选 so101/track/quad）+ 3 项对 8675 真服务复测；起服清暂停/浮层/客户坑回归 9 项属基础段，纯 mock 不依赖后端）
 # 若本机 lulusim 检出早于 quad 合入（main 13adaa2 / 8adc534），LULUSIM_DIR 指到含它的检出，或 VERIFY_PRESETS=so101,track 回退两选（34 项）
 REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs
 ```
 
 前置只有一条：`playwright-core` 已装（`cd spike/asset-convert/test && npm i`）+ 本机 Edge（`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`，路径写死在脚本里）+ `vendor/three` 三文件（`serve.mjs` 首跑会自动取，或从 `spike/demo/vendor/` 拷）。
 
-### 实时版校验覆盖什么（23 项基础 / 36 项全量三选，全 PASS，详见 `results/live_report.json`）
+### 实时版校验覆盖什么（32 项基础 / 45 项全量三选，全 PASS，详见 `results/live_report.json`）
 
 - **连接态**：连上前按钮全禁用 → 徽标 `st-connecting`/`st-open`、遮罩消失 → 状态迁移序 `idle → connecting → open` → 状态条 `conn=open`
 - **数据**：scene 11 body / revision≥1 / 0 协议错；states 持续增长；`engine_tick_ms` 有读数；RTT 有读数；下行 ≈60 帧/墙秒
@@ -165,7 +166,7 @@ REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs
 - `?ws=` 只影响前端连哪台，服务端的 `--preset` / `--scene` / `--paused` 由启动命令决定。
 - `live.html` 只做「连接 + 控制 + 看」，没做曲线面板（alpha 范围外）；`index.html` 的曲线/阶段条不在实时版里。
 - **`set_ctrl` / `set_wheels` 按钮 V1 不做**（契约里有、schema 已对齐，页面没放控制器 UI）——按 team-lead #42 派单口径记为已知边界，不算缺口。
-- **服务端 `paused`/`rate` 是进程级全局态、跨连接跨会话保留**：这是契约 **ARCH-RT-001 v0.1.3 §5.1**（main `d44a4a2`）的明文语义——断开不隐式 resume、新建不重置，且 **reset 也不清** `paused`/`rate`；客户端 **MUST** 以 `status` ack / `/health` 回显校准 UI，不得假定「已连接=运行中」（暂停期服务端不推 state 帧，**禁止渲染成断线**）。本页面按此实现：UI 文案以心跳 `status` ack 带回的服务端真值为准（`live-link.js` 的 `serverPaused`/`serverRate`），客户遇到「已连接但不动」先看按钮是否显示「▶ 继续」。
+- **服务端 `paused`/`rate` 是进程级全局态、跨连接跨会话保留**：这是契约 **ARCH-RT-001 v0.1.3 §5.1**（main `d44a4a2`）的明文语义——断开不隐式 resume、新建不重置，且 **reset 也不清** `paused`/`rate`；客户端 **MUST** 以 `status` ack / `/health` 回显校准 UI，不得假定「已连接=运行中」（暂停期服务端不推 state 帧，**禁止渲染成断线**）。本页面按此实现，两层防呆（老板演示踩坑实证）：①**起服清暂停**——`serve.mjs --with-live` 起服后对每个在跑端口（含外部复用的）以 WS 客户端显式发一条 `resume`（等价人手点「▶ 继续」，不是服务端隐式行为，条款禁的是那个），开箱即动，`/api/presets.resumed` 可查结果；②**页面浮层**——若观众仍撞上残留暂停，视口中央弹大号「▶ 已暂停，点击继续」浮层（按心跳 `status` ack 的服务端真值弹出，不本地推断；点它 = 发 `resume`），按钮文案同样以 `serverPaused`/`serverRate` 校准。verify 对此有 7 项断言（浮层出现/收起、起服清 external 复用端口、真值驱动复流）。
 - **preset = 每 preset 一进程一端口**（艾皮安 alpha 官方姿势，一个 `Sim` 只承载一个场景）：切 preset 是整页重载重连，不是服务端热切场景；长期若后端出 `/ws?preset=` 路由再改单实例。
 - **track 的 3D 暂时无物可画**（b7 缺口，非前端 bug）：SimpleCore 小车 `geoms=[]`/`assets=[]`，页面显示占位说明 + 灰度面板；后端补纯视觉基本体（`CarParams` 派生 box+4 圆柱）后前端零改动直接出画面。quad 已验证不踩此坑（`assets=[]` 但 13 个 geom 全 primitive，画面可见）。
 - **quad 的控制面 V1 只读**：页面展示机体位姿（`xfrc` 行 7 维 `x/y/z/qw/qx/qy/qz`）与 `state.ctrl`（t1..t4 牛顿），不放推力滑杆——`set_ctrl{robot:"drone",target:{t1..t4}}` 契约里现成（0..6N clamp），与 `set_wheels` 同批记为 V1 范围外。`qpos_layout` 名字带 `drone/drone_free.` 命名空间前缀，前端按 scene 动态取、不写死裸名。
@@ -178,7 +179,7 @@ REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs
 | 项 | 值 |
 |---|---|
 | 来源 | `tools/record_grasp.py` 用真实 **lulusim + MuJoCo 后端**逐步跑出来的录制（**不是**手写关键帧） |
-| 引擎 | mujoco 4.2.0（platform 0.1.0.dev0） |
+| 引擎 | mujoco 4.2.0（platform 0.1.0.dev0 —— **录制时**版本，非当前发布号；main 现为 0.1.0b0，本录制件未重出） |
 | 帧数 / 时长 / 频率 | 1080 帧 · 5.400 s · 200 Hz（dt 0.005 s） |
 | 刚体 | 11（0 world / 1 table / 2–9 arm/* / 10 cube） |
 | 网格 | 17 个 GLB（so101 零件；Apache-2.0） |
@@ -241,7 +242,7 @@ src/live-link.js        LiveLink 连接状态机（连接中/已连接/断开+�
 live/mock_ws_server.mjs 假 lulusim（零依赖 RFC6455 子集；消息口径同契约；读录制件当快照源；MOCK_PORT/MOCK_HZ/MOCK_SLOW/MOCK_LAG_MS/MOCK_RATE）
 live/test_live.mjs      连接状态机单测 11 项（node --test；自带随机端口 mock）
 live/alias-hooks.mjs    测试用 node 模块别名（把 ../snap/src/* 解析到 snap-adapter/src/*）
-verify_live.mjs         实时版真机校验 23 项（REAL_WS 时 +10 serve --with-live 三选 +3 真服务 = 36）→ results/live_report.json + results/shots/live-*.png
+verify_live.mjs         实时版真机校验 32 项（REAL_WS 时 +10 serve --with-live 三选 +3 真服务 = 45）→ results/live_report.json + results/shots/live-*.png
 results/verify_report.json  results/degraded_report.json  results/live_report.json  results/shots/*.png（评审凭证）
 vendor/                 three 0.170.0（**不入库**，serve 首次运行自动从 unpkg 取并校验 sha256）
 ```
@@ -259,7 +260,7 @@ node spike/demo/verify_degraded.mjs  # → 6 项，results/degraded_report.json
 # 实时交互 alpha（自带随机端口 serve + mock；详见上面「实时交互 alpha」段）
 node --test spike/demo/live/test_live.mjs             # 11 项连接状态机单测
 node spike/demo/verify_live.mjs                       # 23 项（mock）→ results/live_report.json
-REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs   # 36 项（+10 serve 自拉三 preset 真后端 +3 真服务复测）
+REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs   # 45 项（+10 serve 自拉三 preset 真后端 +3 真服务复测）
 ```
 
 ### 主校验 30 项覆盖什么（全 PASS，详见 `results/verify_report.json`）

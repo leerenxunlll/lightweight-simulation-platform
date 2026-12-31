@@ -72,6 +72,16 @@ i{font-style:normal}
 #noGeomMask .card{background:rgba(11,18,32,.85);border:1px solid var(--line);border-radius:10px;
   padding:14px 18px;color:var(--tx2);font-size:13px;line-height:1.7;max-width:420px;text-align:center}
 #noGeomMask b{color:#ffd9a3}
+/* paused 防呆浮层：老板演示踩坑实证——全局暂停残留时画面静止像坏了。做成可点击大按钮，
+   点击即发 resume（服务端真值由 ack/心跳校准，这里不本地推断） */
+#pauseMask{display:none;position:absolute;inset:0;z-index:10;align-items:center;justify-content:center;pointer-events:none}
+#pauseMask.show{display:flex}
+#pauseResume{pointer-events:auto;cursor:pointer;background:rgba(28,22,8,.92);border:1.5px solid var(--warn);
+  border-radius:12px;padding:18px 26px;color:var(--tx);display:flex;flex-direction:column;gap:6px;
+  font-size:17px;text-align:center;animation:pulse 1.6s infinite}
+#pauseResume:hover{background:rgba(52,40,12,.95)}
+#pauseResume b{color:#ffe9a3;font-size:19px}
+#pauseResume span{font-size:11.5px;color:var(--tx3)}
 #grayPanel{position:absolute;right:12px;bottom:12px;z-index:10;width:180px;background:rgba(11,18,32,.82);
   border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:11.5px;color:var(--tx2);display:none}
 #grayPanel.show{display:block}
@@ -180,6 +190,7 @@ i{font-style:normal}
     <div id="connMask"><div class="card" id="connMaskTxt">连接中…</div></div>
     <div id="noGeomMask"><div class="card">该 preset 的场景<b>暂无可见几何</b>（b7 缺口：SimpleCore 小车是运动学实体，纯视觉基本体由后端补）<br>
       控制面板与灰度传感器读数仍然可用——切 <b>so101</b> 可看 3D 机械臂</div></div>
+    <div id="pauseMask"><button class="card" id="pauseResume"><b>▶ 已暂停，点击继续</b><span>服务端 paused 是全局态（契约 v0.1.3 §5.1），上一会话的暂停会留到本连接</span></button></div>
     <div id="hints">左键拖拽旋转 · 滚轮缩放 · 右键 / Shift+拖 平移 · 双击复位 · 单击零件选中</div>
     <div id="viewBtns">
       <button data-view="hero">默认</button>
@@ -524,7 +535,13 @@ function syncPlayUI() {
   const b = $('#btnPlay');
   b.textContent = paused ? '▶ 继续' : '⏸ 暂停';
   b.classList.toggle('on', !paused);
+  // paused 防呆浮层（同一条真值出口：OPEN 校准/心跳 status ack/cmd ack 都走这里）
+  $('#pauseMask').classList.toggle('show', paused && link?.state === LinkState.OPEN);
 }
+$('#pauseResume').addEventListener('click', () => {
+  if (!link.cmd('resume')) { $('#ctlHint').textContent = '未连接，发不出去'; return; }
+  logLine('dim', '→ resume（浮层点击）');
+});
 
 $('#btnPlay').addEventListener('click', () => {
   const want = paused ? 'resume' : 'pause';
