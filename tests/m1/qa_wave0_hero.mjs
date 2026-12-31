@@ -193,6 +193,44 @@ check('N3 回大厅后 live 后端 clients 回落基线（无孤儿连接泄漏�
   leak.length === 0 && (await D0()).state === 'lobby', { clientsBase, clientsAfter, leak });
 await page.screenshot({ path: path.join(OUT_DIR, 'shots', 'w0-n3-back-lobby.png') });
 
+// ---- 术语扫描（team-lead 裁定：界面文案零容忍，内部代码标识符过渡期不禁）----
+// 扫描面=DOM 可见/存在文本节点 + aria-label/title + document.title（用户可见载体）；
+// hero.html/#heroBar/window.__hero 等标识符不在扫描面（裁定豁免）。
+// 模式：HQ_REQUIRE_TERM_CLEAN=1 → 入判据门禁（改样批验收用）；缺省 → 只记基线不判（fc635d9 现状
+// 未清洗是已知事实，不把新断言追认成对已签 22/22 结论的推翻——结论有效性范围=当时判据集）。
+const termScan = await page.evaluate(() => {
+  const hits = [];
+  const where = (el) => (el.id ? '#' + el.id : el.tagName.toLowerCase());
+  const isVisible = (el) => {
+    if (!el) return false;
+    const st = getComputedStyle(el); const r = el.getBoundingClientRect();
+    return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+  };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = walker.nextNode())) {
+    if (!n.textContent.includes('英雄')) continue;
+    const el = n.parentElement;
+    if (el && ['SCRIPT', 'STYLE'].includes(el.tagName)) continue;
+    hits.push({ kind: 'text', where: where(el), text: n.textContent.trim().slice(0, 60), visible: isVisible(el) });
+  }
+  for (const el of document.querySelectorAll('[aria-label],[title]')) {
+    for (const k of ['aria-label', 'title']) {
+      const v = el.getAttribute(k);
+      if (v && v.includes('英雄')) hits.push({ kind: k, where: where(el), text: v.slice(0, 60), visible: isVisible(el) });
+    }
+  }
+  if (document.title.includes('英雄')) hits.push({ kind: 'document.title', where: 'head', text: document.title, visible: true });
+  return hits;
+});
+const requireClean = process.env.HQ_REQUIRE_TERM_CLEAN === '1';
+if (requireClean) {
+  check('W0-N4 界面文案 0「英雄」字样（DOM 文本+aria+title，team-lead 裁定面）', termScan.length === 0, termScan.slice(0, 5));
+} else {
+  console.log(`== 术语扫描基线（非门禁，现状记录）：${termScan.length} 处 ==`);
+  for (const h of termScan) console.log(`   ${h.kind} @${h.where} visible=${h.visible} :: ${h.text}`);
+}
+
 // ---- N0 全程 console/pageerror 洁净 ----
 const appErrors = consoleErrors.filter((e) => !/\/favicon\.ico(\?|$)/i.test(e));
 check('N0 全程 0 应用级 console error / pageerror（favicon.ico 噪音除外）', appErrors.length === 0, appErrors.slice(0, 4));
@@ -207,6 +245,8 @@ const result = {
   total: checks.length, pass: nPass, fail: checks.length - nPass,
   verdict: checks.every((c) => c.pass) ? 'PASS（波次0出口四判据+负向全过）' : '有 FAIL，见明细',
   checks, console_errors_raw: consoleErrors.slice(0, 10),
+  term_scan: { mode: requireClean ? 'GATED（入门禁）' : 'BASELINE（现状记录不追认）', hits: termScan,
+    ruling: 'team-lead：界面文案零容忍/内部标识符过渡期不禁（hero.html 等豁免）' },
 };
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.writeFileSync(path.join(OUT_DIR, 'result_json.json'), JSON.stringify(result, null, 1));
