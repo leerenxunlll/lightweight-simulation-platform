@@ -28,7 +28,7 @@
   },
   "files": {
     "result_json": "user-tests/m1/evidence_api31/result_json.json",
-    "full_run_log": "user-tests/m1/evidence_api31/retest_full_run.log",
+    "full_run_log": "user-tests/m1/evidence_api31/retest_full_run.txt",
     "per_criterion": [
       "A0.json",
       "A1.json",
@@ -42,7 +42,8 @@
       "C1.json",
       "D1.json"
     ],
-    "api034_evidence": "user-tests/m1/evidence_api31/API-034/API-034.json"
+    "api034_evidence": "user-tests/m1/evidence_api31/API-034/API-034.json",
+    "full_run_log_note": ".gitignore 排除 *.log，原件另存 .txt 同内容入册"
   },
   "defects": {
     "closed_verified": [
@@ -62,6 +63,7 @@
   "discipline": "只读产品代码，未改 lulusim 任何文件；全部判定由用户侧脚本产出",
   "sha256_16": {
     "result_json.json": "f0f5cda2d14202d8",
-    "API-034/API-034.json": "eda3a01b146d4f5e"
+    "API-034/API-034.json": "eda3a01b146d4f5e",
+    "retest_full_run.txt": "b61295cc423f7c11"
   }
 }
