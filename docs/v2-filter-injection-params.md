@@ -1,16 +1,13 @@
 # V2-a 电机动态注入（filter 单档）参数面设计草案
 
-- 编号：V2-FILTER-PARAMS-001 **v0.5** · 编制：苏算子（算法优化）· 2026-12-31
-  （v0.5 变更：**R4 scope 定稿**——CTO 裁「准倾向」：`noise_std_rad` 仅适用
-  rad 域编码器类，灰度 `noise_std` 本批维持纯模型面参数不接入 hw_errors 面
-  （域诚实/单档纪律自洽/真需求面核实三附由）；留手路径=V2-b 若需灰度双态走
-  `noise_std_norm` 新键、**绝不复用 `noise_std_rad` 扩域**。灰度 OFF 先例
-  （sensor.py:31 门控在 rng 求值前、0 值零消耗）标注为 X6 平台内现成先例，
-  CTO 将补进艾红线③引用面（noise_hook + gray 门控双先例）。**全文开放点与
-  报备清零。** v0.4 变更：X2 已裁契约措辞引注 + X3 同族自查落 R4；
-  v0.3 变更：CTO §8 三裁 ebe3794 全落（X5 RNG owner=Sim 门面、X1 首建
-  `act:=ctrl` 预置限 ON 链、X4 delay 键名不锁维持 R1、track 报备进 R3）。
-  v0.2/v0.3 均已合 main（54d173b / d25b5ce））
+- 编号：V2-FILTER-PARAMS-001 **v0.6** · 编制：苏算子（算法优化）· 2026-12-31
+  （v0.6 变更：**§3 [来源] 升级二手镜像→一手**——CTO 复核+本机实证：MuJoCo
+  **4.2.0 发行头文件 mjtype.h:270-271** mjtDyn 枚举官方注释（一手，装机包实读，
+  路径 site-packages/mujoco/include/mujoco/mjtype.h），FILTEREXACT=同式精确积分、
+  FILTER 为离散近似（τ<dt 边界失真）——§3 选型判据获一手源背书，本稿**零挂账**。
+  v0.5：R4 scope 定稿（CTO 准倾向，rad 键不扩灰度）；v0.4：X2 契约措辞引注
+  + X3 同族自查落 R4；v0.3：CTO §8 三裁 ebe3794 全落。v0.2/v0.3 已合 main
+  （54d173b / d25b5ce））
 - 依据：小王 16:25 开工令（拟真一链，出口 1/9）；CTO 裁定 48be7c4 / 819c619
   （**本批只做 filter 单档**，delay 变长历史缓冲拆 V2-b 单评）与 **§7 三裁
   cbe900f（已合 main 00ba5b0）**、**§8 三裁 ebe3794（评审稿，dev/gao-jianyuan
@@ -158,14 +155,28 @@ track 取 override 而非级联的补充理由 [推断]：内建 0.08 与注入�
 
 ## 3. FILTER vs FILTEREXACT：选 FILTEREXACT（数值论证）
 
-[来源·二手镜像，待 CTO 按 mujoco.readthedocs.io XML Reference 原文复核]
-- `FILTER`：欧拉离散 `act += (dt/τ)·(ctrl−act)` → **dt>τ 时系数>1，阶跃响应过冲
-  等幅振荡**；
-- `FILTEREXACT`：精确指数积分 `act += (1−e^{−dt/τ})·(ctrl−act)`，任意 τ>0 单调稳定。
+[来源] **MuJoCo 4.2.0 发行头文件 `mjtype.h:270-271`** mjtDyn 枚举注释（**一手**；
+[实测] 本机 `site-packages/mujoco/include/mujoco/mjtype.h` 实读，版本 4.2.0=我方
+在用线）：
+
+```c
+mjDYN_FILTER,        // linear filter: da/dt = (u-a) / tau
+mjDYN_FILTEREXACT,   // linear filter: da/dt = (u-a) / tau, with exact integration
+```
+
+**一手源钉住的部分**：两者是同一条连续 ODE `da/dt=(u−a)/τ`，FILTEREXACT 对其做
+**精确积分**——分段常值 ctrl 下解析解即 `a' = u + (a−u)·e^{−dt/τ}`（本稿所称
+「精确指数式」，与 car.py:67 同型的判断随之确认）。**官方头文件未写出离散更新式**，
+故以下具体离散式与数值后果属**推导层** [镜像备查 mujoco.readthedocs.io XML
+Reference dyntype 节]：
+- `FILTER`（近似积分，取前向欧拉）`act += (dt/τ)·(ctrl−act)` → **τ<dt 时系数>1，
+  阶跃响应过冲/振荡**；τ≥dt 时收敛到同解；
+- `FILTEREXACT`（精确积分）`act += (1−e^{−dt/τ})·(ctrl−act)`，任意 τ>0 单调稳定。
 判据依据（非风格偏好）：
 1. **误配防护**：profile 作者写 τ=0.001 于 quad（dt=0.002，τ<dt）——FILTER 数值
    发散/振荡，FILTEREXACT 行为正常。校验上限拦不住所有误配（用户可给 track
-   τ=0.001，dt=0.005），公式无条件稳定才是根子；
+   τ=0.001，dt=0.005），公式无条件稳定才是根子；**τ<dt 边界失真的方向现获一手源
+   语义支撑**（官方注释区分近似/精确积分，边界处二者差异即数值差异）；
 2. **跨引擎同型**：SimpleCore car.py:67 就是精确指数式；PX4 辨识惯例
    `α=e^{−Δt/T_m}` [来源 humpbacklab.com/tutorials/2.3 System Identification]
    同式。**同一个 τ 数在臂/车/机三档物理语义一致**，否则 profile 物料里
