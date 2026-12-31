@@ -1,0 +1,103 @@
+{
+ "id": "QA-W0-K-SPOT-001",
+ "plan": "0-A′ K 段外部独立抽查（K7/K3/K10 重点 + 其余抽查 + N4s 互验）",
+ "tested_commit": "094e390 (main)",
+ "runner_note": "独立驱动拖放链（DataTransfer+dispatchEvent），K3 前置 quad 复刻钱件 A 段末态；pw=C:\\Users\\XUN\\WorkBuddy\\qa-48-main\\spike\\asset-convert\\test\\node_modules\\playwright-core\\index.js",
+ "total": 18,
+ "pass": 18,
+ "fail": 0,
+ "verdict": "PASS",
+ "checks": [
+  {
+   "name": "K-0a 载体身份=094′ 批（assetPanel/DEFAULT_ENTITY/editBadge 在场）",
+   "pass": true,
+   "detail": "{}"
+  },
+  {
+   "name": "K-0b 起步态实在跑（selected 非空+frames>0，瞬断重试轮次记账）",
+   "pass": true,
+   "detail": "{\"state\":\"world\",\"selected\":\"track\",\"errors\":0,\"frames\":3,\"retry_round\":1}"
+  },
+  {
+   "name": "K-0c 前置复刻 quad 换装完成（K3 账本基线对齐钱件末态）",
+   "pass": true,
+   "detail": "{\"selected\":\"quad\",\"errors\":0}"
+  },
+  {
+   "name": "K7① #editBadge 文案逐字（DOM 直查，许拟句硬验收）",
+   "pass": true,
+   "detail": "{\"got\":\"拖放落位＝编辑演示，物理与实时仿真随后续版本接入\"}"
+  },
+  {
+   "name": "K7② #editBadge 常驻可见（display/visibility 双校，非 hover 才现）",
+   "pass": true,
+   "detail": "{}"
+  },
+  {
+   "name": "K3② 双实体账本（前置 quad 在场+so101 追加，排他装载破）",
+   "pass": true,
+   "detail": "[\"quad\",\"so101\"]"
+  },
+  {
+   "name": "K10② 拖放态→点击换装干净退出（账本清空、回主链路 track、errors=0）",
+   "pass": true,
+   "detail": "{\"ents\":[],\"mode\":\"live\",\"selected\":\"track\",\"errors\":[]}"
+  },
+  {
+   "name": "K1④ 编辑演示态进入（demoMode=true、scene_id=env_dragdemo、同场≥2）",
+   "pass": true,
+   "detail": "{\"m\":\"offline\",\"s\":\"env_dragdemo\",\"n\":2}"
+  },
+  {
+   "name": "K2④ bodies≥3（world+双实体）+ revision 递增",
+   "pass": true,
+   "detail": "{\"bodies\":9,\"rev\":1}"
+  },
+  {
+   "name": "K4④ 落位 0.25m 吸附（新实体坐标整倍数）",
+   "pass": true,
+   "detail": "[-0.5,-1]"
+  },
+  {
+   "name": "K5④ 机位不跳（三点两两差<0.1，一期实锤 8.43 参照）",
+   "pass": true,
+   "detail": "{\"maxDelta\":0}"
+  },
+  {
+   "name": "K6④ 世界层 uuid 恒定（跨 scene 重建同一对象）",
+   "pass": true,
+   "detail": "{}"
+  },
+  {
+   "name": "K8④ seq>0、errors=0、demo 态 mode=offline（免复位活体证据）",
+   "pass": true,
+   "detail": "{\"seq\":10,\"err\":[]}"
+  },
+  {
+   "name": "K9④ HUD 如实标注台数（不谎称实时）",
+   "pass": true,
+   "detail": "\"编辑演示 · 2 台同场（离线合成，物理待接入）\""
+  },
+  {
+   "name": "K7③ badge 退 demo 后仍在 DOM（静态常驻形态记账，供许口径确认）",
+   "pass": true,
+   "detail": "{\"note\":\"非动态显隐切换\"}"
+  },
+  {
+   "name": "N4s④ 阳性对照双保险在 094′ 载体复验（洗前件 srcCount≥1 + 探针命中）",
+   "pass": true,
+   "detail": "{\"srcCount\":31,\"probeHits\":1}"
+  },
+  {
+   "name": "N4④ 094′ 载体运行态禁字残留=0（与钱件 G0 互验面）",
+   "pass": true,
+   "detail": "[]"
+  },
+  {
+   "name": "KN0 K 段全链路无应用级 console error",
+   "pass": true,
+   "detail": "[]"
+  }
+ ],
+ "console_errors_raw": []
+}
