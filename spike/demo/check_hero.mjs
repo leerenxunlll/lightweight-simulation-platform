@@ -151,8 +151,14 @@ await p2.goto(`${BASE}/hero.html`, { waitUntil: 'networkidle' });
 await sleep(600);
 await p2.locator('#heroRow .hero[data-hero="so101"]').click();
 await sleep(800);
+// 双窗采样取 max（许清楚修法，主理人批）：headless swiftshader 冷启动首窗可能撞
+// rAF 排空慢，连采两个 1.2s 窗各算 Δframes 取 max——白屏红线阈值 ≥5 不放松，只消抖。
 const f0 = await p2.evaluate(() => window.__hero.vp.stats.frames);
 await sleep(1200);
+const f1 = await p2.evaluate(() => window.__hero.vp.stats.frames);
+await sleep(1200);
+const f2 = await p2.evaluate(() => window.__hero.vp.stats.frames);
+const dFrames = Math.max(f1 - f0, f2 - f1);
 const I = await p2.evaluate(() => ({
   mode: window.__hero.mode, seq: window.__hero.seq, errors: window.__hero.errors,
   frames: window.__hero.vp.stats.frames,
