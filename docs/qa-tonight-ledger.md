@@ -54,5 +54,5 @@
 ## 六、缺口与依赖
 
 - G-1（**已关闭**）：判据源两文件 b4cbb14 在库（fetch 实测），UI-STRICT 判据已回灌。
-- G-2：8911 载体每跑必带 C0；serve 进程 PID 身份未再核（8913 前例）。
+- G-2：8911 serve 进程身份已核（22:3x 实测）：PID 40416 = `node.exe spike/demo/serve.mjs --with-live`（工作目录为相对路径不可直读，8913 前例防复发以内容面为准）；内容面 C0 双绿= served hero/live LF归一 sha ≡ main blob（144df436/3a93f8d2）——**内容身份>进程身份**。每跑仍必带 C0。
 - G-3：O-1 观察项（mode=offline vs presets running=true）下轮复跑若同红升缺陷。
