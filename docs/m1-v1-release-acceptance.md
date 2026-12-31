@@ -210,3 +210,24 @@ quad 合入 main 后按字面跑 quickstart 块3，报错性质从占位期 Attr
 3. GLB 首跑需手动转换一次、paused 全局态、track 无 3D 几何、页面暂无控制按钮——四条已知限制随 RELEASE-NOTES 对外披露即合规。
 
 **签字行：三 preset（so101/track/quad）功能面零缺陷、客户文档面四条工作流逐字跑通、安全红线真因拦截、数字凭证可独立重算——测试部对 V1 tag 签字放行。—— 严过关 2026-12-30**
+
+
+---
+
+# §14 F-01 附录：wheel 客户面首跑正式判定（2026-12-31，tag lulusim-v0.1.0-beta）
+
+判据：QA-M1-LIB-001 v1.7.1（de33b6f 五段完备）。载体：tag af83bbf 真 clone（443 ssh 通道）→ 官方 `scripts/build_wheel.py` 出 wheel（20,128,410B / 226 members / SHA256=6cf5cf8b…）→ 中立目录 venv 全依赖安装（客户姿势）→ quickstart 四块逐字跑。**7/7 → 通过。**
+
+- A1 前置断言：`lulusim.__file__` 落 `qa-f01-neutral\v\Lib\site-packages`、`__version__=0.1.0b0`（遮蔽态该轮作废，实测无遮蔽）
+- A2 wheel members 226 含 quad_platform.xml/tasks/quad.py（与钱端方 3e8bda4 态核对法同）
+- B1/B2/B3 块0/1/2 wheel 面**逐字一致**：arm 三行 / car 两行 / drone `pos=[1.2, 1.004, 1.0] err=0.42cm`（恰为文档值）——**「装出来的包真能跑」成立，V1 报告 wheel 面最后一环闭环**
+- B4 块3 说明性惯用式（缩进片段依赖上下文 sim/qc）dedent 后 compile() 有效，不计判定（同 §13 定性）
+- C1 跑后双保险：本轮全部 traceback/路径前缀核毕，无源码树遮蔽信号（唯一 traceback 系执行器首轮误用宿主解释器，属我脚本错非载体问题，已修 venv 绝对路径重跑）
+
+**执行中新增两条构建面发现（记 F-03/分发观察项）**：
+1. **绕过 `scripts/build_wheel.py` 直接 `pip wheel .` 产出 9,683B 空壳**（无资产，assets 靠构建脚本拷入包内）——wheel 面测试必须走官方构建链；此坑与遮蔽坑同族（都是「测的载体不是客户拿到的载体」），钱端方 verify 姿势天然走官方链，互认成立。
+2. tag 态 wheel SHA/字节与 3e8bda4 态（70f27d6…/20,086,571B）**不同属正常**（被测=tag 态），凭证引用一律按 tested_commit=af83bbf 记。
+
+证据：`tests/m1/evidence_qa/F01-wheel/`（result_json.json 7 checks + run.log，断言落头）；执行器 `tests/m1/qa_f01_wheel_runner.py` 收编可复跑。与钱端方 tag 后对表凭证互认归档（两条线各证各的：他 §1/§2/§3 逐字对表+我五段判据全核）。
+
+**门禁联动**：F-01 通过 → V1 已知限制清单无新增；tag 后质量闭环剩 D-04 夜采翻转与 v1.8 落笔两项，均不挡已发布形态。

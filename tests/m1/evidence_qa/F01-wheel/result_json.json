@@ -1,0 +1,57 @@
+{
+ "case": "M1L-F-01",
+ "criteria": "QA-M1-LIB-001 v1.7.1（de33b6f 五段完备判据）",
+ "role": "F-01 首跑正式判定（wheel 客户态）",
+ "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+ "tag": "lulusim-v0.1.0-beta",
+ "wheel": {
+  "built_from": "tag clone scripts/build_wheel.py（官方链）",
+  "sha256": "6cf5cf8bd19e96c788c3fe7fcba4208a82092af76a22a459c997b8ba03b6d04c",
+  "bytes": 20128410,
+  "members": 226
+ },
+ "carrier_note": "venv=中立目录 qa-f01-neutral\\v，pip install 全依赖（客户姿势）；对照：直接 pip wheel 绕官方 build_wheel.py 得 9,683B 空壳（无资产）——构建必须走官方脚本，且与 3e8bda4 态 wheel(70f27d6…) SHA 不同属正常（被测=tag 态）",
+ "checks": [
+  {
+   "check": "A1 __file__ 落 site-packages + 版本=0.1.0b0",
+   "ok": true,
+   "detail": "C:\\Users\\XUN\\WorkBuddy\\qa-f01-neutral\\v\\Lib\\site-packages\\lulusim\\__init__.py"
+  },
+  {
+   "check": "A2 wheel 226 members 含 quad 资产/helper",
+   "ok": true,
+   "detail": "226\nTrue\nTrue"
+  },
+  {
+   "check": "B1 块0 wheel 面逐字可运行+输出与文档一致",
+   "ok": true,
+   "detail": "exit=0 缺行=无"
+  },
+  {
+   "check": "B2 块1 wheel 面逐字可运行+输出与文档一致",
+   "ok": true,
+   "detail": "exit=0 缺行=无"
+  },
+  {
+   "check": "B3 块2 wheel 面逐字可运行+输出与文档一致",
+   "ok": true,
+   "detail": "exit=0 缺行=无"
+  },
+  {
+   "check": "B4 块3 说明性惯用式 dedent 后语法有效（完整块语境依赖 sim/qc 不计判定）",
+   "ok": true,
+   "detail": "compile() 通过"
+  },
+  {
+   "check": "C1 跑后 traceback/路径前缀无源码树遮蔽（遮蔽轮=无效）",
+   "ok": true,
+   "detail": "全部落 site-packages/测试脚本自身"
+  }
+ ],
+ "summary": "7/7",
+ "conclusion": "通过",
+ "env": {
+  "python": "Python 3.13.14",
+  "time_utc": "2026-12-31T03:24:42Z"
+ }
+}
