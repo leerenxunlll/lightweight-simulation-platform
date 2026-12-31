@@ -1,0 +1,48 @@
+{
+  "id": "B1",
+  "name": "API-032 负向：sphere 三元组显式报错（不静默丢维）",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "B1.1 sphere 三元组抛 ValueError（非裸 TypeError/非静默通过）",
+      "pass": true,
+      "detail": "no raise"
+    },
+    {
+      "name": "B1.2 话术含「须为 1 元」",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "B1.3 话术点明引擎静默丢维风险（比报错更危险的显式拒绝理由）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "B1.4 box 标量 size 同样 ValueError（形状感知校验，非只修 sphere）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "B1.5 sphere 2 元组亦被拒（len≠1 一律报错）",
+      "pass": true,
+      "detail": "sphere size 须为 1 元 (r,) 半径（也收标量 r），收到 (0.02, 0.0)（sphere 只取 "
+    }
+  ],
+  "facts": {
+    "raised_valueerror": true,
+    "wrong_exception": null,
+    "message": "sphere size 须为 1 元 (r,) 半径（也收标量 r），收到 (0.02, 0.03, 0.04)（sphere 只取 size[0]，后两维引擎静默丢弃——不会变椭球，故显式拒绝）",
+    "box_scalar_message": "box size 须为 3 元 (hx,hy,hz) 半宽，收到 (0.02,)",
+    "sphere_2tuple_message": "sphere size 须为 1 元 (r,) 半径（也收标量 r），收到 (0.02, 0.0)（sphere 只取 size[0]，后两维引擎静默丢弃——不会变椭球，故显式拒绝）"
+  },
+  "elapsed_s": 0.0,
+  "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}

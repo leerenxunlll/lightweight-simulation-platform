@@ -196,3 +196,67 @@ API-033（clamp 静默性）待高见远裁。证据：user-tests/m1/t3p_quad_re
 notice 进 backlog。T3' 证据已按 QA-M1-C-EVIDENCE 整改为正式包（严过关四条：
 四键/manifest/全量 jsonl 1523 条+首末原文+z_peak 22.64m excess 18.04m/旁证定位），
 目录 evidence_t3quad/T3-QUAD/，被测态 sha=ada3985（勿与 c9f4ad6 混）。
+
+## 四、API-031/032/033 修复验收复测（2026-12-31，被测 main af83bbf，11/11 PASS）
+
+复跑基线：`temp/api31` 隔离检出 @ **af83bbf**（tag 后 main，含 02ee7f6/7b98dd5/2399746
+三笔，804e408 起全部 IN-MAIN，逐笔 `git merge-base --is-ancestor` 校验通过）。
+脚本 `user-tests/m1/api31_32_33_retest.py`；证据 `user-tests/m1/evidence_api31/`
+（四键 result_json + manifest + 每条判据单独 json + 全量运行 log）。
+
+### 三条判据逐条结论
+
+| 判据 | 结论 | 关键观测值 |
+|---|---|---|
+| A1 scope 三档归因 + worst_robot_m | **PASS** | 全量 worst_m −46.0mm（scene 档沉球）／worst_robot_m −8.9mm，二者分离；`worst_robot_m` 与「include_scene=False 的 worst_m」逐位自洽（差 <1e-12） |
+| A2 include_scene=False 归零 | **PASS** | 25 对 → 20 对，scene 档 5 对全剔除且数量守恒（非清空）；机器人相关对保留 |
+| A3 门面透传/默认兼容 | **PASS** | 默认参数 == include_scene=True（n_contacts 24/24、worst_m 逐位等）；check_self_collision 亦带 worst_robot_m，qpos 漂移 **0.0**（B4 读无副作用契约） |
+| A4 sweep 只计机器人对 | **PASS** | 61 点扫掠 first_hit=`arm/fixed_jaw_sph_tip1↔gripper_knife_geom`（robot_scene），pair_scopes 无 scene；对照全量报告 scene_pen=5 → 真过滤非无数据；samples<2 显式 ValueError |
+| A5 恒 blocked 解除 | **PASS** | 自建场景（臂/物无固有重叠）空旷目标：**safe=True / blocked=False / blocked_at=null**；污染对照 all=4 vs robot=0 成立 |
+| B1 API-032 负向 | **PASS** | sphere 三元组 `ValueError: sphere size 须为 1 元 (r,) 半径（也收标量 r），收到 (0.02, 0.03, 0.04)（sphere 只取 size[0]，后两维引擎静默丢弃——不会变椭球，故显式拒绝）`；box 标量、sphere 2 元组同拒 |
+| B2 sphere 标量/1 元组等价 | **PASS** | 两种写法引擎 geom_size 均 `[0.02, 0.0, 0.0]`；cylinder 标量仍拒（归一只对 sphere 开洞，与 types.py 注释一致） |
+| B3 落球半径语义 | **PASS** | on=table 放置 z=0.23=台面顶 0.20+r 0.03；静置 0.4s z=0.22948（±5mm 内）；引擎侧 size[0]=0.03 无缩放 |
+| C1 preset 开箱第一屏 | **PASS** | n_pen=24（robot_scene 20 + scene 4），静置 400 步后 scene 档 −2.098mm **深于** robot 档 −1.529mm —— 修复前正是这条污染 worst_m 并误归因；现 pairs 逐条带 scope，blocked_at 无 scene 档对 |
+| D1 API-033 裁① | **PASS** | 三工况双通道读回：99N→6.0／−5N→0.0／混合 3.0→3.0、99→6.0、−5→0.0；三组 **n_events 全 0**（与 gravcomp 并列的契约例外，ARCH-RT-001 v0.1.4 §2.2）；quickstart §3 读回对账口径已 IN-MAIN（30ab325） |
+| A0 口径一致性 | **PASS** | 代码值域 == l5-api-draft.md L177 值域（robot/robot_scene/scene）；文档已载明「归因按 geom 所属 body 名前缀」 |
+
+**措辞差异结案（非缺陷）**：裁决单原稿写 `robot_robot`/`scene_scene`，落码与 l5 文档
+统一为 `robot`/`scene`。以 l5-api-draft.md 为准，我此前 cb667e3 清单按原稿写的
+robot_robot/scene_scene 同步更正；断言早已按代码实际值写，未因此漏判。
+
+### 复测中我自己踩的三个坑（如实留档，教训入册）
+
+1. **A2.3 首跑 FAIL = 场景设计缺陷**：臂静置在桌上无任何接触对，"机器人相关对保留"
+   成了空转断言（robot 档恒 0 也能 PASS 前两条）。补一条刻意嵌进夹爪的静态障碍后
+   A1.4 才有双向分离力（scene 更深 + robot 非空）。教训：**归因隔离判据必须两侧都
+   有非空样本**，否则"过滤生效"与"根本没数据"不可分。
+2. **B2/B3 首跑 FAIL = 我的探测错**：①`add_object("ball")` 生成的 geom 名是 `ball_geom`，
+   我按 `ball` 查 mj_name2id 得 -1 → 误读为"引擎没尺寸"；②球 XY 落在桌面外（默认
+   放 0,0）→ 掉地面，误判半径语义。两处都是用户侧脚本 bug，不是产品缺陷。
+3. **C1.4 判据口径纠正（重要）**：我原以为"preset 静置后往空旷目标下探应 blocked=False"。
+   实测该面上 `blocked=True` 才是**正确结果**——preset so101 的 home 夹爪与 cube 本就
+   重叠。判据改为"blocked_at 必须归因机器人相关对 + first_hit 位置指纹"，否则会把
+   产品正确行为报成缺陷。
+
+### API-034（新候选，待高见远裁决，ux／P2 建议）
+
+`lulusim.live.preset_scene("so101")` 把方块放在 **home TCP 正下方**（live.py L654，
+cube z=0.42 / home TCP z≈0.4104，dz=−9.6mm），夹爪指几何与方块重合 → **开箱第一屏即
+20 对 arm↔cube 固有穿透（最大 5.796mm，中位 0.826mm）**，导致 `safe_descend` 对
+**12/12 个不同目标（含 −3/−5/−8/−12cm × 正下/侧移6cm/侧移15cm）全部 blocked=True，
+且 first_hit 恒为 index=0 / t=0.0（起始位形自身）**。
+
+与 API-031 严格区分：031 是**归因污染**（table↔cube 被算给机器人运动），已由 02ee7f6
+修复且本次 C1.5/C1.6 证明 blocked_at 不再出现 scene 档对；034 是**资产初始布局自相
+矛盾**，归因结果是对的（arm↔cube 真穿透），但 demo preset 拿来就下探不了。
+
+反证指纹（P5）：同参场景仅把 cube XY 移开 12cm → 第一屏 robot 档穿透归 0，同一下探
+目标的 blocked 转为 `index=6 / t=0.1`（路径中途真碰台面，正确物理）。
+附带强正证（P5b）：so101 资产里 **30 个无名 geom**（引擎默认名 geom32/geom44…）的
+body 名是 `arm/*`——按 geom 名判前缀会全部误归 scene，本次归因正确，直接印证
+艾皮安"body 才是命名空间单元"的口径更正。
+
+建议（不替平台改）：preset 方块放置点改为夹爪可接近位置，或 home 先抬腕；
+另提示 home TCP 距台面顶余量仅 1.04cm，教学脚本里 8cm 下探必然撞桌。
+证据：`user-tests/m1/evidence_api31/API-034/API-034.json`
+（脚本 `user-tests/m1/api34_preset_overlap.py`，双 SHA 键齐）。

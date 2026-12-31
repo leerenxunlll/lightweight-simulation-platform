@@ -1,0 +1,45 @@
+{
+  "id": "B2",
+  "name": "API-032 正路径：sphere 标量 r 与 (r,) 归一等价",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "B2.1 两种写法都被接受且引擎 geom_size 一致",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "B2.2 size[0] == 0.02 且仅 1 维（无补零伪椭球）",
+      "pass": true,
+      "detail": "raw=[0.02, 0.0, 0.0]"
+    },
+    {
+      "name": "B2.3 cylinder 标量仍拒（标量归一只对 sphere 开洞，符合 types.py 注释）",
+      "pass": true,
+      "detail": "cylinder size 须为 2 元 (r, half_height)，收到 (0.02,)"
+    }
+  ],
+  "facts": {
+    "geom_size_scalar": [
+      0.02,
+      0.0,
+      0.0
+    ],
+    "geom_size_tuple1": [
+      0.02,
+      0.0,
+      0.0
+    ],
+    "cylinder_scalar_rejected": true,
+    "cylinder_scalar_message": "cylinder size 须为 2 元 (r, half_height)，收到 (0.02,)"
+  },
+  "elapsed_s": 0.006,
+  "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}

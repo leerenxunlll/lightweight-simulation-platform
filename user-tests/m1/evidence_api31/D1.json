@@ -1,0 +1,122 @@
+{
+  "id": "D1",
+  "name": "API-033 裁①：静默 clamp + 双通道读回 + events==0 例外 + 文档口径",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "D1[over_max] 双通道读回均为 clamp 后生效值",
+      "pass": true,
+      "detail": "get={'t1': 6.0, 't2': 6.0, 't3': 6.0, 't4': 6.0} state={'t1': 6.0, 't2': 6.0, 't3': 6.0, 't4': 6.0}"
+    },
+    {
+      "name": "D1[over_max] 静默无 notice 事件（裁①契约例外，与 gravcomp 并列）",
+      "pass": true,
+      "detail": "n=0"
+    },
+    {
+      "name": "D1[under_min] 双通道读回均为 clamp 后生效值",
+      "pass": true,
+      "detail": "get={'t1': 0.0, 't2': 0.0, 't3': 0.0, 't4': 0.0} state={'t1': 0.0, 't2': 0.0, 't3': 0.0, 't4': 0.0}"
+    },
+    {
+      "name": "D1[under_min] 静默无 notice 事件（裁①契约例外，与 gravcomp 并列）",
+      "pass": true,
+      "detail": "n=0"
+    },
+    {
+      "name": "D1[mixed] 双通道读回均为 clamp 后生效值",
+      "pass": true,
+      "detail": "get={'t1': 3.0, 't2': 6.0, 't3': 0.0, 't4': 6.0} state={'t1': 3.0, 't2': 6.0, 't3': 0.0, 't4': 6.0}"
+    },
+    {
+      "name": "D1[mixed] 静默无 notice 事件（裁①契约例外，与 gravcomp 并列）",
+      "pass": true,
+      "detail": "n=0"
+    },
+    {
+      "name": "D1.doc quickstart 载明「读回生效值对账」客户口径（30ab325）",
+      "pass": true,
+      "detail": "matched=26"
+    }
+  ],
+  "facts": {
+    "events_after_build": 0,
+    "over_max_sent": {
+      "t1": 99.0,
+      "t2": 99.0,
+      "t3": 99.0,
+      "t4": 99.0
+    },
+    "over_max_get_ctrl": {
+      "t1": 6.0,
+      "t2": 6.0,
+      "t3": 6.0,
+      "t4": 6.0
+    },
+    "over_max_state_ctrl": {
+      "t1": 6.0,
+      "t2": 6.0,
+      "t3": 6.0,
+      "t4": 6.0
+    },
+    "over_max_n_events": 0,
+    "over_max_event_kinds": [],
+    "under_min_sent": {
+      "t1": -5.0,
+      "t2": -5.0,
+      "t3": -5.0,
+      "t4": -5.0
+    },
+    "under_min_get_ctrl": {
+      "t1": 0.0,
+      "t2": 0.0,
+      "t3": 0.0,
+      "t4": 0.0
+    },
+    "under_min_state_ctrl": {
+      "t1": 0.0,
+      "t2": 0.0,
+      "t3": 0.0,
+      "t4": 0.0
+    },
+    "under_min_n_events": 0,
+    "under_min_event_kinds": [],
+    "mixed_sent": {
+      "t1": 3.0,
+      "t2": 99.0,
+      "t3": -5.0,
+      "t4": 6.0
+    },
+    "mixed_get_ctrl": {
+      "t1": 3.0,
+      "t2": 6.0,
+      "t3": 0.0,
+      "t4": 6.0
+    },
+    "mixed_state_ctrl": {
+      "t1": 3.0,
+      "t2": 6.0,
+      "t3": 0.0,
+      "t4": 6.0
+    },
+    "mixed_n_events": 0,
+    "mixed_event_kinds": [],
+    "md_files_with_clamp": 18,
+    "reconciliation_lines": [
+      "assets/reports/scene_api_report.md:72:  → L2 `robot.set_ctrl(q)` 应封装寻址与限位 clamp。",
+      "docs/RELEASE-NOTES-v0.1.0.md:28:| 四旋翼真动力学（MuJoCo 路线） | `Scene.add_quad(name,pos)` + `lulusim.tasks.QuadController` 悬停/航点闭环 helper + 直控 `set_",
+      "docs/l5-api-draft.md:78:| `add_quad(name=\"drone\", pos=(0,0,0), option_policy=\"parent\")` | MuJoCo 真动力学四旋翼（V1 D2） | Entity（kind=robot、asset_id",
+      "docs/l5-api-draft.md:116:| `sim.command(target, kind, **values)` | kind ∈ ctrl\\|wheels | `ctrl` 值按语义名寻址 + ctrlrange 自动 clamp |",
+      "docs/l5-api-draft.md:175:| `set_ctrl(dict)` / `get_ctrl()` | G6：语义名寻址 + ctrlrange 自动 clamp；未知名 → NameNotFoundError 带可用名；**API-033 终裁①（显式例外）*"
+    ]
+  },
+  "elapsed_s": 0.416,
+  "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}

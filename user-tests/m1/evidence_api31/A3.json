@@ -1,0 +1,59 @@
+{
+  "id": "A3",
+  "name": "门面透传 + 默认口径兼容 + check_self_collision 读无副作用",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "A3.1 默认参数口径保持 include_scene=True（向后兼容）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A3.2 penetration_report 顶层含 worst_robot_m",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A3.3 check_self_collision 同样带 worst_robot_m + pairs.scope",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A3.4 check_self_collision 读无副作用（qpos 零漂移，B4 契约）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A3.5 include_scene=True 比 False 多出 scene 档对（透传生效）",
+      "pass": true,
+      "detail": "25 vs 20"
+    }
+  ],
+  "facts": {
+    "default_eq_true_ncontacts": true,
+    "default_eq_true_worst": true,
+    "facade_sig_has_kw": true,
+    "selfcol_keys": [
+      "n_contacts",
+      "n_penetrations",
+      "worst_m",
+      "worst_robot_m"
+    ],
+    "selfcol_worst_m": -0.046,
+    "selfcol_worst_robot_m": -0.008933,
+    "selfcol_scope_dist": {
+      "scene": 5,
+      "robot_scene": 20
+    },
+    "qpos_drift_max": 0.0
+  },
+  "elapsed_s": 0.14,
+  "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}

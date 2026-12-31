@@ -1,0 +1,49 @@
+{
+  "id": "A2",
+  "name": "include_scene=False → 场景↔场景静止对归零（数量守恒）",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "A2.1 include_scene=False 不含 scene 档对",
+      "pass": true,
+      "detail": "got=['robot_scene']"
+    },
+    {
+      "name": "A2.2 scene 档对全部剔除（数量守恒，不是清空）",
+      "pass": true,
+      "detail": "25 - 5 = 20"
+    },
+    {
+      "name": "A2.3 机器人相关对仍保留",
+      "pass": true,
+      "detail": "n=20"
+    },
+    {
+      "name": "A2.4 场景穿透污染在 include_scene=False 下归零或只剩本体相关对",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "facts": {
+    "n_full": 25,
+    "n_false": 20,
+    "scope_dist_full": {
+      "scene": 5,
+      "robot_scene": 20
+    },
+    "scope_dist_false": {
+      "robot_scene": 20
+    },
+    "scene_pairs_dropped": 5,
+    "n_pen_false": 20
+  },
+  "elapsed_s": 0.129,
+  "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}
