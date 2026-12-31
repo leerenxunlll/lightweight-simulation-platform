@@ -1,0 +1,37 @@
+{
+  "case": "QA-UI-K-V2",
+  "base": "http://127.0.0.1:8911",
+  "note": "SOFT=无账本钩子软观察",
+  "results": [
+    {
+      "name": "A1-开场在场(SOFT)",
+      "status": "PASS",
+      "detail": "#wcEnt=1（判据源=许表 A1「至少一台在场小车」；>=1 即开场有物）"
+    },
+    {
+      "name": "卡面清单",
+      "status": "NOTE",
+      "detail": "[\"so101\",\"track\",\"quad\",\"cube\",\"post\",\"ball\"]"
+    },
+    {
+      "name": "K3-多份允许(SOFT)",
+      "status": "PASS",
+      "detail": "同资产 cube 放两份：wcEnt 1→2→3（应 +2）；err=null/null"
+    },
+    {
+      "name": "K1-放了还在(SOFT)",
+      "status": "PASS",
+      "detail": "再拖 so101 后 wcEnt 3→4（先前物体计数不降=并入非替换；位置连续待钩子硬核）"
+    },
+    {
+      "name": "K2-相机连续(SOFT)",
+      "status": "PASS",
+      "detail": "canvas 同一节点未被重建（视口未换=相机不瞬跳的弱证）；三点机位差<0.1 需 __world 钩子；拖放后 wcEnt=4"
+    },
+    {
+      "name": "K9-pageerror",
+      "status": "PASS",
+      "detail": "拖放链全程无 pageerror"
+    }
+  ]
+}
