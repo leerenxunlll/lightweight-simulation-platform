@@ -299,6 +299,17 @@ http.createServer((req, res) => {
     return sendFile(res, fp);
   }
 
+  // /editor/* → V2 净室新载体（spike/editor/，与旧壳并存；老板 22:3x 令实时可见）
+  if (rel === 'editor' || rel.startsWith('editor/')) {
+    const sub = rel === 'editor' ? 'v2.html' : rel.slice(7) || 'v2.html';
+    if (sub.includes('..')) { res.writeHead(400); res.end('bad alias'); return; }
+    const fp3 = path.resolve(REPO, 'spike', 'editor', sub);
+    if (!fp3.startsWith(path.resolve(REPO, 'spike', 'editor') + path.sep) || !fs.existsSync(fp3) || fs.statSync(fp3).isDirectory()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('404 ' + rel); return;
+    }
+    return sendFile(res, fp3);
+  }
+
   // /snap/* → a4 适配层源码（唯一消费面，不复制粘贴第二份 protocol/viewport）
   if (rel.startsWith('snap/')) {
     const sub = rel.slice(5);
