@@ -31,8 +31,14 @@ const ok = (name, cond, extra = '') => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 严过关 W0-N4 门禁同款扫描：运行态 DOM（文本节点 + aria-label/title/placeholder +
-// document.title），SCRIPT/STYLE 排除——静态 grep 会漏动态 textContent 写入（#wcEnt 一族）
-const scanDom = (pg) => pg.evaluate((word) => {
+// document.title），SCRIPT/STYLE 排除——静态 grep 会漏动态 textContent 写入（#wcEnt 一族）。
+// 阳性对照（严过关 0-A' 批加固建议 W0-N4s）：扫前先注入一个含违禁词的隐藏探针，
+// 本轮结果 ≥1 才承认 needle 有效——堵死「匹配串本身错→负向断言永真」的假绿族。
+const scanDom = (pg) => pg.evaluate(async (word) => {
+  const probe = document.createElement('div');
+  probe.id = '__needle_probe__'; probe.style.display = 'none';
+  probe.textContent = `探针${word}对照`;
+  document.body.appendChild(probe);
   const bad = [];
   const scan = (label, txt) => { if (txt && String(txt).includes(word)) bad.push(`${label}: ${String(txt).slice(0, 40)}`); };
   scan('title', document.title);
@@ -41,7 +47,8 @@ const scanDom = (pg) => pg.evaluate((word) => {
     for (const c of el.childNodes) if (c.nodeType === 3) scan('text@' + (el.id || el.className || el.tagName), c.textContent);
     for (const at of ['aria-label', 'title', 'placeholder']) scan(`${at}@` + (el.id || el.className || el.tagName), el.getAttribute?.(at));
   }
-  return bad;
+  probe.remove();
+  return { bad, probeHit: bad.some((b) => b.includes('__needle_probe__')) };
 }, BAD_WORD);
 
 const browser = await chromium.launch({
@@ -181,8 +188,10 @@ ok('F3 无协议错误', F.errors.length === 0, JSON.stringify(F.errors));
 await page.screenshot({ path: path.join(OUT, 'hero-05-quad-keyboard.png') });
 
 console.log(`== G. 运行态 DOM 零「${BAD_WORD}」残留（严过关 10 处口径：文本节点+aria/title/placeholder+title）==`);
-const gDirty = await scanDom(page);
-ok('G1 主页面运行态 DOM 违禁词=0', gDirty.length === 0, gDirty.slice(0, 4).join(' ⏎ '));
+const gScan = await scanDom(page);
+ok('G0 阳性对照：探针命中（needle 有效，负向断言不是永真）', gScan.probeHit === true);
+const gDirty = gScan.bad.filter((b) => !b.includes('__needle_probe__'));
+ok('G1 主页面运行态 DOM 违禁词=0（探针除外）', gDirty.length === 0, gDirty.slice(0, 4).join(' ⏎ '));
 const gDom = await page.evaluate(() => ({
   wcEnt: document.querySelector('#wcEnt').textContent,   // 一期漏网的动态写入点，改样后必须「机器人」
   title: document.title,
@@ -205,6 +214,65 @@ const hTip = await page.locator('#connTip').textContent();
 ok('H4 点击如实提示「命名占位/待注册面」（不假装已写入）',
   (await page.locator('#connTip.show').count()) === 1 && hTip.includes('命名占位'), hTip);
 await page.screenshot({ path: path.join(OUT, 'hero-06-import-naming.png') });
+
+console.log('== K. 0-A\' 拖放落位演示（老板 §9：拖进世界、放了就在）==');
+// K5 机位断言=冻结口径「保持案」：切换动作前后三点（点击前/后150ms/500ms）两两差 <0.1。
+// 对照一期实锤 8.43 单位硬跳（≈两个数量级余量，84×）——掉绿即回退（许按数核不按灯核）。
+const cam0 = await page.evaluate(() => window.__hero.vp.camera.position.toArray());
+const uuidK0 = await page.evaluate(() => window.__hero.worldLayerUuid);
+const dt = await page.evaluateHandle(() => new DataTransfer());
+const card = '#assetRow .acard[data-asset="so101"]';
+await page.dispatchEvent(card, 'dragstart', { dataTransfer: dt, bubbles: true });
+// 视口中心投放：当前俯视机位下命中场地中部；落点由页面 raycast 自算
+const vpBox = await page.locator('#viewport').boundingBox();
+const dropPt = { x: vpBox.x + vpBox.width * 0.42, y: vpBox.y + vpBox.height * 0.55 };
+await page.dispatchEvent('#viewport', 'dragover', { dataTransfer: dt, clientX: dropPt.x, clientY: dropPt.y, bubbles: true });
+await page.dispatchEvent('#viewport', 'drop', { dataTransfer: dt, clientX: dropPt.x, clientY: dropPt.y, bubbles: true });
+await sleep(150);
+const cam1 = await page.evaluate(() => window.__hero.vp.camera.position.toArray());
+await sleep(350);
+const cam2 = await page.evaluate(() => window.__hero.vp.camera.position.toArray());
+const K = await page.evaluate(() => ({
+  mode: window.__hero.mode, demoMode: window.__hero.demoMode,
+  ents: window.__hero.demoEnts, rev: window.__hero.demoRev,
+  bodies: window.__hero.vp.sceneMsg?.bodies?.length ?? 0,
+  sceneId: window.__hero.vp.sceneMsg?.scene_id,
+  errors: window.__hero.errors, seq: window.__hero.seq,
+  uuidNow: window.__hero.worldLayerUuid,
+  badgeTxt: document.querySelector('#editBadge')?.textContent ?? '',
+  badgeVisible: (() => { const el = document.querySelector('#editBadge'); if (!el) return false;
+    const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden'; })(),
+  hudMode: document.querySelector('#hudMode').textContent,
+}));
+const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+const camMax = Math.max(dist(cam0, cam1), dist(cam0, cam2), dist(cam1, cam2));
+ok('K1 拖放后进入编辑演示态（同场≥2 实体、scene_id=env_dragdemo）',
+  K.demoMode === true && K.ents.length >= 2 && K.sceneId === 'env_dragdemo', JSON.stringify({ m: K.mode, e: K.ents.length, s: K.sceneId }));
+ok('K2 在场数≥2 = 视口 bodies≥3（world+双实体）且 revision 递增',
+  K.bodies >= 3 && K.rev >= 1, `bodies=${K.bodies} rev=${K.rev}`);
+ok('K3 放了还在：原实体+新实体都在账本（排他装载已破）',
+  K.ents.length === 2 && K.ents[0].assetId === 'quad' && K.ents[1].assetId === 'so101',
+  JSON.stringify(K.ents.map((e) => e.assetId)));
+ok('K4 落位=0.25m 吸附（新实体坐标为 0.25 的整倍数）',
+  K.ents[1] && K.ents[1].at.every((v) => Math.abs(v / 0.25 - Math.round(v / 0.25)) < 1e-9),
+  JSON.stringify(K.ents[1]?.at));
+ok('K5 机位不跳（保持案冻结口径：三点两两差<0.1；一期实锤 8.43，84× 余量）',
+  camMax < 0.1, `maxΔ=${camMax.toFixed(4)}`);
+ok('K6 世界层 uuid 恒定（跨 scene 重建同一对象）', K.uuidNow === uuidK0 && K.uuidNow.length > 0);
+ok('K7 常驻标注在 DOM 且文案逐字（硬验收判据）',
+  K.badgeVisible && K.badgeTxt === '拖放落位＝编辑演示，物理与实时仿真随后续版本接入', K.badgeTxt);
+ok('K8 演示流在跑且无协议错误（同 scene_id revision 递增=免复位论据活体）',
+  K.seq > 0 && K.errors.length === 0 && K.mode === 'offline', JSON.stringify(K.errors.slice(0, 2)));
+ok('K9 HUD 如实标注同场台数（不谎称实时）', /编辑演示 · 2 台同场/.test(K.hudMode), K.hudMode);
+await page.screenshot({ path: path.join(OUT, 'hero-08-drop-coexist.png') });
+// 边界回归：拖放态下点卡片=回到单焦点换装语义（demo 账本清空），主链路不破
+await page.locator('#assetRow .acard[data-asset="track"]').click();
+await sleep(1200);
+const K10 = await page.evaluate(() => ({ ents: window.__hero.demoEnts, mode: window.__hero.mode,
+  errors: window.__hero.errors }));
+ok('K10 拖放态→点击换装干净退出（账本清空、回主链路）',
+  K10.ents.length === 0 && ['live', 'offline'].includes(K10.mode) && K10.errors.length === 0,
+  JSON.stringify(K10));
 
 console.log('== I. 后端全断兜底（老板红线：不许白屏，主状态仍在）==');
 // 单独页面：registry 强制为空（serve 没起 / 后端全断）→ 打开即 track 但无 live，
@@ -239,8 +307,9 @@ ok('I2 无协议错误（兜底合成流合法）', I.errors.length === 0, JSON.
 ok('I3 模式如实标注（HUD 写明离线结构）', I.hudMode.includes('离线结构'), I.hudMode);
 ok('I4 收录中角标文案=资产收录中（无空话）',
   I.pendTitles.length === 2 && I.pendTitles.every((t) => t.includes('资产收录中')), I.pendTitles.join('|').slice(0, 80));
-const iDirty = await scanDom(p2);
-ok('I5 兜底页运行态 DOM 同样零违禁词', iDirty.length === 0, iDirty.slice(0, 3).join(' ⏎ '));
+const iScan = await scanDom(p2);
+const iDirty = iScan.bad.filter((b) => !b.includes('__needle_probe__'));
+ok('I5 兜底页运行态 DOM 同样零违禁词（阳性对照同批过）', iScan.probeHit === true && iDirty.length === 0, iDirty.slice(0, 3).join(' ⏎ '));
 await p2.screenshot({ path: path.join(OUT, 'hero-07-backend-down.png') });
 ok('I6 兜底页 pageerror=0', p2Errors.length === 0, p2Errors.slice(0, 2).join(' ⏎ '));
 await p2.close();
