@@ -117,6 +117,25 @@ GIT_SSH_COMMAND="ssh -o ConnectTimeout=25 -o HostName=ssh.github.com \
 
 纪律不变：commit 后 5 分钟内 push（V1-RELEASE-PLAN §4）；push 失败先跑上面的诊断，别干等。
 
+### 7.1 客户 clone 补证的网络事实：验证以 SSH 为准（CTO 令，beta.1 补证，2026-12-31）
+
+V1 交付要求覆盖「客户 `git clone` 环」（非仅本地检出）。本机（XUNLEE 开发机）实测网络事实：
+
+- **HTTPS 直连 GitHub 不稳定**：`git ls-remote https://github.com/...` 报
+  `schannel: failed to receive handshake, SSL/TLS connection failed`（约 1′38″ 超时），
+  与 2026-12-30 tag 夜同型复现——是本机到 github.com:443(HTTPS) 的 TLS 链路问题，非仓库/权限问题。
+- **SSH 通道可达**：`origin` 已配为 `git@github.com:...`，push / ls-remote / clone 全通
+  （`git ls-remote --heads origin` 25s 内返回 main tip）。
+
+**纪律**：
+
+1. **补证客户 clone 路径以 SSH 为准**：`git clone git@github.com:leerenxunlll/lightweight-simulation-platform.git <全新目录>`，
+   再从全新目录跑官方 `build_wheel.py` → 全新干净 venv 安装 → **中立目录**（clone 树外，防源码树遮蔽）跑 `smoke_install.py`。
+   2026-12-31 beta.1 补证即走此路，全链绿（详见 `lulusim-v0.1.0-beta1` tag message）。
+2. **HTTPS 不通 ≠ 产品缺陷**：不得据此改 `origin` 或写全局 `~/.ssh/config` 污染他人环境。
+   验证前先 `git ls-remote --heads origin`（SSH）确认通道，别干等 HTTPS。
+3. **443 预案保留为应急**：§7 的 `ssh.github.com:443` 仅在「SSH 22 也被墙」时用；本机 22 通，本轮未触发。
+
 ## 8. 测试证据纪律（CTO 令，源自 QA-M1-LIB-001 v1.7 终裁实证，2026-12-30）
 
 以下四条由严过关 C 组终裁实测确立，**全员（研发自测 / 测试出证 / 外部视角）一体适用**：
