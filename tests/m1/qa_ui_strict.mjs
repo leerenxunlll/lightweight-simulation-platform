@@ -21,10 +21,13 @@ const REV = process.argv[3] || 'origin/main';
 const OUT = path.join(HERE, 'evidence_qa', 'UI-STRICT-' + Date.now());
 fs.mkdirSync(OUT, { recursive: true });
 
+// 判据源=许清楚净室需求书/今夜验收表 C 段（判据主权章程 22:27）：
+// 零遮掩=「演示/装饰/后续接入」类字样空集，假滑杆一票否决；加 U3 通用脏文案。
 const BAN_WORDS = [
   String.fromCharCode(0x82F1, 0x96C4),            // 英雄（洗前禁词，码点构造防自错）
   'lorem', 'ipsum', 'TODO', 'FIXME', 'TBD', '待补', '占位', 'placeholder',
   'undefined', 'NaN', '[object Object]', 'null,', 'Hello, world',
+  '演示', '装饰', '后续接入', '待接入', '后续扩展', '改样',        // 验收表 C 段零遮掩词面
 ];
 const RESULTS = [];
 let shotIdx = 0;

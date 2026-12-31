@@ -3,7 +3,7 @@
 - 台账编号：QA-TONIGHT-LEDGER-001 ｜ 负责人：严过关 ｜ 建账：12-31 本地 22:3x
 - 触发：老板 22:06 批评（资产糊弄未检出 + 前端须严厉）+ 22:13 死线令（今晚交付 V2）+ 22:27 判据主权章程
 - 模式：30 分钟批合窗口（22:45/23:15/23:45…）每笔合 main 即跑对应门禁；红=当场打回 dev，绿=记入本台账
-- 判据源：许清楚需求书/验收表（v2-tonight-acceptance.md **暂未在库**，见缺口 G-1；过渡引 v2-wave0-exit-and-wave1-draft.md / v2-sprint-plan.md / ux-design-review-checklist.md）
+- 判据源：**已到位**——output/v2-tonight-acceptance.md + v2-cleanroom-requirements.md（b4cbb14@22:30 入库，QA 22:3x fetch 实测；G-1 关闭）。UI-STRICT 禁词表已对齐 C 段零遮掩词面（+演示/装饰/后续接入/待接入/改样），复跑 U3 命中扩大（hero「底坞（演示）」「结构演示」「改样先占位」），FAIL 面维持=新页必过关不回归修旧壳。
 
 ## 一、门禁执行记录（随合随跑）
 
@@ -41,7 +41,18 @@
 3. 「导入」按钮 disabled 仅 title 解释——用户不知何时可用；建议按钮态附预期文案（如「资产注册面波 1 开放」的用户语言版）。
 4. hero 默认实体 track 的视觉=兜底合成体（box+cylinder），与卡片名「循迹小车」预期有落差——机位/观感归前端严厉面，新页需真件或明示「结构演示」文案。
 
-## 五、缺口与依赖
+## 五、判据源对齐（b4cbb14 到位后）
 
-- G-1：output/v2-tonight-acceptance.md 未在 main@9de3ed1 与 dev/xu-qingchu@9d3cd6f 任一面（22:3x ls-tree 现测）；判据主权章程照执行，待许落笔或给路径。
-- G-2：8911 载体今晚持续核 C0（每跑必带）；serve 进程 PID 身份未再核（8913 前例）。
+| 验收表项 | QA 门禁映射 | 现态 |
+|---|---|---|
+| A1~A5 v2.html 六步 | v2.html 合 main 即跑 UI-STRICT 全套（页面路径加 /v2.html）+ K 段语义（放了还在/相机连续/多份允许） | 载体待建（main 无 v2.html，许表同口径互证） |
+| A6 hw 开关两态 | 既有 V2 拟真双态用例（task #52 设计稿落码待开关 API） | 在建（HW-a 1/9） |
+| B 四款名实一致 | QA-ASSET-TRUTH-001 三件套+mesh 下限（本台账 §二四行=QA 侧判定，与许表 B 段一致：TB3 账本错资产真/Prometheus 23:40 复断） | 互证无出入 |
+| C 零遮掩 | UI-STRICT U3 禁词已对齐 C 段词面 | hero 命中=新页必过关 |
+| C 真链路 | v2.html 上线后逐控件「改参→状态回读」断言（新增 U7 计划） | 待载体 |
+
+## 六、缺口与依赖
+
+- G-1（**已关闭**）：判据源两文件 b4cbb14 在库（fetch 实测），UI-STRICT 判据已回灌。
+- G-2：8911 载体每跑必带 C0；serve 进程 PID 身份未再核（8913 前例）。
+- G-3：O-1 观察项（mode=offline vs presets running=true）下轮复跑若同红升缺陷。
