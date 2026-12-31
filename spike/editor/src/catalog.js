@@ -12,15 +12,16 @@ export const ZONES = [
 ];
 
 // so101：8 mesh 部件（name/mesh/url/pos/quat=wxyz），来源 grasp.simrec scene#1 state#1
+// url 前缀 /glb/ 绝对路径：页面挂在 /editor/ 子路径下，相对路径会错解（冒烟 E3 抓出）
 const SO101_PARTS = [
-  { name: 'base', mesh: 'base_motor_holder_so101_v1', url: 'glb/base_motor_holder_so101_v1.glb', pos: [0.0, 0.0, 0.0], quat: [1.0, 0.0, 0.0, 0.0] },
-  { name: 'shoulder', mesh: 'sts3215_03a_v1', url: 'glb/sts3215_03a_v1.glb', pos: [0.0388, 0.0, 0.0624], quat: [0.0, 0.0002, -1.0, 0.0] },
-  { name: 'upper_arm', mesh: 'sts3215_03a_v1', url: 'glb/sts3215_03a_v1.glb', pos: [0.0692, -0.0183, 0.1166], quat: [-0.4999, 0.5002, -0.4998, -0.5001] },
-  { name: 'lower_arm', mesh: 'under_arm_so101_v1', url: 'glb/under_arm_so101_v1.glb', pos: [0.0972, -0.0183, 0.2292], quat: [0.1659, -0.1656, -0.6874, -0.6874] },
-  { name: 'wrist', mesh: 'sts3215_03a_no_horn_v1', url: 'glb/sts3215_03a_no_horn_v1.glb', pos: [0.2197, -0.0182, 0.1723], quat: [0.0283, -0.028, -0.7066, -0.7065] },
-  { name: 'gripper', mesh: 'sts3215_03a_v1', url: 'glb/sts3215_03a_v1.glb', pos: [0.2148, -0.0001, 0.1114], quat: [0.7187, 0.0277, 0.0287, 0.6942] },
-  { name: 'cam_mount', mesh: 'wrist_roll_follower_so101_camera_mount', url: 'glb/wrist_roll_follower_so101_camera_mount.glb', pos: [0.2148, -0.0001, 0.1114], quat: [0.7187, 0.0277, 0.0287, 0.6942] },
-  { name: 'jaw', mesh: 'moving_jaw_so101_v1', url: 'glb/moving_jaw_so101_v1.glb', pos: [0.1949, 0.0207, 0.0895], quat: [0.412, 0.5988, 0.4256, 0.539] },
+  { name: 'base', mesh: 'base_motor_holder_so101_v1', url: '/glb/base_motor_holder_so101_v1.glb', pos: [0.0, 0.0, 0.0], quat: [1.0, 0.0, 0.0, 0.0] },
+  { name: 'shoulder', mesh: 'sts3215_03a_v1', url: '/glb/sts3215_03a_v1.glb', pos: [0.0388, 0.0, 0.0624], quat: [0.0, 0.0002, -1.0, 0.0] },
+  { name: 'upper_arm', mesh: 'sts3215_03a_v1', url: '/glb/sts3215_03a_v1.glb', pos: [0.0692, -0.0183, 0.1166], quat: [-0.4999, 0.5002, -0.4998, -0.5001] },
+  { name: 'lower_arm', mesh: 'under_arm_so101_v1', url: '/glb/under_arm_so101_v1.glb', pos: [0.0972, -0.0183, 0.2292], quat: [0.1659, -0.1656, -0.6874, -0.6874] },
+  { name: 'wrist', mesh: 'sts3215_03a_no_horn_v1', url: '/glb/sts3215_03a_no_horn_v1.glb', pos: [0.2197, -0.0182, 0.1723], quat: [0.0283, -0.028, -0.7066, -0.7065] },
+  { name: 'gripper', mesh: 'sts3215_03a_v1', url: '/glb/sts3215_03a_v1.glb', pos: [0.2148, -0.0001, 0.1114], quat: [0.7187, 0.0277, 0.0287, 0.6942] },
+  { name: 'cam_mount', mesh: 'wrist_roll_follower_so101_camera_mount', url: '/glb/wrist_roll_follower_so101_camera_mount.glb', pos: [0.2148, -0.0001, 0.1114], quat: [0.7187, 0.0277, 0.0287, 0.6942] },
+  { name: 'jaw', mesh: 'moving_jaw_so101_v1', url: '/glb/moving_jaw_so101_v1.glb', pos: [0.1949, 0.0207, 0.0895], quat: [0.412, 0.5988, 0.4256, 0.539] },
 ];
 
 export const CATALOG = [

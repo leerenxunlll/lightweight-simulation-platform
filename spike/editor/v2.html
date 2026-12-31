@@ -109,6 +109,15 @@ const D = window.__v2 = { mode: null, errors: [], doc: null, framesSeen: 0,
   camHistory: [], lastCam: null, selected: null, live: false };
 // 冒烟/自动化桥：与画布点取同一条 selectEntity 路径（点取=射线命中→本函数）
 D.select = (key) => selectEntity(key ? doc.entities.find((e) => e.key === key) : null);
+// QA 只读钩子（U7 改参→回读免目测）：账本快照，深拷贝防测试面污染。
+// 命名对齐 QA 消费面（主理人 23:1x 令）：window.__world=()=>structuredClone(快照) 函数型只读。
+const worldSnapshot = () => ({ scene_id: 'world_v2', revision: doc.revision, seq: doc.seq,
+  entities: doc.entities.map((e) => ({ key: e.key, assetId: e.assetId, at: e.at.slice(),
+    sx: e.sx ?? 1, yaw0: e.yaw0 ?? 0, tint: e.tint ? e.tint.slice() : null })),
+  params: { ...doc.params }, live: D.live,
+  camera: vp.camera.position.toArray(), sceneIds: (vp.sceneMsg || {}).scene_id ?? null });
+window.__world = () => structuredClone(worldSnapshot());
+window.__editor = { get world() { return structuredClone(worldSnapshot()); } };  // 兼容本笔已推姿势
 const $ = (s) => document.querySelector(s);
 const doc = D.doc = createWorld();
 doc.params = { speed: 1 };
@@ -117,6 +126,7 @@ doc.params = { speed: 1 };
 const vp = new SnapshotViewport($('#viewport'), {
   shadows: true,
   assetBaseUrl: location.origin + '/',   // scene.assets url=glb/<file> 相对根解析
+  resetWorld: true,                      // 跨世界切换（编辑态↔live 通道）放行；同世界内校验不降级
   frameBodyFilter: (b) => !/^(table|ground)$/i.test(b.name),
   onWarning: (w) => { D.errors.push('warn:' + (w?.code || w?.kind || w)); paintErr(); },
   onFrame: () => { D.framesSeen += 1; },
@@ -157,15 +167,21 @@ ghost.visible = false; vp.scene.add(ghost);
 // ---------- 渲染循环（编辑态=本地合成流；运行态=live 通道接管 state） ----------
 const T0 = performance.now();
 let pushTimer = 0;
+let needNewSession = false;   // 跨流切换（编辑↔live）后首帧声明新会话：两侧 seq 独立计数
 function editTick() {
   const t = (performance.now() - T0) / 1000;
-  if (doc.entities.length) vp.onState(stateOf(doc, t));
+  if (doc.entities.length) {
+    vp.onState(stateOf(doc, t), needNewSession ? { newSession: true } : {});
+    needNewSession = false;
+  }
   frameIfNeeded();
   D.lastCam = vp.camera.position.toArray();
   D.camHistory.push(D.lastCam); if (D.camHistory.length > 120) D.camHistory.shift();
 }
 function startEdit() { stopLive(); D.live = false; $('#runState').textContent = '编辑中';
   $('#btnRun').hidden = false; $('#btnReset').hidden = true;
+  commitWorld();   // 回编辑必须先把 world_v2 scene 送回去，否则 editTick state 打在 live 场景上（E_XFRC_LEN 实锤）
+  needNewSession = true;
   clearInterval(pushTimer); pushTimer = setInterval(editTick, 50); editTick(); }
 
 // ---------- 运行：接 live 通道（api/presets 注册表=三契约面之一） ----------
@@ -175,17 +191,18 @@ async function runLive() {
   const runner = doc.entities.find((e) => e.motion === 'runner') || doc.entities[0];
   if (!runner) return;
   let reg = null;
-  try { reg = await (await fetch('api/presets', { signal: AbortSignal.timeout(3000) })).json(); } catch {}
+  try { reg = await (await fetch('/api/presets', { signal: AbortSignal.timeout(3000) })).json(); } catch {}
   const p = reg?.presets?.find((x) => x.preset === runner.assetId);
   if (!p) { D.errors.push('live:' + runner.assetId + ' 通道未就绪'); paintErr(); return; }
   clearInterval(pushTimer);
-  vp.onEvent?.(); // no-op guard
+  let liveFirst = true;   // live 流首帧声明新会话（与编辑流 seq 各自计数）
   liveWS = new WebSocket(p.ws || ('ws://127.0.0.1:' + p.port + '/ws'));
   liveWS.onmessage = (ev) => {
     try {
       const m = JSON.parse(ev.data);
       if (m.type === 'scene') vp.onScene(m);
-      else if (m.type === 'state') { vp.onState(m); D.lastCam = vp.camera.position.toArray();
+      else if (m.type === 'state') { vp.onState(m, liveFirst ? { newSession: true } : {}); liveFirst = false;
+        D.lastCam = vp.camera.position.toArray();
         D.camHistory.push(D.lastCam); if (D.camHistory.length > 120) D.camHistory.shift(); }
     } catch {}
   };

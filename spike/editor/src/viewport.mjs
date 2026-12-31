@@ -110,9 +110,11 @@ export class SnapshotViewport {
   // -------------------------------------------------------------------------
   // scene 消费：revision 判定 + 场景图构建（异步 GLB 加载串行排队，防乱序）
   // -------------------------------------------------------------------------
+  /** opts.resetWorld=true 时允许跨世界切换：跳过 E_REVISION_MONO/E_ID_STABLE
+   *  （编辑态 world_v2 ↔ live 通道两个独立世界账本，非同一场景的重排）。 */
   onScene(msg, meta = null) {
     validateScene(msg);
-    if (this.sceneMsg) {
+    if (this.sceneMsg && !(this.opts.resetWorld && msg.scene_id !== this.sceneMsg.scene_id)) {
       if (msg.revision === this.sceneMsg.revision) {
         this.stats.revisionSkips++;               // 同 revision 重复 scene：跳过（锚点 2）
         return { skipped: true, revision: msg.revision };
