@@ -1,0 +1,283 @@
+{
+  "id": "API-034-final-fingerprint",
+  "role": "第三方独立终裁（严过关位；当事方=yan-api 650a26e / 艾皮安复核）",
+  "tested_commit": "196e2aeb11ff2234a302143aa761d479ac90f405",
+  "carrier_note": "S4: 源码树 dev 布局（LULUSIM_ROOT 注入），非 wheel 态；工作树清洁度 git clean -ndx 空输出（ignored 残留不劫持布局判定）",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/qa-48-main"
+  },
+  "criteria": "team-lead 终裁口径 2026-12-31：复算 ±x0.05 归零 + -y0.05 残留 2 对（指尖球身份）",
+  "cases": {
+    "O0_现行为": {
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "n_cube_pairs": 20,
+      "cube_pairs_detail": [
+        [
+          "arm/fixed_jaw_sph_tip1",
+          "cube_geom",
+          "arm/gripper",
+          "cube"
+        ],
+        [
+          "arm/fixed_jaw_sph_tip2",
+          "cube_geom",
+          "arm/gripper",
+          "cube"
+        ],
+        [
+          "arm/fixed_jaw_sph_tip3",
+          "cube_geom",
+          "arm/gripper",
+          "cube"
+        ],
+        [
+          "arm/fixed_jaw_box3",
+          "cube_geom",
+          "arm/gripper",
+          "cube"
+        ],
+        [
+          "arm/fixed_jaw_box3",
+          "cube_geom",
+          "arm/gripper",
+          "cube"
+        ],
+        [
+          "arm/fixed_jaw_box4",
+          "cube_geom",
+          "arm/gripper",
+          "cube"
+        ],
+        [
+          "arm/fixed_jaw_box4",
+          "cube_geom",
+          "arm/gripper",
+          "cube"
+        ],
+        [
+          "arm/fixed_jaw_box4",
+          "cube_geom",
+          "arm/gripper",
+          "cube"
+        ],
+        [
+          "arm/fixed_jaw_box4",
+          "cube_geom",
+          "arm/gripper",
+          "cube"
+        ],
+        [
+          "arm/moving_jaw_sph_tip1",
+          "cube_geom",
+          "arm/moving_jaw_so101_v1",
+          "cube"
+        ],
+        [
+          "arm/moving_jaw_sph_tip2",
+          "cube_geom",
+          "arm/moving_jaw_so101_v1",
+          "cube"
+        ],
+        [
+          "arm/moving_jaw_sph_tip3",
+          "cube_geom",
+          "arm/moving_jaw_so101_v1",
+          "cube"
+        ],
+        [
+          "arm/moving_jaw_box2",
+          "cube_geom",
+          "arm/moving_jaw_so101_v1",
+          "cube"
+        ],
+        [
+          "arm/moving_jaw_box2",
+          "cube_geom",
+          "arm/moving_jaw_so101_v1",
+          "cube"
+        ],
+        [
+          "arm/moving_jaw_box3",
+          "cube_geom",
+          "arm/moving_jaw_so101_v1",
+          "cube"
+        ],
+        [
+          "arm/moving_jaw_box3",
+          "cube_geom",
+          "arm/moving_jaw_so101_v1",
+          "cube"
+        ],
+        [
+          "arm/moving_jaw_box3",
+          "cube_geom",
+          "arm/moving_jaw_so101_v1",
+          "cube"
+        ],
+        [
+          "cube_geom",
+          "geom44",
+          "cube",
+          "arm/moving_jaw_so101_v1"
+        ],
+        [
+          "cube_geom",
+          "geom44",
+          "cube",
+          "arm/moving_jaw_so101_v1"
+        ],
+        [
+          "cube_geom",
+          "geom45",
+          "cube",
+          "arm/moving_jaw_so101_v1"
+        ]
+      ],
+      "n_pen_robot_related": 20,
+      "worst_robot_m_mm": -5.75,
+      "first_hit_index": 0,
+      "first_hit_pair": [
+        "arm/fixed_jaw_sph_tip1",
+        "cube_geom"
+      ],
+      "first_hit_owners": [
+        "arm/gripper",
+        "cube"
+      ],
+      "open_usable": false
+    },
+    "+x0.05": {
+      "offset": [
+        0.05,
+        0.0
+      ],
+      "n_cube_pairs": 0,
+      "cube_pairs_detail": [],
+      "n_pen_robot_related": 0,
+      "worst_robot_m_mm": 0.0,
+      "first_hit_index": 6,
+      "first_hit_pair": [
+        "table_geom",
+        "geom32"
+      ],
+      "first_hit_owners": [
+        "table",
+        "arm/gripper"
+      ],
+      "open_usable": true
+    },
+    "-x0.05": {
+      "offset": [
+        -0.05,
+        0.0
+      ],
+      "n_cube_pairs": 0,
+      "cube_pairs_detail": [],
+      "n_pen_robot_related": 0,
+      "worst_robot_m_mm": 0.0,
+      "first_hit_index": 6,
+      "first_hit_pair": [
+        "table_geom",
+        "geom32"
+      ],
+      "first_hit_owners": [
+        "table",
+        "arm/gripper"
+      ],
+      "open_usable": true
+    },
+    "+y0.05": {
+      "offset": [
+        0.0,
+        0.05
+      ],
+      "n_cube_pairs": 0,
+      "cube_pairs_detail": [],
+      "n_pen_robot_related": 0,
+      "worst_robot_m_mm": 0.0,
+      "first_hit_index": 6,
+      "first_hit_pair": [
+        "table_geom",
+        "geom32"
+      ],
+      "first_hit_owners": [
+        "table",
+        "arm/gripper"
+      ],
+      "open_usable": true
+    },
+    "-y0.05": {
+      "offset": [
+        0.0,
+        -0.05
+      ],
+      "n_cube_pairs": 2,
+      "cube_pairs_detail": [
+        [
+          "cube_geom",
+          "geom32",
+          "cube",
+          "arm/gripper"
+        ],
+        [
+          "cube_geom",
+          "geom32",
+          "cube",
+          "arm/gripper"
+        ]
+      ],
+      "n_pen_robot_related": 2,
+      "worst_robot_m_mm": -6.902,
+      "first_hit_index": 0,
+      "first_hit_pair": [
+        "cube_geom",
+        "geom32"
+      ],
+      "first_hit_owners": [
+        "cube",
+        "arm/gripper"
+      ],
+      "open_usable": false
+    }
+  },
+  "checks": [
+    {
+      "name": "F0 O0 基线：arm↔cube 对>0 且 first_hit=index 0（病灶在场）",
+      "pass": true
+    },
+    {
+      "name": "P1a +x0.05 归零（cube 对=0 且 robot 相关=0）",
+      "pass": true
+    },
+    {
+      "name": "P1b -x0.05 归零",
+      "pass": true
+    },
+    {
+      "name": "P1c +y0.05 归零（推荐位三向齐）",
+      "pass": true
+    },
+    {
+      "name": "P2a -y0.05 残留恰 2 对",
+      "pass": true
+    },
+    {
+      "name": "P2b 残留对身份：每对必含 cube_geom，另一侧属主=arm/gripper（机器人相关档）",
+      "pass": true
+    },
+    {
+      "name": "P2c -y0.05 first_hit=index 0（起始位形穿透→不可用，佐证避开 -y）",
+      "pass": true
+    }
+  ],
+  "summary": {
+    "pass": 7,
+    "total": 7,
+    "verdict": "CONFIRMED"
+  }
+}

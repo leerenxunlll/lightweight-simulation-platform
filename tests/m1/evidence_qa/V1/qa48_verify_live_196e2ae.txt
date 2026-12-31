@@ -1,0 +1,35 @@
+PASS | 连接建立前控制按钮为禁用（负向：不允许对未连接状态发命令）
+PASS | 连接态：徽标「已连接（实时）」+ 状态 open + 连接遮罩消失
+PASS | 连接态迁移序：idle → connecting → open（先「连接中」再「已连接」，不是一步到位）
+PASS | scene 到达并构建：11 body / revision≥1 / 无协议错
+PASS | state 在流：states 持续增长且 engine_tick_ms 有读数
+PASS | RTT 有读数（心跳 = cmd status + ack id 回显算出）
+PASS | 下行帧率有读数（≈60 帧/墙秒契约）
+PASS | 已连接后 4 个控制元素解除禁用
+PASS | ⏸ 暂停：ack(paused:true) 到 + 按钮文案变「▶ 继续」+ 推帧停住（500ms 内 states 不增）
+PASS | ⏸ 暂停：视口浮层「▶ 已暂停，点击继续」出现（全局暂停残留防呆，老板演示踩坑实证）
+PASS | 单步：ack(steps:1) 到，且恰好前进 1 帧（画面真的到位）
+PASS | ▶ 继续：ack(paused:false) 到，推帧恢复、按钮文案回「⏸ 暂停」
+PASS | ▶ 继续：浮层收起（paused=false 后不再挡视口）
+PASS | 倍速：ack(rate:2) 到，且下行帧率随之上升（> 1× 时的 60）
+PASS | ⏮ 重置：ack(scope:scene, sim_time:0) 到 + sim_time 回 0 + seq 仍单调递增不归零
+PASS | 核对 reset 后无 E_SEQ_MONO / 协议错（视口接受新回合）
+PASS | 日志区有命令回执（ack 可见，含 id 回显）
+PASS | 状态条有 seq 步长读数（live 语义：seq=物理步数，不是丢帧）
+PASS | 断线：徽标进 reconnecting + 红条出现 + 按钮全部禁用（负向：断线时不能发命令）
+PASS | 自动重连成功：回 open、画面继续更新（states 增长）、重连计数 1、遮罩不在
+PASS | 重连后无 E_SEQ_MONO 报错（seq 跨重连仍递增，视口不拒绝）
+PASS | 全程无未捕获 JS 异常（pageerror = 0）
+PASS | 慢于实时：黄条出现 + 状态条「慢于实时 是」（engine_tick_ms=7.5 > 5ms 连续 ≥5 帧）
+PASS | 负向：连不上时徽标是重连中（不是「已连接」）、按钮仍禁用、红条在
+PASS | 负向：连不上时控制命令发不出去（link.cmd 返回 false，不静默排队）
+PASS | 前置：paused-mock 初始即暂停（/health.paused=true，模拟残留现场）
+PASS | 起服清暂停：serve --with-live 对 external 在跑端口显式发 resume（/api/presets.resumed.ok=true）
+PASS | 起服清暂停：后端被清成运行态（/health.paused true→false，§5.1 显式 resume 非服务端隐式）
+PASS | 页面浮层：连暂停态服务，OPEN 后靠心跳校准弹出「▶ 已暂停，点击继续」（不假定已连接=在跑）
+PASS | 页面浮层：点「继续」发 resume，ack 回来浮层收起 + 推帧恢复（服务端真值驱动）
+PASS | 客户坑回归：LULUSIM_DIR 不存在不 ENOENT 崩（回退本仓库根继续探测，serve 照常可服务）
+PASS | 客户坑回归：探测失败文案如实标「已回退本仓库根」并给 LULUSIM_PYTHON 设法（客户可读）
+
+全部 PASS（32 项）
+结果写入 C:\Users\XUN\WorkBuddy\qa-48-main\spike\demo\results\live_report.json

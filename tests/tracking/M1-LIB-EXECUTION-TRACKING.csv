@@ -29,7 +29,7 @@ M1L-E-05,E,reset逐位一致+use-after-destroy报错,,,待验证,,,待研发库�
 M1L-F-01,F,文档示例逐条可运行,,,待验证,,,待研发库交付
 M1L-F-02,F,TCP/稳态误差/传感器方向/关节方向文档化核对,,,待验证,,,待研发库交付
 M1L-F-03,F,交付清单+一键复跑,,,待验证,,,待研发库交付
-M1L-C-07,C,B11扩展(API-021a):FAIL路径或注入越界必收solver_warning+可程序化读取+双值打印+T3 PASS全流程0误报,2026-12-30,b5 0e6806b/4bd15e9; T3真车 main 033dbc5,通过(注入路+T3真车全流程均转正),tests/m1/evidence_qa/C-07/ + tests/m1/evidence_qa/C-07-T3QUAD/,—,"29项全过:注入必触发(violations与研发自报逐位吻合)+阈值翻转+双后端+日志双值+三载体落盘;0误报对照配防永真自检;T3全流程0告警待#37 quad(改道MuJoCo真动力学,20:12定稿)当天补跑转正式;2026-12-30终版:T3真车15/15(全流程0误报+注入violations逐位+disp收紧398条防永真+阈值翻转+live协议+clamp回显6.0按API-033裁决①);yan-api T3' 49190f3旁证四缺口整改属实归档;2026-12-31 b5研发目录复核:dev/yan-api evidence_lulusim仍无C-07目录、dev/ai-pian未见补交,红维持归艾皮安b5窗口(API31-32-INDEP/AUDIT_NOTE.json)"
+M1L-C-07,C,B11扩展(API-021a):FAIL路径或注入越界必收solver_warning+可程序化读取+双值打印+T3 PASS全流程0误报,2026-12-30,b5 0e6806b/4bd15e9; T3真车 main 033dbc5,通过(注入路+T3真车全流程均转正),tests/m1/evidence_qa/C-07/ + tests/m1/evidence_qa/C-07-T3QUAD/,—,"29项全过:注入必触发(violations与研发自报逐位吻合)+阈值翻转+双后端+日志双值+三载体落盘;0误报对照配防永真自检;T3全流程0告警待#37 quad(改道MuJoCo真动力学,20:12定稿)当天补跑转正式;2026-12-30终版:T3真车15/15(全流程0误报+注入violations逐位+disp收紧398条防永真+阈值翻转+live协议+clamp回显6.0按API-033裁决①);yan-api T3' 49190f3旁证四缺口整改属实归档;2026-12-31 b5研发目录复核:dev/yan-api evidence_lulusim仍无C-07目录、dev/ai-pian未见补交,红维持归艾皮安b5窗口(API31-32-INDEP/AUDIT_NOTE.json);同日ignored残留线索排除:五检出git clean -ndx核查qa-f01-wheel命中6项属F-01构建预期产物、yan/qaapi/qian/ai全净,dev/ai-pian tip 28326b6无新增证据目录→b5红非本病灶(v1.8.1 S4-a)"
 M1L-C-08,C,B13扩展:角速度坐标系负向必检出+verify_allocation饱和失真必报出,,,待验证,,,P2;随无人机插件交付启用
 M1L-G-01,G,快照协议四锚点+.simrec回放逐帧一致,,,待验证,,,WBS出口6;依赖a4/b10
 M1L-G-02,G,B14运行时编辑状态迁移零丢失+revision+1+id不复用负向,,,待验证,,,依赖b6
