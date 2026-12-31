@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>噜噜仿真平台 · 选英雄（V2 波次 0-A 样稿）</title>
+<title>噜噜仿真平台 · 环境编辑器（V2 0-A 改样样稿）</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2316233a'/><circle cx='8' cy='8' r='3' fill='%234da3ff'/></svg>">
 <script type="importmap">
 { "imports": {
@@ -28,7 +28,9 @@ button:active:enabled{transform:translateY(1px)}
 button.primary{background:#1d4e8a;border-color:#2f6dbb}
 button.on{background:#1d4e8a;border-color:var(--acc);color:#fff}
 button:disabled{opacity:.42;cursor:not-allowed}
-select{background:#1a2a3f;color:var(--tx);border:1px solid #35506e;border-radius:6px;padding:3px 6px;font:inherit}
+input{background:#101d30;color:var(--tx);border:1px solid #35506e;border-radius:6px;
+  padding:4px 8px;font:inherit;font-size:12px;min-width:0}
+input::placeholder{color:#5f7590}
 
 /* ---------- 骨架：顶栏 + 主区（视口恒在，一切皆 overlay——拍板①「一次结合、长期同窗」） ---------- */
 #bar{position:fixed;inset:0 0 auto 0;height:44px;display:flex;align-items:center;gap:10px;
@@ -51,56 +53,59 @@ select{background:#1a2a3f;color:var(--tx);border:1px solid #35506e;border-radius
 #viewport{position:absolute;inset:0}
 #viewport canvas{display:block}
 
-/* ---------- 英雄栏（首页 = 浮在世界之上的 overlay；世界态 = 收成侧栏/底栏 dock） ---------- */
-#heroBar{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:18px;background:radial-gradient(ellipse at 50% 30%,rgba(13,26,44,.35),rgba(8,14,26,.88) 75%);z-index:20;
-  transition:opacity .35s ease,visibility .35s}
-#heroBar.hide{opacity:0;visibility:hidden;pointer-events:none}
-#heroTitle{font-size:26px;font-weight:800;letter-spacing:2px}
-#heroTitle small{display:block;font-size:12px;font-weight:400;color:var(--tx3);letter-spacing:1px;text-align:center;margin-top:6px}
-#heroRow{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;max-width:min(980px,94vw)}
-.hero{width:172px;background:linear-gradient(#16263c,#111e30);border:1.5px solid var(--line2);border-radius:14px;
-  padding:14px 12px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;position:relative;
-  transition:transform .18s ease,border-color .18s,box-shadow .18s;user-select:none}
-.hero:hover{transform:translateY(-6px) scale(1.02);border-color:var(--acc);box-shadow:0 12px 30px rgba(20,60,120,.45)}
-.hero:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.hero .pic{width:88px;height:88px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#27435f,#132234 70%);
-  border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;font-size:40px}
-.hero .nm{font-weight:700;font-size:15px}
-.hero .cat{font-size:11px;color:var(--tx3);margin-top:-6px}
-.hero .desc{font-size:11.5px;color:var(--tx2);text-align:center;line-height:1.45;min-height:32px}
-.hero .go{width:100%;margin-top:2px}
-.hero.pending{opacity:.75}
-.hero.pending .pic{filter:grayscale(.9)}
-.hero .badge{position:absolute;top:-9px;right:-7px;font-size:10px;background:#5b4310;color:var(--warn);
-  border:1px solid var(--warn);border-radius:9px;padding:1px 8px}
-.hero .live{position:absolute;top:-9px;right:-7px;font-size:10px;background:#0e3d2c;color:var(--ok);
-  border:1px solid var(--ok);border-radius:9px;padding:1px 8px}
-#heroHint{font-size:12px;color:var(--tx3)}
-#heroHint b{color:var(--tx2)}
+/* ---------- 资产面板（老板§7/§8：门厅撤销 → 环境内并列资产面板；
+   卡片=缩略图+名称+简介同屏（选枪比方）；无缩略图资产用统一占位图不留空框） ---------- */
+#assetPanel{position:absolute;z-index:16;pointer-events:auto;background:rgba(14,24,40,.92);
+  border:1px solid var(--line2);border-radius:12px;padding:9px;display:flex;gap:7px;
+  transition:opacity .25s,transform .25s,visibility .25s}
+#assetPanel .aph{padding:2px 4px 7px;border-bottom:1px solid var(--line);margin-bottom:2px}
+#assetPanel .aph b{font-size:12.5px}
+#assetPanel .aph small{display:block;font-size:10.5px;color:var(--tx3);line-height:1.4;margin-top:2px}
+#assetRow{display:flex;gap:6px}
+.acard{display:flex;gap:8px;align-items:center;padding:7px;border:1.5px solid transparent;
+  border-radius:10px;cursor:pointer;position:relative;background:#152238;user-select:none;min-width:0}
+.acard:hover{background:#1c2f47;border-color:var(--line2)}
+.acard:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.acard.on{border-color:var(--acc);background:#16344f}
+/* 缩略图：统一 44px 图位。官方资产=缩略表情；收录中/占位资产=统一占位图（📦），不留空框 */
+.acard .pic{width:44px;height:44px;flex:none;border-radius:8px;font-size:26px;display:flex;
+  align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#27435f,#132234 75%);
+  border:1px solid var(--line2)}
+.acard.pend .pic{filter:grayscale(.85)}
+.acard .txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.acard .nm{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acard .cat{font-size:10.5px;color:var(--tx3)}
+/* 一句话简介=卡片第三要素（许清楚口径⑥-1，选枪比方三要素同屏），单行截断，全文在 title */
+.acard .in{font-size:10.5px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acard .dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%}
+.dot.ok{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.dot.off{background:#5b7188}
+.dot.pend{background:var(--warn)}
+/* 自导入/场景模组 = 并列资产队列占位（面板入口非品类页签；真实写接口等资产注册面，波 1） */
+.afoot{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:7px}
+.afoot .row{display:flex;gap:6px;align-items:center}
+.afoot .fpic{width:26px;height:26px;flex:none;border-radius:6px;font-size:16px;display:flex;
+  align-items:center;justify-content:center;background:#132234;border:1px solid var(--line2)}
+.afoot small{font-size:10.5px;color:var(--tx3);line-height:1.35}
+/* 布局 A（默认）：右坞竖排——资产面板常驻右侧（Unity/Gazebo 肌肉记忆，主理人拍板②） */
+#stage.lay-a #assetPanel{right:12px;top:52px;width:228px;flex-direction:column;max-height:calc(100% - 130px);overflow:auto}
+#stage.lay-a #assetRow{flex-direction:column}
+/* 布局 B（演示模式）：底坞横排——保留原「兵种条」观感，两版都摆可翻案 */
+#stage.lay-b #assetPanel{bottom:66px;left:50%;transform:translateX(-50%);flex-direction:column;align-items:stretch;max-width:94vw}
+#stage.lay-b #assetRow{flex-direction:row}
+#stage.lay-b .afoot{flex-direction:row}
+/* 面板收起（☰资产开关，两版布局共用） */
+#assetPanel.hide{opacity:0;visibility:hidden;pointer-events:none;transform:translateX(8px)}
+#stage.lay-b #assetPanel.hide{transform:translateX(-50%) translateY(8px)}
 
-/* ---------- 世界态 HUD（布局 A 标准 / 布局 B 游戏） ---------- */
-#hud{position:absolute;inset:0;pointer-events:none;z-index:15;opacity:0;visibility:hidden;transition:opacity .3s}
-#hud.show{opacity:1;visibility:visible}
+/* ---------- HUD ---------- */
+#hud{position:absolute;inset:0;pointer-events:none;z-index:15}
 #hudTop{position:absolute;top:10px;left:12px;display:flex;gap:8px;align-items:center;pointer-events:auto}
 #hudTop .chip{background:rgba(16,27,44,.85);border:1px solid var(--line2);border-radius:12px;padding:3px 11px;font-size:12px;color:var(--tx2)}
 #hudTop .chip b{color:var(--tx)}
 #hudCtl{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;
   background:rgba(14,24,40,.88);border:1px solid var(--line2);border-radius:24px;padding:7px 14px;pointer-events:auto}
 #hudCtl .stat{font-family:var(--mono);font-size:11px;color:var(--tx3);min-width:130px}
-#dock{position:absolute;pointer-events:auto;background:rgba(14,24,40,.86);border:1px solid var(--line2);
-  border-radius:12px;padding:8px;display:flex;gap:8px}
-#dock .mini{width:58px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;
-  border:1.5px solid transparent;border-radius:9px;padding:5px 2px;font-size:10.5px;color:var(--tx2)}
-#dock .mini:hover{background:#1c2f47}
-#dock .mini.on{border-color:var(--acc);background:#16344f;color:#fff}
-#dock .mini .pic{font-size:22px}
-#dock .mini.pending{opacity:.55}
-/* 布局 A：标准（右侧坞）——信息优先级：世界最大、英雄可选可换、控制常驻 */
-#stage.lay-a #dock{right:12px;top:10px;bottom:auto;flex-direction:column}
-/* 布局 B：游戏（底部坞 + 控制上移）——把水平视野给世界，英雄栏像兵种选择条 */
-#stage.lay-b #dock{bottom:64px;left:50%;transform:translateX(-50%);flex-direction:row}
-#stage.lay-b #hudCtl{bottom:12px}
 #viewBtns{display:flex;gap:4px}
 
 /* 连接/暂停微提示 */
@@ -118,34 +123,40 @@ select{background:#1a2a3f;color:var(--tx);border:1px solid #35506e;border-radius
 </head>
 <body>
 <header id="bar">
-  <span class="logo">噜噜仿真 · <em>选英雄</em> 样稿</span>
-  <span id="worldChip">世界 <b>训练场 A</b> <span id="wcHero"></span></span>
-  <span id="layoutSeg" title="老板拍板①：布局不强制平均分屏，形式放开——这里演示两种默认布局可切换（协议层零布局字段，布局全归前端）">
-    <button class="on" data-lay="a">标准布局</button><button data-lay="b">游戏布局</button>
+  <span class="logo">噜噜仿真 · <em>环境编辑器</em> 样稿</span>
+  <span id="worldChip">环境 <b>训练场 A</b> <span id="wcEnt"></span></span>
+  <span id="layoutSeg" title="拍板①：布局不强制平均分屏；主理人拍板②：右坞=默认、底坞=演示模式，两版都摆可翻案">
+    <button class="on" data-lay="a">右坞（默认）</button><button data-lay="b">底坞（演示）</button>
   </span>
   <nav id="pageNav">
-    <a href="index.html">回放</a><a href="live.html">实时</a><a class="on" href="hero.html">选英雄</a>
+    <a href="index.html">回放</a><a href="live.html">实时</a><a class="on" href="hero.html">环境</a>
   </nav>
 </header>
 
 <main id="stage" class="lay-a">
   <div id="viewport"></div>
 
-  <!-- 英雄栏：首页是全屏 overlay；进世界后 .hide，由 HUD dock 接手 -->
-  <section id="heroBar" aria-label="英雄选择">
-    <h1 id="heroTitle">选择你的英雄<small>五款机器人同处一个世界 · 换英雄不丢场地（V2 波次 0-A 结构演示）</small></h1>
-    <div id="heroRow"></div>
-    <p id="heroHint">演示数据 · 立绘后补 · <b>真流</b>：so101 / 小车 / 无人机走 live 后端（每 preset 一进程）；<b>待接入</b>：Rebot、myCobot 走离线结构演示</p>
-  </section>
+  <!-- 资产面板（老板§7：官方机器人 ∥ 自导入模型 ∥ 场景模组 = 同一入口并列资产；
+       「添加到环境」是环境内动作，不是开场流程）。卡片=缩略图+名称+简介同屏（§8 选枪比方）。 -->
+  <aside id="assetPanel" aria-label="资产面板：添加到环境">
+    <header class="aph"><b>资产 · 添加到环境</b><small>官方机器人 ∥ 自导入模型 ∥ 场景模组（同一入口，并列）</small></header>
+    <div id="assetRow"></div>
+    <footer class="afoot">
+      <div class="row"><span class="fpic" aria-hidden="true">📥</span>
+        <input id="impName" aria-label="自导入机器人命名（占位）" placeholder="自导入机器人命名…" maxlength="24">
+        <button id="impBtn" disabled title="真实写入等资产注册面（波 1 依赖），改样先占位">导入</button></div>
+      <div class="row"><span class="fpic" aria-hidden="true">📦</span>
+        <small>场景模组：官方/第三方场景包（场地、赛道）——方向已定，资产收录中</small></div>
+    </footer>
+  </aside>
 
   <div id="hud">
     <div id="hudTop">
-      <span class="chip">英雄 <b id="hudHero">–</b></span>
+      <span class="chip">环境内 <b id="hudEnt">–</b></span>
       <span class="chip" id="hudMode">–</span>
       <span id="viewBtns"><button data-v="hero">复位视角</button><button data-v="front">前</button><button data-v="side">侧</button><button data-v="top">俯</button></span>
-      <button id="btnSwap">⇄ 换英雄</button>
+      <button id="btnPanel" class="on" aria-pressed="true" title="收起/展开资产面板">☰ 资产</button>
     </div>
-    <div id="dock" aria-label="英雄快捷栏"></div>
     <div id="hudCtl">
       <button id="btnPlay">⏸ 暂停</button>
       <span class="stat" id="stLine">–</span>
@@ -159,21 +170,20 @@ select{background:#1a2a3f;color:var(--tx);border:1px solid #35506e;border-radius
 
 <script type="module">
 // ============================================================================
-// V2 波次 0-A「选英雄」样稿页 · 钱端方
-// 魂（老板拍板①）：一次结合、长期同窗 —— 英雄选择不是独立页面，是浮在
-// 3D 世界之上的一层 overlay；「进入世界」= overlay 淡出，视口实例与相机
-// 从第一帧起从未离开。布局协议零字段、前端全权（见高见远 ARCH-ED-001 X2）。
-//
-// 双模：
-//  · 真流模式（live）：serve --with-live 三 preset 在跑 → 走 /api/presets 注册表
-//    连对应后端，复用 live.html 同款组件（SnapshotViewport / LiveLink / OrbitRig）。
-//  · 离线结构模式：后端不在/预设未接入（Rebot/myCobot）→ 内置最小合成场景
-//    （协议合法的 scene/state，真 revision+seq 语义喂给同一个视口），保证
-//    「打开就有像样画面」且页面流结构随时可演示。模式在 HUD 如实标注。
-//
-// 多英雄同场边界（给 QA 的对账注记）：alpha 协议「每 preset 一进程 + scene 单向下发」
-// 是冻结面，真·同场需后端多 body 合成场景（波次 1 依赖，已列给许清楚）。本样稿
-// 演示的是前端结构正确性：场地/相机/世界态跨英雄保留，换英雄只换「出生点 + 焦点体」。
+// V2 波次 0-A「环境编辑器 + 资产面板」改样样稿 · 钱端方
+// 改样依据（老板 §7/§8 + 主理人两拍板 + 产品派单六条口径）：
+//  · 主状态=「已装起步机器人的环境」：默认场 + 起步机器人（循迹车=阵容第一位）
+//    在场 + 赛道铺好 + 画面活的——「打开就有像样画面」红线在新逻辑下的重定法
+//    （空环境选项作废）。
+//  · 门厅撤销：资产面板搬进环境内 dock，官方/自导入/场景模组同一入口并列；
+//    「添加」=环境内动作（同 scene revision 递增路径，零新协议面）。
+//  · 两版布局都给：右坞=默认（编辑器肌肉记忆）、底坞=演示模式，切换可演示。
+//  · 卡片=缩略图+名称(+简介)同屏；无缩略图的资产用统一占位图，不留空框。
+//  · 面向用户的文案零旧称残留（QA 断言 DOM 可见文本+aria 零残留，对照表 9 处；
+//    内部标识符 hero.html/#heroBar/window.__hero 按裁定留过渡期）。
+//  · 自导入资产支持用户命名：改样先做输入框占位，真实写接口等资产注册面。
+// 沿用一期结构件（老板认可项）：视口整页唯一（一切皆 overlay）、注册表驱动
+// 可用性角标、场地层跨场景保留、暂停防呆三路真值、离线合成流兜底。
 // ============================================================================
 import * as THREE from 'three';
 import { SnapshotViewport } from './snap/src/viewport.mjs';
@@ -181,32 +191,35 @@ import { OrbitRig } from './src/orbit.js';
 import { LiveLink, LinkState } from './src/live-link.js';
 
 const $ = (s) => document.querySelector(s);
-const D = (window.__hero = {          // 测试/取证钩子（verify 与老板自检共用）
+const D = (window.__hero = {          // 测试/取证钩子（内部标识符，过渡期保留——QA 裁定）
   mode: null,            // 'live' | 'offline'
-  state: 'lobby',        // 'lobby' | 'world'
-  selected: null,        // 当前英雄 id
+  state: 'world',        // 改样后主状态恒 'world'（门厅已撤销）
+  selected: null,        // 当前环境内实体 id
   layout: 'a',
+  panelOpen: true,       // 资产面板开合（右坞/底坞共用开关）
   errors: [],
-  worldKept: false,      // 换英雄后场地是否保留（结构断言位）
-  heroes: null,
+  worldKept: false,      // 换实体后场地是否保留（结构断言位）
+  heroes: null,          // 钩子键名过渡期保留（QA 裁定不禁）
   vp: null, link: null, rig: null,
   seq: 0,
 });
 
-// ---------- 英雄阵容（拍板⑧五款；live 可进 = 后端 PRESETS 冻结面实况） ----------
-const HEROES = [
-  { id: 'so101',   name: 'SO-101',   cat: '机械臂 · 真流', icon: '🦾', preset: 'so101',
-    desc: '桌面级六轴臂，抓取真资产场景，随包 SO-101 MJCF' },
-  { id: 'rebot',   name: 'Rebot DevArm', cat: '机械臂 · 待接入', icon: '🤖', preset: null,
-    desc: '第二款竞赛臂，资产已收录 manifest；live preset 待后端扩' },
-  { id: 'mycobot', name: 'myCobot', cat: '机械臂 · 待接入', icon: '⚙️', preset: null,
-    desc: 'myCobot 260 收录件，演示待接入（同样等 preset 扩位）' },
-  { id: 'track',   name: '开源小车', cat: '循迹车 · 真流', icon: '🏎️', preset: 'track',
-    desc: 'SimpleCore 循迹底盘，5 通道灰度传感器实时读数' },
-  { id: 'quad',    name: '无人机',   cat: '四旋翼 · 真流', icon: '🛸', preset: 'quad',
-    desc: 'MuJoCo 真动力学四旋翼，13 基本体渲染零 GLB' },
+// ---------- 资产阵容（§7：并列资产；source=official/imported/mod 三分区波 1 由
+//           注册表数据驱动，这里先以状态角标 + 面板底部队列体现并列结构） ----------
+const ASSETS = [
+  { id: 'track',   name: '循迹小车', cat: '官方 · 起步默认', icon: '🏎️', preset: 'track',
+    intro: '沿赛道循迹跑圈，5 通道传感器读数', desc: 'SimpleCore 循迹底盘，5 通道灰度传感器实时读数。阵容第一位=起步默认（主理人拍板）' },
+  { id: 'so101',   name: 'SO-101',   cat: '官方 · 机械臂', icon: '🦾', preset: 'so101',
+    intro: '桌面六轴臂，抓取真资产场景', desc: '桌面级六轴臂，抓取真资产场景，随包 SO-101 MJCF' },
+  { id: 'quad',    name: '无人机',   cat: '官方 · 四旋翼', icon: '🛸', preset: 'quad',
+    intro: '真动力学悬停，13 基本体零 GLB', desc: 'MuJoCo 真动力学四旋翼，13 基本体渲染零 GLB' },
+  { id: 'rebot',   name: 'Rebot DevArm', cat: '官方 · 收录中', icon: '🤖', preset: null,
+    intro: '0-B 定案款，live 通道待扩', desc: '0-B 定案款（TB3 管线），资产收录中；live 通道待后端扩' },
+  { id: 'mycobot', name: 'myCobot', cat: '预研候选 · 收录中', icon: '⚙️', preset: null,
+    intro: 'myCobot 260 预研候选', desc: 'myCobot 260 预研候选，资产收录中（同样等通道扩位）' },
 ];
-D.heroes = HEROES.map((h) => h.id);
+D.heroes = ASSETS.map((a) => a.id);   // 钩子键名过渡期保留
+const DEFAULT_ENTITY = 'track';       // 起步默认（主理人拍板：循迹车；老板过目可换）
 
 // ---------- 视口 + 相机：整页唯一实例，从头活到尾（同窗的物证） ----------
 const vp = new SnapshotViewport($('#viewport'), {
@@ -220,8 +233,8 @@ const vp = new SnapshotViewport($('#viewport'), {
 const rig = new OrbitRig(vp.camera, vp.renderer.domElement, { minDistance: 0.4, maxDistance: 24 });
 D.vp = vp; D.rig = rig;
 
-// 世界层（场地）：直接挂 zupRoot 的非 body 节点 —— _build 只清 bodyNodes，
-// 这组「训练场」跨 scene 重建存活，就是「换英雄不丢场地」的结构实现。
+// 世界层（场地）：挂 vp.scene（非 body 层）—— _build 只清 bodyNodes，这组
+// 「默认场」跨 scene 重建存活，就是「换实体不丢场地」的结构实现。
 const worldLayer = new THREE.Group();
 worldLayer.name = '__world_layer__';
 {
@@ -234,80 +247,82 @@ worldLayer.name = '__world_layer__';
     new THREE.MeshStandardMaterial({ color: 0x152238, roughness: .9 }));
   pad.position.y = -0.011; pad.receiveShadow = true;
   worldLayer.add(pad, mkRing(4.6, 0x35708f), mkRing(1.6, 0x2a4a66));
-  // 五个英雄出生点（环一周），颜色与卡片角标同系
-  HEROES.forEach((h, i) => {
-    const a = (i / HEROES.length) * Math.PI * 2 + Math.PI / 2;
+  // 赛道（默认场组成部分，「赛道铺好」=打开即见）：半径 2.2 与起步车循迹圈一致；
+  // live 模式下后端场景自带赛道时本线仅作视觉辅助——前端本地对象，协议 §2.1。
+  const trackLine = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.02, 8, 96),
+    new THREE.MeshBasicMaterial({ color: 0x2f7d5c }));
+  trackLine.rotation.x = Math.PI / 2; trackLine.position.y = 0.006;
+  const startDot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.012, 16),
+    new THREE.MeshBasicMaterial({ color: 0xe7eef7 }));
+  startDot.position.set(2.2, 0.008, 0);
+  worldLayer.add(trackLine, startDot);
+  // 各实体出生点（环一周），选中时点亮
+  ASSETS.forEach((a, i) => {
+    const ang = (i / ASSETS.length) * Math.PI * 2 + Math.PI / 2;
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 24),
       new THREE.MeshBasicMaterial({ color: 0x3ddba0, transparent: true, opacity: 0 }));
-    m.position.set(Math.cos(a) * 3.4, 0.006, Math.sin(a) * 3.4);
-    m.userData.spawnFor = h.id;
+    m.position.set(Math.cos(ang) * 3.4, 0.006, Math.sin(ang) * 3.4);
+    m.userData.spawnFor = a.id;
     worldLayer.add(m);
   });
 }
-vp.scene.add(worldLayer);   // y-up 世界根（zupRoot 之外）：场地是前端本地对象，协议 §2.1
+vp.scene.add(worldLayer);   // y-up 世界根：场地是前端本地对象，协议 §2.1
 
-function spotlightSpawn(heroId) {
+function spotlightSpawn(entityId) {
   for (const c of worldLayer.children) {
-    if (c.userData.spawnFor) c.material.opacity = c.userData.spawnFor === heroId ? .95 : 0;
+    if (c.userData.spawnFor) c.material.opacity = c.userData.spawnFor === entityId ? .95 : 0;
   }
 }
 
 // ---------- 离线合成场景（协议合法的最小 scene/state，喂同一个视口） ----------
-// 目的：无后端也能演示页面流与「场地保留」。quad=悬停体、so101=臂摆、
-// rebot/mycobot=不同色同构型、track=沿圈跑。revision 前端本地单调。
-// 坐标纪律：scene/state 全走协议 z-up（协议 §2.2，_applyXfrc 直接 set 进 zupRoot 子节点，
-// 高度 = 第 3 分量）；parts = { x, y, z, r, h }，kind 按序 box/cylinder。
+// 目的：后端全断时主状态画面仍在（红线兜底）。track=沿圈跑、quad=悬停、臂类=摆。
+// 坐标纪律：scene/state 全走协议 z-up（_applyXfrc 直 set 进 zupRoot，高度=第 3 分量）。
 const OFFLINE = {
-  // 臂类：立式三段圆柱叠在出生点（z 为各段中心高度，h=半高）
-  so101:   { parts: [{ x: 0, y: 0, z: .05, r: .10, h: .05 }, { x: 0, y: 0, z: .34, r: .05, h: .22 },
-                     { x: .06, y: 0, z: .78, r: .042, h: .18 }], tone: .8 },
-  rebot:   { parts: [{ x: 0, y: 0, z: .05, r: .11, h: .05 }, { x: 0, y: 0, z: .30, r: .055, h: .18 },
-                     { x: .05, y: 0, z: .66, r: .045, h: .16 }], tone: .8 },
-  mycobot: { parts: [{ x: 0, y: 0, z: .04, r: .09, h: .04 }, { x: 0, y: 0, z: .26, r: .05, h: .16 },
-                     { x: .05, y: 0, z: .56, r: .04, h: .14 }], tone: .8 },
-  // 循迹车：底盘 box + 顶部小 box（z=离地高），沿圈跑
   track:   { parts: [{ x: 0, y: 0, z: .045, r: .085, h: .04 }, { x: 0, y: .02, z: .10, r: .05, h: .02 }],
              tone: .09, runner: true },
-  // 四旋翼：中心 box + 四桨盘圆柱（z-up 悬停高 tone≈0.5，与 ai-pian「悬停 z≈1.0 量级取景别硬编码地面」同纪律）
+  so101:   { parts: [{ x: 0, y: 0, z: .05, r: .10, h: .05 }, { x: 0, y: 0, z: .34, r: .05, h: .22 },
+                     { x: .06, y: 0, z: .78, r: .042, h: .18 }], tone: .8 },
   quad:    { parts: [{ x: 0, y: 0, z: 0, r: .07, h: .025 },
                      { x: .13, y: .13, z: .02, r: .055, h: .008 }, { x: -.13, y: .13, z: .02, r: .055, h: .008 },
                      { x: .13, y: -.13, z: .02, r: .055, h: .008 }, { x: -.13, y: -.13, z: .02, r: .055, h: .008 }],
              tone: .55, floater: true },
+  rebot:   { parts: [{ x: 0, y: 0, z: .05, r: .11, h: .05 }, { x: 0, y: 0, z: .30, r: .055, h: .18 },
+                     { x: .05, y: 0, z: .66, r: .045, h: .16 }], tone: .8 },
+  mycobot: { parts: [{ x: 0, y: 0, z: .04, r: .09, h: .04 }, { x: 0, y: 0, z: .26, r: .05, h: .16 },
+                     { x: .05, y: 0, z: .56, r: .04, h: .14 }], tone: .8 },
 };
-const offScenes = new Map();     // heroId → scene msg（每次进世界 revision 递增）
 let offRev = 1, offSeq = 0, offTimer = null, offT0 = 0;
 
-function offlineSceneMsg(hero) {
-  const parts = OFFLINE[hero.id].parts;
+function offlineSceneMsg(asset) {
+  const parts = OFFLINE[asset.id].parts;
   // world 槽 id 0、parent null（E_WORLD_SLOT / E_WORLD_PARENT）；
   // 其余 body parent 必须指向已声明 id（E_PARENT）——统一挂 world。
   const bodies = [{ id: 0, name: 'world', parent: null, type: 'static', geoms: [] }];
   parts.forEach((p, i) => bodies.push({
-    id: i + 1, name: `${hero.id}_p${i}`, parent: 0, type: 'floating',
+    id: i + 1, name: `${asset.id}_p${i}`, parent: 0, type: 'floating',
     // box size = 3 元半 extents；cylinder size = [半径, 半高]（viewport._makeGeom 实物形状）
     geoms: [{ geom_id: i + 1, kind: i === 0 ? 'box' : 'cylinder',
       size: i === 0 ? [p.r, p.r, p.h] : [p.r, p.h], rgba: [0.35 + i * .12, .55, .85 - i * .08, 1],
       pos: [0, 0, 0], quat: [1, 0, 0, 0], contype: 0, conaffinity: 0 }],
   }));
   const n = bodies.length;
-  return { type: 'scene', version: 1, revision: offRev, scene_id: `hero_demo_${hero.id}`,
+  return { type: 'scene', version: 1, revision: offRev, scene_id: `env_demo_${asset.id}`,
     engine: 'simplecore', physics_dt: 0.05, assets: [], sites: [],
     qpos_layout: [], qvel_layout: [],
     xfrc_layout: Array.from({ length: n }, (_, i) => i === 0 ? 'world' : bodies[i].name),
     bodies };
 }
-function offlineStateMsg(hero, t) {
-  const spec = OFFLINE[hero.id], parts = spec.parts;
+function offlineStateMsg(asset, t) {
+  const spec = OFFLINE[asset.id], parts = spec.parts;
   // world 槽恒等 [0,0,0,1,0,0,0]（validateState 锚点 1 / E_WORLD_POSE）
   const xfrc = [0, 0, 0, 1, 0, 0, 0];
-  // 根位姿（z-up）：runner 沿圈、floater 悬停起伏、臂类原地小幅偏航摆
+  // 根位姿（z-up）：runner 沿圈（与默认场赛道线半径 2.2 一致）、floater 悬停、臂类偏航摆
   let bx = 0, by = 0, bz = 0, yaw = 0;
   if (spec.runner) { const a = t * 1.1; bx = Math.cos(a) * 2.2; by = Math.sin(a) * 2.2; yaw = a + Math.PI / 2; }
   else if (spec.floater) { bz = spec.tone + Math.sin(t * 1.7) * .12; yaw = t * .5; }
   else { yaw = Math.sin(t * .8) * .6; }
   parts.forEach((p, i) => {
     if (i === 0) { xfrc.push(bx, by, bz + p.z, ...[Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2)]); return; }
-    // 子件：臂类随「关节角」偏航摆；四旋翼桨盘相对机体自转（z 轴）
     const swing = spec.runner || spec.floater ? 0 : Math.sin(t * 1.3 + i) * .35;
     const spin = spec.floater ? (i % 2 ? t * 9 : -t * 9) : yaw + swing;
     xfrc.push(bx + p.x, by + p.y, bz + p.z, Math.cos(spin / 2), 0, 0, Math.sin(spin / 2));
@@ -316,14 +331,14 @@ function offlineStateMsg(hero, t) {
     qpos: [], qvel: [], engine_tick_ms: 4.2 };
 }
 
-// ---------- 后端注册表（真流可用性不硬编码：读 /api/presets） ----------
+// ---------- 后端注册表（可用性不硬编码：读 /api/presets；波 1 扩 source 三分区） ----------
 let registry = null;
 try {
   registry = await (await fetch('api/presets')).json();
-} catch { /* serve 没起或没带 --with-live → 全离线模式 */ }
+} catch { /* serve 没起或没带 --with-live → 全离线模式（兜底画面仍是主状态） */ }
 const liveOf = (preset) => registry?.presets?.find((p) => p.preset === preset && p.running) ?? null;
 
-// ---------- 页面流 ----------
+// ---------- 环境内控制 ----------
 let link = null;             // LiveLink（仅真流模式）
 let pausedUI = false;
 function setConnTip(txt, warn) {
@@ -339,83 +354,71 @@ function setPausedUI(p) {
   // 浮层只挂「真流且连接可信」（live.html #pauseMask 同纪律：paused && OPEN）；
   // 离线模式是本地合成流，按钮文案已足够，不再叠浮层。
   const trustworthy = D.mode === 'offline' || link?.state === LinkState.OPEN;
-  $('#resumeFloat').classList.toggle('show', p && D.state === 'world' && trustworthy);
+  $('#resumeFloat').classList.toggle('show', p && trustworthy);
 }
 
-function buildHeroUI() {
-  const row = $('#heroRow'); row.innerHTML = '';
-  for (const h of HEROES) {
-    const lv = h.preset ? liveOf(h.preset) : null;
+function buildAssetPanel() {
+  const row = $('#assetRow'); row.innerHTML = '';
+  for (const a of ASSETS) {
+    const lv = a.preset ? liveOf(a.preset) : null;
+    const st = lv ? 'ok' : (a.preset ? 'off' : 'pend');
     const card = document.createElement('div');
-    card.className = 'hero' + (h.preset ? '' : ' pending');
+    card.className = 'acard' + (st === 'pend' ? ' pend' : '');
     card.tabIndex = 0;
-    card.dataset.hero = h.id;
-    card.innerHTML = `
-      <span class="${h.preset ? 'live' : 'badge'}">${h.preset ? (lv ? '● live 就绪' : '○ live 未起') : '资产收录中'}</span>
-      <div class="pic">${h.icon}</div>
-      <div class="nm">${h.name}</div>
-      <div class="cat">${h.cat}</div>
-      <div class="desc">${h.desc}</div>
-      <button class="go primary">开 始</button>`;
-    const enter = () => enterWorld(h.id);
-    card.querySelector('.go').addEventListener('click', (e) => { e.stopPropagation(); enter(); });
-    card.addEventListener('click', enter);
-    card.addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
+    card.dataset.asset = a.id;
+    card.dataset.status = st;
+    card.setAttribute('role', 'button');
+    // 名字+缩略图常驻同屏（§8 选枪比方）；简介进 title（悬停即见），卡面不空框
+    card.title = `${a.name} · ${a.cat} · ` +
+      (st === 'ok' ? 'live 就绪（点击装入环境）' : st === 'off' ? 'live 未起，后端在就能真流（点击走结构演示）' : '资产收录中（点击走结构演示）') +
+      `\n${a.desc}`;
+    // 三要素同屏（§8 选枪比方：图+名+一句话简介）；简介单行截断，全文在 title
+    card.innerHTML =
+      `<span class="dot ${st}"></span><span class="pic" aria-hidden="true">${a.icon}</span>` +
+      `<span class="txt"><span class="nm">${a.name}</span><span class="cat">${a.cat}</span>` +
+      `<span class="in">${a.intro}</span></span>`;
+    const add = () => addToEnvironment(a.id);
+    card.addEventListener('click', add);
+    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); add(); } });
     row.appendChild(card);
   }
-  const dock = $('#dock'); dock.innerHTML = '';
-  for (const h of HEROES) {
-    const m = document.createElement('div');
-    m.className = 'mini' + (h.preset ? '' : ' pending');
-    m.dataset.hero = h.id; m.tabIndex = 0;
-    m.innerHTML = `<span class="pic">${h.icon}</span><span>${h.name.split(' ')[0]}</span>`;
-    m.addEventListener('click', () => enterWorld(h.id));
-    m.addEventListener('keydown', (e) => { if (e.key === 'Enter') enterWorld(h.id); });
-    dock.appendChild(m);
-  }
 }
 
-function markActive(heroId) {
-  D.selected = heroId;
-  for (const el of document.querySelectorAll('#dock .mini'))
-    el.classList.toggle('on', el.dataset.hero === heroId);
-  const h = HEROES.find((x) => x.id === heroId);
-  $('#hudHero').textContent = `${h.icon} ${h.name}`;
-  $('#wcHero').textContent = `· 英雄 ${h.name}`;
+function markActive(entityId) {
+  D.selected = entityId;
+  for (const el of document.querySelectorAll('#assetRow .acard'))
+    el.classList.toggle('on', el.dataset.asset === entityId);
+  const a = ASSETS.find((x) => x.id === entityId);
+  $('#hudEnt').textContent = `${a.icon} ${a.name}`;
+  $('#wcEnt').textContent = `· 机器人 ${a.name}`;
   $('#worldChip').classList.add('show');
-  spotlightSpawn(heroId);
+  spotlightSpawn(entityId);
 }
 
-function enterWorld(heroId) {
-  const h = HEROES.find((x) => x.id === heroId);
-  const lv = h.preset ? liveOf(h.preset) : null;
-  D.state = 'world';
-  $('#heroBar').classList.add('hide');
-  $('#hud').classList.add('show');
-  markActive(heroId);
-  if (lv) startLive(h, lv); else startOffline(h);
-  // 结构断言（给 QA）：场地层是同一个 Three 对象实例，scene 重建（换英雄）后仍挂在 vp.scene 下
+// 「添加/切换实体」= 环境内动作：视口/场地/相机全部原封，只换焦点体与后端连接。
+function addToEnvironment(entityId) {
+  const a = ASSETS.find((x) => x.id === entityId);
+  const lv = a.preset ? liveOf(a.preset) : null;
+  markActive(entityId);
+  if (lv) startLive(a, lv); else startOffline(a);
+  // 结构断言（给 QA）：场地层是同一个 Three 对象实例，scene 重建后仍挂在 vp.scene 下
   D.worldKept = vp.scene.children.includes(worldLayer);
   D.worldLayerUuid = worldLayer.uuid;
   D.rebuilds = vp.stats.rebuilds;
 }
 
-function backToLobby() {
-  D.state = 'lobby';
-  $('#heroBar').classList.remove('hide');
-  $('#hud').classList.remove('show');
-  $('#resumeFloat').classList.remove('show');
-  stopLive(); stopOffline();
-  buildHeroUI();
-  rig.setFrame([0, 0.3, 0], 9.2);   // 回大厅恢复训练场全景（相机是前端本地对象，协议 §2.1）
+// 换「生产者」= 换 scene 来源（换实体/换模式）：复位视口场景账本。
+// 协议 §0.5 id 稳定性是同一生产者会话内的约束；A→B 是不同 scene_id 的切换，
+// 等价换后端进程，复位而非复用 id（不复位：id 1 在 A 里叫 track_p0、在 B 里叫
+// so101_p0 → checkIdStability E_ID_STABLE）。V2 同进程合成场景 revision 连续
+// 递增则免此步——已在 R1 报告 §4 给后端方案留论据。
+function resetViewportScene() {
+  vp.sceneMsg = null; vp.lastSeq = -1; vp._framedOnce = false;
 }
 
-function startLive(h, entry) {
+function startLive(a, entry) {
   stopOffline(); stopLive();
-  D.mode = 'live'; $('#hudMode').textContent = '真流 live · ' + h.preset;
-  // 每 preset 一进程：换后端进程 scene revision 各自从 1 起 → 同视口实例接第二份
-  // scene 会触发 revision 单调闸。换英雄=新建 Link 前先复位视口场景账本（V1 多进程
-  // 实况的适配；V2 同进程多 body 合成场景则 revision 连续递增，免此步——已注记）。
+  D.mode = 'live'; $('#hudMode').textContent = '真流 live · ' + a.preset;
   resetViewportScene();
   link = new LiveLink(entry.ws, {
     nominalDtMs: 5, autoReconnect: true,
@@ -447,35 +450,35 @@ function startLive(h, entry) {
   // 暂停真值三路同 live.html 纪律：心跳 status ack（onServerState）/ cmd ack / OPEN 校准，
   // 全部收敛到 setPausedUI 单出口；不假定「已连接=运行中」。心跳由 LiveLink 内部驱动。
 }
-
 function stopLive() {
   if (link) { try { link.close(); } catch { /* */ } link = null; D.link = null; }
 }
 
-// 换「生产者」= 换 scene 来源（换英雄/换模式）：复位视口场景账本。
-// 语义与 startLive 处一致——协议 §0.5 id 稳定性是同一生产者会话内的约束；
-// 英雄 A→B 是不同 scene_id 的切换，等价换后端进程，复位而非复用 id。
-// （不复位的话：id 1 在 A 里叫 so101_p0、在 B 里叫 rebot_p0 → checkIdStability E_ID_STABLE。）
-function resetViewportScene() {
-  vp.sceneMsg = null; vp.lastSeq = -1; vp._framedOnce = false;
-}
-function startOffline(h) {
+function startOffline(a) {
   stopLive(); stopOffline();
   D.mode = 'offline';
-  $('#hudMode').textContent = h.preset ? '离线结构（live 未起，后端在就能真流）' : '离线结构演示（英雄待接入）';
+  $('#hudMode').textContent = a.preset ? '离线结构（live 未起，后端在就能真流）' : '离线结构演示（资产收录中）';
   resetViewportScene();
-  offRev += 1;   // 场景内容版本单调（协议 §2.1），换英雄也递增
-  const msg = offlineSceneMsg(h); offScenes.set(h.id, msg);
-  try { vp.onScene(msg, null); } catch (e) { D.errors.push(String(e)); }
+  offRev += 1;   // 场景内容版本单调（协议 §2.1），换实体也递增
+  try { vp.onScene(offlineSceneMsg(a), null); } catch (e) { D.errors.push(String(e)); }
   offT0 = performance.now();
   offTimer = setInterval(() => {
     const t = (performance.now() - offT0) / 1000; D.offLastT = t;
-    try { vp.onState(offlineStateMsg(h, t), { seek: false, newSession: false }); D.seq = offSeq; }
+    try { vp.onState(offlineStateMsg(a, t), { seek: false, newSession: false }); D.seq = offSeq; }
     catch (e) { D.errors.push(String(e)); }
   }, 50);
   setPausedUI(false);
 }
 function stopOffline() { if (offTimer) { clearInterval(offTimer); offTimer = null; } }
+function startOfflineTickerOnly() {
+  const a = ASSETS.find((x) => x.id === D.selected);
+  offT0 = performance.now() - (D.offLastT || 0) * 1000;
+  offTimer = setInterval(() => {
+    const t = (performance.now() - offT0) / 1000; D.offLastT = t;
+    try { vp.onState(offlineStateMsg(a, t), { seek: false, newSession: false }); D.seq = offSeq; }
+    catch (e) { D.errors.push(String(e)); }
+  }, 50);
+}
 
 // ---------- HUD 控制 ----------
 $('#btnPlay').addEventListener('click', () => {
@@ -486,21 +489,23 @@ $('#btnPlay').addEventListener('click', () => {
     setPausedUI(!pausedUI);
   }
 });
-function startOfflineTickerOnly() {
-  const h = HEROES.find((x) => x.id === D.selected);
-  offT0 = performance.now() - (D.offLastT || 0) * 1000;
-  offTimer = setInterval(() => {
-    const t = (performance.now() - offT0) / 1000; D.offLastT = t;
-    try { vp.onState(offlineStateMsg(h, t), { seek: false, newSession: false }); D.seq = offSeq; }
-    catch (e) { D.errors.push(String(e)); }
-  }, 50);
-}
 $('#resumeFloat').addEventListener('click', () => $('#btnPlay').click());
-$('#btnSwap').addEventListener('click', backToLobby);
+$('#btnPanel').addEventListener('click', () => {
+  D.panelOpen = !D.panelOpen;
+  $('#assetPanel').classList.toggle('hide', !D.panelOpen);
+  $('#btnPanel').classList.toggle('on', D.panelOpen);
+  $('#btnPanel').setAttribute('aria-pressed', String(D.panelOpen));
+});
+// 自导入命名占位：真实写入等资产注册面（波 1）；改样先把「用户自己命名」入口摆出来
+$('#impName').addEventListener('input', () => {
+  $('#impBtn').disabled = $('#impName').value.trim().length === 0;
+});
+$('#impBtn').addEventListener('click', () =>
+  setConnTip('自导入写入待资产注册面（波 1 依赖）——当前为命名占位', true));
 for (const b of document.querySelectorAll('#viewBtns button'))
   b.addEventListener('click', () => rig.setView(b.dataset.v));
 
-// 布局切换（拍板①落地自由度：同窗不强制平均分屏，两版默认布局可切）
+// 布局切换（主理人拍板②：右坞=默认、底坞=演示模式，两版都摆、开关可演示）
 for (const b of document.querySelectorAll('#layoutSeg button')) {
   b.addEventListener('click', () => {
     D.layout = b.dataset.lay;
@@ -519,10 +524,11 @@ setInterval(() => {
     : `offline · seq ${D.seq} · ${hz > 0 ? Math.min(hz, 20) : '–'} fps(20封顶) · ${D.mode}`;
 }, 1000);
 
-buildHeroUI();
-// 空场先给世界底景：默认机位对准训练场，英雄栏浮在其上（首页即世界，不是白屏）
+// ---------- 启动 = 主状态（空环境选项作废：打开即「已装起步机器人的环境」） ----------
+buildAssetPanel();
 rig.setFrame([0, 0.3, 0], 9.2);
 setPausedUI(false);
+addToEnvironment(DEFAULT_ENTITY);   // 默认场 + 起步机器人在场 + 赛道铺好 + 画面活的
 </script>
 </body>
 </html>
