@@ -1,0 +1,46 @@
+# 今夜验收执行台账（V2 完成度证据链）
+
+- 台账编号：QA-TONIGHT-LEDGER-001 ｜ 负责人：严过关 ｜ 建账：12-31 本地 22:3x
+- 触发：老板 22:06 批评（资产糊弄未检出 + 前端须严厉）+ 22:13 死线令（今晚交付 V2）+ 22:27 判据主权章程
+- 模式：30 分钟批合窗口（22:45/23:15/23:45…）每笔合 main 即跑对应门禁；红=当场打回 dev，绿=记入本台账
+- 判据源：许清楚需求书/验收表（v2-tonight-acceptance.md **暂未在库**，见缺口 G-1；过渡引 v2-wave0-exit-and-wave1-draft.md / v2-sprint-plan.md / ux-design-review-checklist.md）
+
+## 一、门禁执行记录（随合随跑）
+
+| # | 时点(本地) | 载体 | 门禁件 | 结果 | 证据 | 处置 |
+|---|---|---|---|---|---|---|
+| 1 | 22:19 | main blob@a0d619b | QA-ASSET-TRUTH-001 首跑 | 17P/1F/0B/1N | evidence_qa/ASSET-TRUTH/asset_truth_20261231-221959.json | 1F=TB3 LICENSE → 定性 manifest 自账虚记（上游双点核 11361B/f9946796a8a5 与 blob 全同）；高裁定采纳 |
+| 2 | 22:28 | main blob@9de3ed1 后复跑 | QA-ASSET-TRUTH-001（+eol drift 自动判语） | **17P/0F**/2B/2N | evidence_qa/ASSET-TRUTH/asset_truth_20261231-222804.json | drift 判语实测命中（202=202 指纹）转 NOTE；A1 两源 timeout 记 BLOCKED（瞬断口径，两轮同红才定性）；阳性对照三用例全过 |
+| 3 | 22:2x | 8911 served=main blob 双绿(C0：144df436/3a93f8d2) | QA-UI-STRICT-001 首跑 | 13P/2F | evidence_qa/UI-STRICT-1798727024649/（4 截图+JSON） | U1 ellipsis 在位→WARN（信息量损失记一句）；U3 占位文案 FAIL→按裁定存档=新页门禁必过关，不回归修旧壳 |
+| 4 | 待跑 | 窗口合批笔 | 前端 K 段 + UI-STRICT + 资产三件套 | — | — | 22:45 起每笔合 main 即跑 |
+
+## 二、四款快判（22:2x 交付，老板视角）
+
+| 款 | 判定 | 实测依据 |
+|---|---|---|
+| so101 | 真件在库 | 19 STL 全 binary CAD（最低 1012 面）；blob sha 19/19 绿；GLB 17 片在盘 |
+| track | 无资产面，呈现归前端 | SimpleCore 纯代码车；turtlebot3 上游 STL 真件（96524/21672/14566 面） |
+| quad | 替换中（Prometheus，23:40 落 main 后复断） | quad_platform.xml 13 geom 零 mesh（0.008 细棍）；自研属实、质量不达标 |
+| 机械臂位 | so101 在库可见；devarm 在库不可见（错位点 A） | devarm 115 STL 真 CAD（低面 32 件全为 *_col_* 碰撞体豁免） |
+
+与艾清单（v2-asset-provenance-audit.md）交叉：方向一致；唯一出入=我侧在 quad「自研属实」上追加质量判伪（木棍）。
+
+## 三、缺陷账（P0-P4）
+
+| 级别 | 项 | 状态 |
+|---|---|---|
+| P2 | manifest 自账虚记（TB3 LICENSE 声明 11563/ac8793d2 且自标 match:true，实测 11361/f9946796a8a5）——「证据存在≠证据有效」账本层亚种 | 艾重登记落 main 后 QA 复跑销账 |
+| P3 | manifest 哈希口径未锁 eol（43/200 autocrlf 假阳性） | .gitattributes 已锁 assets/** eol=lf，随窗合（已 IN main@9de3ed1） |
+| P3 | U3 hero 占位文案/内部黑话外泄（title/aria） | FAIL 存档=新页（spike/editor）门禁必过关；新页绿随旧壳作废销账 |
+
+## 四、QA 新发问题（用户视角走查，开发账面未提）
+
+1. 资产卡 intro 被 ellipsis 截尾（「循迹跑圈，5 通道传感器读数」）——新手看不到卖点全句；新页建议 intro 自适应换行或精简文案。
+2. 用户可见面泄漏内部黑话（「波 1 依赖」「改样先占位」）——半成品感；净室红线第 9 条同源，新页必洗。
+3. 「导入」按钮 disabled 仅 title 解释——用户不知何时可用；建议按钮态附预期文案（如「资产注册面波 1 开放」的用户语言版）。
+4. hero 默认实体 track 的视觉=兜底合成体（box+cylinder），与卡片名「循迹小车」预期有落差——机位/观感归前端严厉面，新页需真件或明示「结构演示」文案。
+
+## 五、缺口与依赖
+
+- G-1：output/v2-tonight-acceptance.md 未在 main@9de3ed1 与 dev/xu-qingchu@9d3cd6f 任一面（22:3x ls-tree 现测）；判据主权章程照执行，待许落笔或给路径。
+- G-2：8911 载体今晚持续核 C0（每跑必带）；serve 进程 PID 身份未再核（8913 前例）。
