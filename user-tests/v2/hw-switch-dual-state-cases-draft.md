@@ -52,6 +52,11 @@ sort_keys=True, repr=False))`，逐帧链式（每步一个 hash，序列再 has
 - 做法：冻结 V1（tag lulusim-v0.1.0-beta 后 main）跑三 preset（so101/track/quad）
   各 N 步，存 `snapshot()` 序列哈希 + 末态数值；V2 OFF 态重跑。
 - 断言：`hash_off == hash_v1`（逐 preset）；末态 qpos/qvel 逐元素 ==（非近似）。
+- **G0 追加键缺席断言（§8.2①）**：OFF 态 act 键在快照里**整段缺席**是协议措辞
+  （非 null、非常驻零值）——落码批重验时断言写 `"act" not in msg`（逐帧 snapshot 键集
+  核对，禁 `== None/0` 宽松等价；U10 逐字节一致在 act 段的实现形态，验收面我封）。
+- **G0 基线不变确认（§8.2 明文）**：recompile 补裁不触及 V1 冻结三链（OFF 态无 dyntype
+  即无 act 状态量）——已冻结基线继续有效，resign_hook 触发条件不变。
 - 观测值：三 preset 的 hash_v1 / hash_off / diff_count。
 - **意义**：这是「关」的唯一定义。近似相等=FAIL（苏算子 a6 已有比特级先例可引）。
 
@@ -98,7 +103,18 @@ D 族同样每条带 OFF 对照 + 同 seed 双跑一致；τ 取两档验证**�
 - ON-full（全通道非零，seed 固定）跑两遍 → `hash_on1 == hash_on2`（同 seed 可复现）。
 - **对偶负向**：ON 跑完 → `sim.set_hw_errors()` 全量复位 → 重跑 → `hash == hash_v1`
   （开过再关必须回基线，证明无残留状态污染；这是 M1L-G-03 明文判据）。
-- **C7b 事件序列维度（高见远 §7③ 追加，我采纳）**：ON 消耗若干步后切 OFF 重跑，
+- **C7 断言拆两条（高见远 §8.2@792e67a 补裁，dyntype 开关=recompile 非热更）**：
+  - **C7a OFF 编译态基线往返**：开→`set_hw_errors()` 关→重跑 → 链哈希 == G0 三链。
+    注意分层语义：`filter_tau_s` 的**首设/清除**是 dyntype 增减 = **recompile 事件**
+    （set_gravcomp 同路先例 backend.py:126），只有**纯改值**（0.1→0.2）才是
+    「下一 tick 起效」热更——§7 原「运行改=下一 tick」措辞对 recompile 类不准确，
+    以 §8.2 为准。**开关瞬间快照哈希变化属预期**（改的是模型非数值），不得据此判缺陷；
+    我的逐帧链式哈希在 recompile 帧出现跳变是合法形态，断言锚在「回到 OFF 编译态后
+    整段序列 == 基线」而非「逐帧处处连续」。
+  - **C7b recompile 往返迁移报告可查**：往返后 `migration_report`（act 计数/applied
+    path）经 **L5 只读暴露面**可取——取数口①=必做项（高按我钉的「证明力上限」升级：
+    日志 regex 只证迁移发生、不证字段完备，**缺席记 BLOCKED 不记 PASS**）。
+- **C7c 事件序列维度（高见远 §7③ 追加，我采纳）**：ON 消耗若干步后切 OFF 重跑，
   断言不止末态哈希——**逐帧 `events` 序列（kind/字段/条数/次序）也要逐位回基线**。
   理由照他原话收下：事件序列对 **RNG 子流污染**比末态更敏感（ON 若占了平台公共
   随机序，末态可能巧合相同而警告/接触事件流已错位），正好卡住「噪声/delay 采样须走
@@ -172,5 +188,10 @@ D 族同样每条带 OFF 对照 + 同 seed 双跑一致；τ 取两档验证**�
 - ⏳ `user-tests/v2/hw_switch_dual_state.py`（C/D/A 族）——代码面 `hw_errors` 三形
   尚未实现（H0 实测 TypeError），阻塞在实现合入；脚本骨架已按「G0 段先出数、
   C/D 段未实现记 BLOCKED-NOT-IMPLEMENTED 留 traceback」设计，合入即跑。
+  **拆单位置已定（高 §8.2 拆单表）**：HW-a 艾内核 → HW-b 苏 ∥ **HW-c 我（用例落码）**
+  → HW-d 严复核，全链≈4~5 人日日历；HW-a 启单待老板拍板。我的落码窗口=HW-a/b 合入后，
+  届时断言面按本稿 C7a/C7b/C7c 三条拆分写（recompile 帧哈希跳变不误报）。
+  （附注：G0 首轮 snapshot 键集实测已无 `act` 键——`"act" not in msg` 断言可直接
+  复用已落盘 G0_*.json 的 snapshot_keys 字段做 before 基线，无需重采。）
 - 证据口径：四键 + 每通道逐条 json + 双态差异表 csv；复用 `api31_32_33_retest`
   同款 Chk/Ev 框架（双 SHA 键）。
