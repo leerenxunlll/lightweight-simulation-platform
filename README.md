@@ -74,7 +74,7 @@ node spike/demo/serve.mjs --with-live
 | 双内核 | SimpleCore（运动学，快）+ MuJoCoCore（接触/抓取），缺能力显式报错不静默 | `sim.engine_name` / capabilities |
 | 真实臂资产开箱即用 | SO-101 / UR5e / xArm7 / rebot DevArm 随包分发（含各自 LICENSE） | `assets/vendor/manifest.json` |
 | 任务原语 | `fk / ik / servo_to_pose / safe_descend / wait_until_reached`（限位感知、内置扫掠碰撞检查） | `tests_lulusim/test_b5_*.py` |
-| 四旋翼真动力学 | `Scene.add_quad` + `lulusim.tasks.QuadController`（悬停/航点闭环 helper，推力单位 N）；demo `python examples/quad_hover.py` | `tests_lulusim/test_quad.py` 12 例（main 13adaa2，悬停 2.42cm/航点 ≤0.50cm 实测） |
+| 四旋翼真动力学 | `Scene.add_quad` + `lulusim.tasks.QuadController`（悬停/航点闭环 helper，推力单位 N）；demo `python examples/quad_hover.py`（源码 clone 内） | `tests_lulusim/test_quad.py` 12 例（main 13adaa2，悬停 2.42cm/航点 ≤0.50cm 实测） |
 | 录制回放 | `sim.run(t, record="x.simrec")` → `lulusim.parse_simrec()` 逐帧读回 | 快照协议 v1.0-frozen |
 | 确定性 | 同机同版本同内核同种子 → 状态逐位可复现（SHA-256 比对，16 黄金场景） | `tests/determinism/REPORT.md` |
 | 实时可视化 | WS 推帧 + 浏览器 3D 页面（alpha） | `python -m lulusim.live` |

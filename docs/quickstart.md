@@ -1,7 +1,7 @@
 # Quickstart · 三条机器人路径（arm / car / drone）
 
 - **文档**：docs/quickstart.md · 产品与项目部 · 许清楚 · 2026-12-30（V1 首版）
-- **前提**：已完成 README「第 1 步」安装（`pip install lulusim`，或预发布 wheel）。
+- **前提**：已完成 README「第 1 步」安装（`pip install lulusim`，或预发布 wheel）。**§1/§2/§3 三段文档代码装包即可运行**；标出仓库路径的入口（本文 §4 的 `node spike/demo/serve.mjs`、§3 的 `python examples/quad_hover.py`）**需源码 clone**——这些目录不随 wheel 分发。
 - **诚实纪律**：**arm / car / drone 三段代码均逐字跑通**，预期输出为真实采集值（开发机 Win11 / Python 3.13 / mujoco 4.2.0 / 无独显；drone 段在 quad 合入 main（13adaa2）后已于 main 复跑，与隔离检出实测逐字一致）。
 
 ---
@@ -140,7 +140,7 @@ pos = [1.2, 1.004, 1.0]
 err(cm) = 0.42
 ```
 
-**平台自带 demo 一条命令**（含起飞/悬停/三航点全序列 + 自动判据打印，推荐先跑这个）：
+**平台自带 demo 一条命令**（含起飞/悬停/三航点全序列 + 自动判据打印；**源码 clone 内可用**，examples/ 不随 wheel 分发——装包用户用上方代码块即可）：
 
 ```bash
 python examples/quad_hover.py
@@ -189,7 +189,7 @@ node spike/demo/serve.mjs --with-live
 > 启动横幅判据：**三行 preset（so101/track/quad）全 ✔** = 一切正常（含「外部进程已在跑→标 external 直接复用」）；出现 **✗** → 看 §4.1。
 > 页面端口占用：`PORT=9002 node spike/demo/serve.mjs --with-live`（页面地址跟着 PORT 变）；**仿真后端端口（8675/8676/8677）冲突用 `LIVE_PRESETS` 改**，如 `LIVE_PRESETS=so101=8775,track=8776,quad=8777 node spike/demo/serve.mjs --with-live`。
 
-- **可选场景**：preset 选择器提供 **so101（机械臂）/ track（小车）/ quad（无人机）** 三个（serve 缺省 `so101=8675,track=8676,quad=8677`，main 6d743e7 起三选）。首帧实测参考（2026-12-30，verify_live 三选全量 36/36 PASS）：so101 scene/state 3/19ms、track 2/20ms、quad 4/14ms（**quad 冷进程首跑 open→state 两轮分别观测 194ms / 158ms，进程热后 14ms**——一次性冷编译开销，已单列监控项，非缺陷）。注意 **track 当前无 3D 几何体**——页面显示占位提示，小车位置与 5 通道灰度数值在传感器面板实时可见，这是设计行为不是 bug；quad 为全 primitive 渲染（零 GLB 依赖）。
+- **可选场景**：preset 选择器提供 **so101（机械臂）/ track（小车）/ quad（无人机）** 三个（serve 缺省 `so101=8675,track=8676,quad=8677`，main 6d743e7 起三选）。首帧实测参考（main 入库凭证 `spike/demo/results/live_report.json`，verify_live 三选全量 **36/36 PASS**，13:09Z 终验轮）：so101 scene/state 2/16ms、track 1/3ms、quad 3/158ms（**quad 该值即冷进程一次性开销，热后 14ms**——194/158→14ms 属冷编译监控项，非缺陷）。注意 **track 当前无 3D 几何体**——页面显示占位提示，小车位置与 5 通道灰度数值在传感器面板实时可见，这是设计行为不是 bug；quad 为全 primitive 渲染（零 GLB 依赖）。
 - **V1 页面边界**（如实告知）：可暂停/单步/倍速/重置 + 视角操作；**关节/轮速/无人机推力指令按钮 V1 不在页面上**——控制请走 Python API（本文 §1/§2/§3）；**paused/rate 为服务进程级全局态**（跨连接保留，契约 ARCH-RT-001 v0.1.3 §5.1 裁决；`reset` 不清 paused/rate，只复位物理态；页面按服务端真值校准显示）；每个 preset 一个服务进程；暂停期间服务端不推帧（靠 status 心跳同步）。
 - 首次启动 serve 会做预检：缺 GLB 机械臂显示不全，按提示补一次转换（三层提示都给同一补法，V1 不自动转换——分钟级任务不该藏在一条命令里）：
   `cd spike/asset-convert && python -m mjcf_convert ../../assets/vendor/robotstudio_so101 ./out_so101 --asset-id so101`（本机实测产出 17 个 GLB）。

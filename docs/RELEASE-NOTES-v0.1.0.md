@@ -51,7 +51,7 @@
 - `python -m lulusim.live --preset so101|track|quad --port 8675`：WS 推帧（scene/state）+ 8 条控制上行命令（pause/resume/step/reset/set_rate/set_ctrl/set_wheels/status），每条命令必回 `ack`。
 - 安全红线已过测试线复核：**只绑 127.0.0.1（非回环启动即拒）+ WS 握手 Origin 白名单（403 E_ORIGIN）**（93d72ad，QA 实测）；`/health` 可探活；端口占用友好报错（280a696）。
 - 浏览器 3D 页面（three.js 直渲）：`node spike/demo/serve.mjs --with-live` **一条命令起页面+自动拉起仿真服务（主体 c9f4ad6；三选缺省 so101=8675/track=8676/quad=8677 已合入 main 6d743e7）**。preset 自动发现（/health 带 presets 注册表，c7f25fb）；已在跑的后端标 external 直接复用；track 场景当前无 3D 几何体（占位提示+灰度面板，设计行为），quad 全 primitive 渲染零 GLB 依赖；页面上**关节/轮速/无人机推力指令按钮 V1 不做**，控制走 Python API；**paused/rate 为服务进程级全局态（契约 ARCH-RT-001 v0.1.3 §5.1 裁决，d44a4a2 已入 main；reset 不清 paused/rate），页面按服务端真值校准**。
-- 前端实测参考（2026-12-30）：真流页面 60 FPS、下行 ~59–60Hz、RTT 1–2ms（verify_live 三选全量 **36/36 PASS**，凭证 `spike/demo/results/live_report.json`，c56a4d3/42688c7；此前两选 31/31；外部隔离环境交叉复跑一致：so101 open→scene 3ms/state 15ms、track 7/8ms）。首帧 scene/state：so101 3/19ms、track 2/20ms、quad 4/14ms（quad 冷进程首跑 open→state 两轮分别观测 194ms / 158ms，进程热后 14ms——一次性冷编译，单列监控项）。口径：**视口为示意渲染，物理以引擎为准**。
+- 前端实测参考（2026-12-30）：真流页面 60 FPS、下行 ~59–60Hz、RTT 1–2ms（verify_live 三选全量 **36/36 PASS**，凭证 `spike/demo/results/live_report.json`，c56a4d3/42688c7；此前两选 31/31；外部隔离环境交叉复跑一致：so101 open→scene 3ms/state 15ms、track 7/8ms）。首帧 scene/state（13:09Z 终验轮，main 入库凭证 `spike/demo/results/live_report.json`）：so101 2/16ms、track 1/3ms、quad 3/158ms（该值即冷进程一次性冷编译，热后 14ms；冷读数两轮 194/158ms，单列监控项）。口径：**视口为示意渲染，物理以引擎为准**。
 
 ### 1.6 性能（引用制，产品部不加工）
 
