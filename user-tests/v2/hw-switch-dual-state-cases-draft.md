@@ -1,7 +1,9 @@
-# V2 拟真开关双态验收用例设计（草案 v0.1）— yan-api 外部用户视角
+# V2 拟真开关双态验收用例设计（草案 v0.3）— yan-api 外部用户视角
 
-- 状态：**初步草案 v0.2**（team-lead 16:26 令②；v0.2 按 16:25 开工令「filter-only
-  电机动态注入 = V2 第一批 / 任务板 #51」补 D 族并重划批次）
+- 状态：**定稿草案 v0.3**（v0.2 按 16:25 开工令补 D 族重划批次；**v0.3 吸收高见远
+  §7 三裁 cbe900f**：①`hw_errors` 占位名即终名、契约三形落定 ②filter 五通道口径
+  确认、`encoder_mount` 钉死为 C4 装位变体非第七通道 ③G0⇄X6 / C7 成对文，C7
+  追加「事件序列逐位回基线」断言维度——阻塞项 1/2 关闭，落码解锁）
 - 需求源：老板「硬件误差仿真可开关」= PRD FR-27 / WBS b9 / HW-NONIDEAL-SPEC-001 v0.1
 - 平台既有面（用例命名**对齐它、不自造**）：
   - `noise_hook`（`backends/{mujoco,simplecore}/backend._Session`，默认 None，
@@ -11,7 +13,13 @@
   - 既有判据 M1L-G-03（m1-library-acceptance.md L154）：默认关=比特级一致 /
     开=同种子可复现 / 开→关→重跑回基线（对偶负向）
 - 本稿定位：**用户侧（L5 外部学生）验收**，不测平台内部实现；平台侧单测归苏算子/艾皮安。
-  开关的最终 API 名待高见远把关；本稿用 `hw_errors=<dict|None>` 占位，落定后替换。
+- **开关 API 契约（高见远 cbe900f §7① 定名，非占位）**——落码按这三形写：
+  | 面 | 签名 | 用例用法 |
+  |---|---|---|
+  | 构造 | `Sim(scene, engine=…, hw_errors=None \| dict)` | OFF 态 = `hw_errors=None` |
+  | 查询 | `sim.hw_errors` → dict（生效值含默认展开） | G0/C1~C6 隔离性断言读它；G0 可直断 `hw_errors is None` 或生效值全默认 |
+  | 运行改 | `sim.set_hw_errors(**changes) → dict`；`set_hw_errors()` 全量复位 | C7 开→关往返用它表达；生效时机=下一 tick，**不回改已产出状态** |
+  未实现前未知键必 `NameNotFoundError` 带 available —— 与本稿红线 5「不引入 spec 外通道」天然咬合，落码时顺带断言一次（H 族：未知键报错话术含可用键列表）。
 
 ## 0. 开关语义与三态（先把「关」钉死再谈「开」）
 
@@ -29,6 +37,16 @@
 约定：同 seed、同一段 L5 控制脚本（自写 PD，不调平台增益）、步进数一致；
 所有观测走公开面（read_state/get_ctrl/snapshot/事件）。哈希用 snapshot 确定性口径
 （剔墙钟 engine_tick_ms）。
+
+**哈希键口径（落码前实测钉死，防「哈希含时间字段」假绿）**：`sim.snapshot()` 已
+`pop("engine_tick_ms")`，且 `sim.snapshot_with_diagnostics()` 才含墙钟——即确定性
+白名单**由平台自己维护**，我不再自选字段。本稿哈希 = `sha256(json.dumps(snapshot(),
+sort_keys=True, repr=False))`，逐帧链式（每步一个 hash，序列再 hash）而非只留末帧，
+这样 C7「事件序列逐位回基线」才有落点。[实测 main@7b6f3bb] snapshot 键集 =
+`type/seq/sim_time/qpos/qvel/xfrc/sensors/ctrl/events`；三 preset 事实：
+`so101`(mujoco, dt=0.005, nq=13, nv=12, ctrl=6, 首帧 ev=0)、
+`track`(simplecore, dt=0.005, nq=3, nv=4, ctrl=2, sensors=['gray'])、
+`quad`(mujoco, dt=0.002, nq=7, nv=6, ctrl=4)。
 
 ### G0 关态比特级一致（防回归基线）
 - 做法：冻结 V1（tag lulusim-v0.1.0-beta 后 main）跑三 preset（so101/track/quad）
@@ -70,10 +88,18 @@
 
 D 族同样每条带 OFF 对照 + 同 seed 双跑一致；τ/r 各取两档验证**单调性**（对齐红线 4）。
 
-### C7 复合态可复现 + 对偶归零（对齐 M1L-G-03）
+### C7 复合态可复现 + 对偶归零（对齐 M1L-G-03；与高见远 X6 成对文）
 - ON-full（全通道非零，seed 固定）跑两遍 → `hash_on1 == hash_on2`（同 seed 可复现）。
-- **对偶负向**：ON 跑完 → 切 OFF 重跑 → `hash == hash_v1`（开过再关必须回基线，
-  证明无残留状态污染；这是 M1L-G-03 明文判据）。
+- **对偶负向**：ON 跑完 → `sim.set_hw_errors()` 全量复位 → 重跑 → `hash == hash_v1`
+  （开过再关必须回基线，证明无残留状态污染；这是 M1L-G-03 明文判据）。
+- **C7b 事件序列维度（高见远 §7③ 追加，我采纳）**：ON 消耗若干步后切 OFF 重跑，
+  断言不止末态哈希——**逐帧 `events` 序列（kind/字段/条数/次序）也要逐位回基线**。
+  理由照他原话收下：事件序列对 **RNG 子流污染**比末态更敏感（ON 若占了平台公共
+  随机序，末态可能巧合相同而警告/接触事件流已错位），正好卡住「噪声/delay 采样须走
+  独立 RNG 子流」那条实现细节（细节归苏，验收面归我）。
+- **G0 ⇄ X6 / C7 ⇄ 状态残留的对偶关系**（可直引 §7③）：G0 封「浮点旁路末位泄漏」
+  （X6 承诺关闭态走代码短路、禁乘 0 加 0），C7 补封「RNG 子流未复位 / profile 引用
+  未清」——两条合起来才把老板「关=与今天发布版完全一致」钉死。
 
 ### A1~A3 双态下「同一算法」表现差异（老板真正要的叙事）
 > 这是本设计的核心交付：不是测“噪声存不存在”，是测“**同一个学生写的算法**，
@@ -106,13 +132,26 @@ D 族同样每条带 OFF 对照 + 同 seed 双跑一致；τ/r 各取两档验�
    只测“有差异”不测方向 = 空转断言（对齐 v1.8 S5）。
 5. 单位/量级以 HW-NONIDEAL-SPEC §1 为准，用例不引入 spec 外通道。
 
-## 3. 待明确（阻塞项，回 team-lead/苏算子）
-1. 开关最终 API：`hw_errors=dict` / `Sim(hw=...)` / preset 参数？（高见远 b9 把关后定，
-   本稿 `hw_errors` 是占位）。
-2. 「delay 之外的 filter」确切边界：spec 里 filter 类 = noise/量化/偏置/齿隙/死区，
-   delay 单列——C1~C6 已按此拆；若老板口径不同请纠正。
-3. ON-full 复合态是否有官方参数组合（默认套餐），还是用户自填？影响 A1~A3 表格列。
-4. 基线哈希锚：V1 三 preset 的 hash 由谁冻结（我可产出首轮，严国关复核签名）。
+## 3. 待明确（阻塞项状态）
+1. ~~开关最终 API~~ **已关闭**：高见远 cbe900f §7① 定名 `hw_errors`（构造/查询/
+   `set_hw_errors` 三形，见 §0 上表），我的占位名即终名，**落码零改名**。
+2. ~~「delay 之外的 filter」确切边界~~ **已关闭**：§7② 确认 noise/量化/偏置/齿隙/
+   死区五通道 + delay 独立 = spec §1 全表；`encoder_mount` **不是第七通道**，是 C4
+   偏置的**装位变体维度**（我 C4 行原写法已被裁定为对，零处需改）。
+3. ⏳ **D 族通道名**：`lag_tau_s / rate_limit` 仍是**我这侧占位**——§7② 只裁了
+   spec §1 既有六通道，**电机动态注入（一阶 τ / 限幅 r）不在六通道表内**，属任务板
+   #51 苏算子参数面草案新增项。落码前须以 #51 定稿名替换，若 #51 最终不引入这两键，
+   D1/D2 退化为「用现有 `set_ctrl` 上游套一层一阶/限幅」的**用户侧模拟版**（仍可作为
+   算法影响面曲线，但不再算平台通道验收）——这条差异我要在开工前跟苏确认，不留模糊。
+4. ⏳ ON-full 复合态是否有官方参数组合（默认套餐），还是用户自填？影响 A1~A3 表格列。
+5. ✅ 基线哈希锚：**归我产出首轮**（G0 脚本随落码跑三 preset），严国关复核签名；
+   anchor SHA 写进 `evidence_hwswitch/manifest.json` 的 `tested_commit`。
+6. ⏳ **本批（第一批）实际可测面**：三形定名 ≠ 已实现。[实测 main@7b6f3bb]
+   `Sim.__init__` 签名仍无 `hw_errors`、`Sim` 无 `set_hw_errors`/`hw_errors` 属性，
+   全库 grep 只在 `docs/v2-editor-arch-review.md` 命中 → **契约先行、实现未落地**。
+   故 G0 可以现在就跑（关态=当前行为，V1 基线自证），C/D 族必须等实现合入 main 才能跑，
+   落码脚本按「G0 段先出数、C/D 段遇 `TypeError: unexpected keyword 'hw_errors'`
+   即记 BLOCKED-NOT-IMPLEMENTED 并留原始 traceback」写，不许静默跳过。
 
 ## 4. 落地形态（正式化时）
 - 脚本：`user-tests/v2/hw_switch_dual_state.py`（本稿先设计，落码待开关 API 定稿）
