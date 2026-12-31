@@ -88,7 +88,7 @@
 2. **硬件非理想参数包（FR-27）未交付**：噪声注入点已预留（`noise_hook`，默认 None，与基线比特级一致），参数包本体在 b9/b10（M1b/M1c）。
 3. **圈数/完赛判定 API 未落地**（B3）：需按弧长自解缠绕，参考 `spike/simplecore/demo_line_follow.py` 圈数逻辑。
 4. **B14 运行时场景编辑不完整**：backend 层 `edit_scene` 已起步，Sim 门面与 set_option 在 b6（进行中）；GUI 拖拽依赖它。
-5. **实时服务为 alpha**：单进程多客户端、无鉴权（靠回环+Origin 兜底）；一条命令 `--with-live` 已合入 main（c9f4ad6，隔离复跑凭证齐）；页面 V1 无关节/轮速/无人机推力指令按钮（控制走 Python API）、**paused/rate 进程级全局态（契约 v0.1.3 §5.1，含 reset 不清 paused/rate）**、track 无 3D 几何（占位+灰度面板）；GLB 需先跑一次转换器（serve.mjs 三层提示给补法，V1 不自动转换）。
+5. **实时服务为 alpha**：单进程多客户端、无鉴权（靠回环+Origin 兜底）；一条命令 `--with-live` 已合入 main（c9f4ad6，隔离复跑凭证齐）；页面 V1 无关节/轮速/无人机推力指令按钮（控制走 Python API）、**paused/rate 进程级全局态（契约 v0.1.3 §5.1，含 reset 不清 paused/rate）**、track 无 3D 几何（占位+灰度面板）；GLB 需先跑一次转换器（serve.mjs 三层提示给补法，V1 不自动转换）；**ctrl 超域静默截断无告警（API-033 终裁①，契约 v0.1.4 §2.2 显式例外）**——`set_ctrl` 请求超出 ctrlrange（如 quad 推力 >6N）时引擎按边界截断且**不产生 event**，校验请读回生效值：`state.ctrl` / `robot.get_ctrl()` 与请求值的差即证据（quad 悬停单电机 ≈2.011N，0..6N 域）。
 6. **URDF 导入为 spike 形态**：`spike/asset-convert`（mjcf_convert）已工程化验证，但**产品化导入向导 = FR-24（M2）**；V1 用户拿到的是包内预置资产 + Scene JSON。
 7. **曲线/回放工具面窄（B5）**：V1 有 `.simrec` 逐帧读 API，无内置绘图；曲线面板属 M2 GUI。
 8. **四旋翼混控符号/坐标系（B13）**：V1 对外查询面 = `QuadController.verify_against()`（actuator_names/4×4 混控矩阵/参数/质量/悬停前馈，l5-api-draft v0.9 口径）；`get_mixer` 不承诺；B13 完整文档化与 T3 复测在测试线进行中（QA-M1-LIB-001 C 组）。
