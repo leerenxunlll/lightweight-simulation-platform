@@ -90,5 +90,32 @@
     "trigger": "任何改动 lulusim/ 包内容的合入进 main（含 hw_errors 实现批——预计首个触发者）",
     "action": "复跑 python user-tests/v2/hw_g0_baseline.py（LULUSIM_ROOT=新tip）→ 新链哈希与三链比对：C/D 族合入后 OFF 态哈希必须仍 == 本三链，否则 G0 红 = X6 未兑现（高见远 §7③ 对偶）；比对通过则更新 tested_commit 并重走严签名",
     "expected_first_trigger_by": "艾皮安 hw_errors 落码批（OFF 路径按 X6 代码短路，哈希不应变）"
+  },
+  "commit_ledger_correction": {
+    "discipline": "高见远 git 纪律（commit message 只写已验证落盘之物）自查更正笔，追加式不改史",
+    "findings": [
+      {
+        "commit": "026e8ff",
+        "msg_said": "仅 docs(m1) API-034 勘误",
+        "actually_also_landed": [
+          "user-tests/v2/hw_g0_baseline.py",
+          "evidence_hwswitch/G0_so101|track|quad.json",
+          "H0_contract.json",
+          "result_json.json（G0 首轮 7 件系 git add -A 扫入，message 未声明=说了没做之反型:做了没说）"
+        ]
+      },
+      {
+        "commit": "8f93aea",
+        "msg_said": "G0首轮落盘+H0+H1护栏锚+manifest",
+        "actually_landed": "仅 manifest.json（G0/H0 已在 026e8ff、H1 在 74024cb=凭证声称了未发生的事）"
+      },
+      {
+        "commit": "74024cb",
+        "msg_said": "H1护栏锚落盘+manifest更新",
+        "actually_landed": "H1_guard_anchor.json+manifest+result_json（基本吻合，result_json 未点名属小偏差）"
+      }
+    ],
+    "impact": "零——文件内容/哈希链不受影响，严国关 f56a4a5 复核对象是文件现值非提交归属；本键即准确归属表，后续引用以本键为准",
+    "prevent": "落码批起：每次 commit 前 git status --short + git diff --cached --stat 对一眼，message 覆盖面=暂存区实际面；证据落盘与文档改动分笔 add 分笔写"
   }
 }
