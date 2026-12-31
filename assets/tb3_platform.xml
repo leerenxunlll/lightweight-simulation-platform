@@ -1,0 +1,122 @@
+<mujoco model="tb3">
+  <!-- ================================================================
+  lulusim TurtleBot3 Burger 资产（0-B 换脸小车 · 1/2 出口 · MuJoCo 真动力学）
+  ----------------------------------------------------------------
+  来源：ROBOTIS-GIT/turtlebot3 @328f6c97（Apache-2.0，LICENSE 随 vendor 收录）
+    turtlebot3_description/urdf/turtlebot3_burger.urdf + 4 STL，
+    经 spike/asset-convert/port_urdf.py 端口（7 条 URDF→MJCF 闸门实测，
+    评审单 output/v2-0b-face-swap-review.md）。
+  平台化调整（相对端口产物）：
+    - mesh 改相对 meshdir（vendor 布局，同 so101 范式）；STL 是 mm 单位，
+      scale="0.001 0.001 0.001" 必须保留（URDF 同款）；
+    - visual/collision 收进 default class（group 2/3，A5 可见性口径同 so101）；
+    - 执行器/接触参数是**标定基线**（非终态）——travel 位移判据已过
+      （spike 实测 0.4953m/2s），动力学精标（轮速非物理、沉降偏深）随
+      1/6 批与 AC 复跑一起收（评审单第六节待办表）；
+    - freejoint 挂 base_footprint（顶层，实测硬约束）；caster 换贴地零摩擦球
+      + 底盘盒 exclude 接地（URDF→MJCF 万向轮语义差，闸门 5）。
+  许可：Apache-2.0（vendor/ROBOTIS-GIT/turtlebot3/LICENSE 就地判定）。
+  重力：整车必须受重力（轮子靠正压抓地）——Scene.add_robot 时须传
+    params={"gravcomp": False}，同 quad 教训（臂链 gravcomp=1 对车=悬空自由落体）。
+  ================================================================ -->
+  <option timestep="0.001" integrator="implicitfast" solver="Newton"
+          iterations="50" tolerance="1e-8"/>
+  <compiler angle="radian" meshdir="vendor/ROBOTIS-GIT/turtlebot3/meshes"
+            fusestatic="false"/>
+
+  <default>
+    <geom solref="0.002 1" solimp="0.99 0.999 0.0001"/>
+    <mesh scale="0.001 0.001 0.001"/>
+    <default class="tb3">
+      <default class="visual">
+        <geom type="mesh" group="2" contype="0" conaffinity="0"/>
+      </default>
+      <default class="collision">
+        <geom group="3"/>
+      </default>
+    </default>
+  </default>
+
+  <asset>
+    <!-- STL 为 mm 单位，scale 0.001 必须逐个显式给（default mesh 仅确证支持
+         maxhullvert，scale 是否入 default 未实测——不赌，显式写死） -->
+    <mesh name="burger_base" file="bases/burger_base.stl"
+          scale="0.001 0.001 0.001"/>
+    <mesh name="left_tire" file="wheels/left_tire.stl"
+          scale="0.001 0.001 0.001"/>
+    <mesh name="right_tire" file="wheels/right_tire.stl"
+          scale="0.001 0.001 0.001"/>
+    <mesh name="lds" file="sensors/lds.stl" scale="0.001 0.001 0.001"/>
+  </asset>
+
+  <worldbody>
+    <body name="base_footprint" childclass="tb3">
+      <freejoint name="base_free"/>
+      <body name="base_link" pos="0 0 0.010">
+        <inertial pos="0 0 0" mass="0.82573504"
+          fullinertia="2.2124416e-03 2.1193702e-03 2.0064271e-03 -1.2294101e-05 3.4938785e-05 -5.0120904e-06"/>
+        <!-- 底盘碰撞盒：URDF box 全尺寸→半长除2；接地由 exclude 过滤（闸门5） -->
+        <geom class="collision" type="box" size="0.0700 0.0700 0.0715"
+              pos="-0.032 0 0.070"/>
+        <geom class="visual" mesh="burger_base" pos="-0.032 0 0"
+              rgba="0.4 0.4 0.4 1"/>
+        <body name="wheel_left_link" pos="0 0.08 0.023" euler="-1.5708 0 0">
+          <joint name="wheel_left_joint" type="hinge" axis="0 0 1"
+                 damping="0.05" frictionloss="0.005"/>
+          <inertial pos="0 0 0" mass="0.028498940"
+            fullinertia="1.1175580e-05 1.1192413e-05 2.0712558e-05 -4.2369783e-11 -5.9381719e-09 -1.4400107e-11"/>
+          <!-- 轮摩擦三分量=[滑动,滚动,扭转]（闸门7 实测：rolling 给 0.3 会锁死小力矩） -->
+          <geom class="collision" type="cylinder" size="0.033 0.009"
+                friction="1.0 0.0005 0.0005"/>
+          <geom class="visual" mesh="left_tire" euler="1.5708 0 0"
+                rgba="0.3 0.3 0.3 1"/>
+        </body>
+        <body name="wheel_right_link" pos="0 -0.080 0.023" euler="-1.5708 0 0">
+          <joint name="wheel_right_joint" type="hinge" axis="0 0 1"
+                 damping="0.05" frictionloss="0.005"/>
+          <inertial pos="0 0 0" mass="0.028498940"
+            fullinertia="1.1175580e-05 1.1192413e-05 2.0712558e-05 -4.2369783e-11 -5.9381719e-09 -1.4400107e-11"/>
+          <geom class="collision" type="cylinder" size="0.033 0.009"
+                friction="1.0 0.0005 0.0005"/>
+          <geom class="visual" mesh="right_tire" euler="1.5708 0 0"
+                rgba="0.3 0.3 0.3 1"/>
+        </body>
+        <body name="caster_back_link" pos="-0.081 0 -0.004" euler="-1.5708 0 0">
+          <inertial pos="0 0 0" mass="0.005"
+            fullinertia="0.001 0.001 0.001 0 0 0"/>
+          <!-- 万向轮：URDF 盒→贴地零摩擦球（半径=link 离地高度，闸门5） -->
+          <geom class="collision" type="sphere" size="0.006"
+                friction="0 0 0"/>
+        </body>
+        <body name="imu_link" pos="-0.032 0 0.068"/>
+        <body name="base_scan" pos="-0.032 0 0.172">
+          <inertial pos="0 0 0" mass="0.114"
+            fullinertia="0.001 0.001 0.001 0 0 0"/>
+          <geom class="collision" type="cylinder" size="0.055 0.0158"
+                pos="0.015 0 -0.0065"/>
+          <geom class="visual" mesh="lds" rgba="0.3 0.3 0.3 1"/>
+          <!-- lidar 出光 site（后续 scan 传感器挂载点，参考 so101 tcp 做法） -->
+          <site name="scan_frame" group="3" pos="0.015 0 -0.0065"
+                quat="1 0 0 0" size="0.003"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <contact>
+    <!-- 底盘盒不参与接地（URDF 靠 Gazebo disable_collisions 等价物，闸门5） -->
+    <exclude body1="base_link" body2="world"/>
+  </contact>
+
+  <actuator>
+    <!-- 标定基线量程（闸门7：0.5 N·m 对 2.85e-2kg 轮=5000rad/s 空转飞车） -->
+    <motor class="tb3" name="wheel_left" joint="wheel_left_joint" gear="1"
+           ctrlrange="-0.2 0.2"/>
+    <motor class="tb3" name="wheel_right" joint="wheel_right_joint" gear="1"
+           ctrlrange="-0.2 0.2"/>
+  </actuator>
+
+  <keyframe>
+    <key name="home" qpos="0 0 0.010 1 0 0 0 0 0" ctrl="0 0"/>
+  </keyframe>
+</mujoco>

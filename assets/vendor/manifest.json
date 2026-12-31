@@ -1375,6 +1375,51 @@
         "match": true,
         "sha256": "5c132b0390d8eb81e6956bee4ccd97785af6fd067922e04dac259fd10ae18f17"
       }
+    ],
+    "ROBOTIS-GIT/turtlebot3": [
+      {
+        "file": "LICENSE",
+        "bytes": 11563,
+        "expected": 11563,
+        "match": true,
+        "sha256": "ac8793d277f1a08231d10e1b2ebaabb0598bd5561cfc21f97648656b416d901e"
+      },
+      {
+        "file": "meshes/bases/burger_base.stl",
+        "bytes": 4826284,
+        "expected": 4826284,
+        "match": true,
+        "sha256": "7d7f3329a437b43bbcbbec59f9a2d1df1d88b59c3882c543d979baf73670f025"
+      },
+      {
+        "file": "meshes/sensors/lds.stl",
+        "bytes": 728384,
+        "expected": 728384,
+        "match": true,
+        "sha256": "98f0bd7046159f83caab9509293112ef13534368535669124b91b5114c3132f6"
+      },
+      {
+        "file": "meshes/wheels/left_tire.stl",
+        "bytes": 1083684,
+        "expected": 1083684,
+        "match": true,
+        "sha256": "578c9452ee51c2f71e5e6723b503d784e58a6ac317fa53ee308e645f204c8d6a"
+      },
+      {
+        "file": "meshes/wheels/right_tire.stl",
+        "bytes": 1083684,
+        "expected": 1083684,
+        "match": true,
+        "sha256": "407aaf271ba7051c6186b220e1dc36b2a6eca688fced66a3347f49747b684596"
+      }
     ]
+  },
+  "repos": {
+    "ROBOTIS-GIT/turtlebot3": {
+      "repo": "https://github.com/ROBOTIS-GIT/turtlebot3",
+      "commit": "328f6c97d369e60ee237a49ee5362946e169954b",
+      "license": "Apache-2.0",
+      "note": "0-B 换脸小车；URDF→MJCF 端口见 spike/asset-convert/port_urdf.py，评审单 output/v2-0b-face-swap-review.md"
+    }
   }
 }
