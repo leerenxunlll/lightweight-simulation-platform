@@ -1,0 +1,102 @@
+{
+  "case": "QA-UI-STRICT-001",
+  "base": "http://127.0.0.1:8911",
+  "rev": "origin/main",
+  "tested_commit": "9de3ed1",
+  "results": [
+    {
+      "page": "/hero.html",
+      "gate": "C0-载体身份",
+      "status": "PASS",
+      "detail": "served sha=144df4368a6a73bc vs origin/main blob=144df4368a6a73bc（DOM 序列化与源 blob 不逐字等长属预期差异时降级人工注记）"
+    },
+    {
+      "page": "/hero.html",
+      "gate": "U1-溢出",
+      "status": "FAIL",
+      "detail": "裁切:SPAN# 沿赛道循迹跑圈，5 通道传感器读数 | 裁切:SPAN# 真动力学悬停，13 基本体零 GLB"
+    },
+    {
+      "page": "/hero.html",
+      "gate": "U2-遮挡",
+      "status": "PASS",
+      "detail": "关键可交互件中心点无遮挡"
+    },
+    {
+      "page": "/hero.html",
+      "gate": "U3-术语占位",
+      "status": "FAIL",
+      "detail": "aria 含「占位」: 自导入机器人命名（占位） | title 含「占位」: 真实写入等资产注册面（波 1 依赖），改样先占位"
+    },
+    {
+      "page": "/hero.html",
+      "gate": "U4-控制台",
+      "status": "PASS",
+      "detail": "无 console error/pageerror"
+    },
+    {
+      "page": "/hero.html",
+      "gate": "U4-网络",
+      "status": "PASS",
+      "detail": "无 requestfailed"
+    },
+    {
+      "page": "/hero.html",
+      "gate": "U5-空框",
+      "status": "PASS",
+      "detail": "无定尺寸空卡"
+    },
+    {
+      "page": "hero.html",
+      "gate": "U6-拖放态",
+      "status": "PASS",
+      "detail": "拖放链已注入，截图人核落位"
+    },
+    {
+      "page": "/live.html",
+      "gate": "C0-载体身份",
+      "status": "PASS",
+      "detail": "served sha=3a93f8d2a93ead60 vs origin/main blob=3a93f8d2a93ead60（DOM 序列化与源 blob 不逐字等长属预期差异时降级人工注记）"
+    },
+    {
+      "page": "/live.html",
+      "gate": "U1-溢出",
+      "status": "PASS",
+      "detail": "无横向溢出/越界/裁切"
+    },
+    {
+      "page": "/live.html",
+      "gate": "U2-遮挡",
+      "status": "PASS",
+      "detail": "关键可交互件中心点无遮挡"
+    },
+    {
+      "page": "/live.html",
+      "gate": "U3-术语占位",
+      "status": "PASS",
+      "detail": "禁词/占位/脏文案零命中"
+    },
+    {
+      "page": "/live.html",
+      "gate": "U4-控制台",
+      "status": "PASS",
+      "detail": "无 console error/pageerror"
+    },
+    {
+      "page": "/live.html",
+      "gate": "U4-网络",
+      "status": "PASS",
+      "detail": "无 requestfailed"
+    },
+    {
+      "page": "/live.html",
+      "gate": "U5-空框",
+      "status": "PASS",
+      "detail": "无定尺寸空卡"
+    }
+  ],
+  "summary": {
+    "total": 15,
+    "FAIL": 2
+  }
+}
