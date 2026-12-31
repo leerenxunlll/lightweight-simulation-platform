@@ -1,0 +1,40 @@
+{
+  "id": "A0",
+  "name": "scope 值域口径一致性（代码 / l5 文档 / 裁决单措辞）",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "A0.1 代码值域与 l5 文档值域一致",
+      "pass": true,
+      "detail": "doc=['robot', 'robot_scene', 'scene'] code=['robot', 'robot_scene', 'scene']"
+    },
+    {
+      "name": "A0.2 文档已载明「归因按 geom 所属 body 名前缀」（艾皮安更正口径入册）",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "facts": {
+    "l5_doc_line": "docs/l5-api-draft.md:177:| `contact_pairs(include_scene=True)` | 当前接触对 `[{g1,g2,dist_m,penetration,scope}]`；**scope 三分类归因**（API-031）：`\"robot\"`=本体↔本体 / `\"robot_scene\"`=本体↔场景 / `\"scene\"`=与本机器人无关的场景静止对；归因按 geom **所属 body 名**前缀（无名 geom 的坑：引擎自动名 \"geom32\" 不代表场景件）。`include_scene=False` 只返回机器人相关对 |",
+    "doc_scope_codes": [
+      "robot",
+      "robot_scene",
+      "scene"
+    ],
+    "code_scope_codes": [
+      "robot",
+      "robot_scene",
+      "scene"
+    ],
+    "verdict_note": "裁决单原稿措辞 robot_robot/scene_scene，落码与 l5 文档统一为 robot/scene —— 属文档对齐落码，非缺陷；对外口径以 l5 为准"
+  },
+  "elapsed_s": 0.206,
+  "commit_sha": "45050b399c12e6dc945bb5b0c6e5f164c30ca8d4",
+  "tested_commit": "4ab04bd42a6b2d129b59a46676aab8fe4e0ce343",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}

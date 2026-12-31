@@ -1,0 +1,65 @@
+{
+  "id": "A1",
+  "name": "污染场景 scope 三档归因 + worst_robot_m 分离",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "A1.1 每对都带 scope 且值域合法",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A1.2 scene 档穿透对存在（污染确实注入成功）",
+      "pass": true,
+      "detail": "scene_pen=5"
+    },
+    {
+      "name": "A1.3 worst_robot_m == 机器人相关对最差值（独立复算一致）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A1.4 worst_m 被 scene 对污染、worst_robot_m 不受（判据分离生效）",
+      "pass": true,
+      "detail": "all=-0.04600 robot=-0.00893"
+    },
+    {
+      "name": "A1.5 worst_robot_m == include_scene=False 的 worst_m（两路自洽）",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "facts": {
+    "n_contacts": 25,
+    "scope_dist_all": {
+      "scene": 5,
+      "robot_scene": 20
+    },
+    "scope_dist_all_pen": {
+      "scene": 5,
+      "robot_scene": 20
+    },
+    "worst_m": -0.046,
+    "worst_robot_m": -0.008933,
+    "n_pen_all": 25,
+    "n_pen_robot_only": 20,
+    "worst_m_robot_only_view": -0.008933,
+    "keys_top": [
+      "n_contacts",
+      "n_penetrations",
+      "worst_m",
+      "worst_robot_m"
+    ],
+    "recomputed_worst_scene": -0.046,
+    "recomputed_worst_robot": -0.008933
+  },
+  "elapsed_s": 0.286,
+  "commit_sha": "45050b399c12e6dc945bb5b0c6e5f164c30ca8d4",
+  "tested_commit": "4ab04bd42a6b2d129b59a46676aab8fe4e0ce343",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}

@@ -1,0 +1,252 @@
+{
+  "id": "API-034",
+  "title": "preset so101 开箱第一屏 夹爪↔方块 固有穿透致 safe_descend 恒 blocked",
+  "severity_candidate": "ux / P2（demo preset 不可直接用）",
+  "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031 裁决单复测副产物",
+  "distinct_from": "API-031（已修复，归因污染）——本笔为 preset 资产初始布局缺陷",
+  "P1_first_screen": {
+    "n_contacts": 24,
+    "n_penetrations": 24,
+    "n_pen_robot_related": 20,
+    "n_pen_scene": 4,
+    "n_pen_arm_vs_cube": 20,
+    "worst_m": -0.005796,
+    "worst_robot_m": -0.005796
+  },
+  "P2_overlap_depth_mm": {
+    "count": 20,
+    "max_mm": 5.7956,
+    "median_mm": 0.826,
+    "min_mm": 0.0389,
+    "pairs": [
+      [
+        "cube_geom",
+        "geom44",
+        -5.796
+      ],
+      [
+        "cube_geom",
+        "geom44",
+        -5.58
+      ],
+      [
+        "arm/moving_jaw_box3",
+        "cube_geom",
+        -3.37
+      ],
+      [
+        "arm/moving_jaw_box3",
+        "cube_geom",
+        -2.949
+      ],
+      [
+        "arm/moving_jaw_box2",
+        "cube_geom",
+        -2.256
+      ],
+      [
+        "arm/moving_jaw_box2",
+        "cube_geom",
+        -1.975
+      ]
+    ]
+  },
+  "P3_geometry": {
+    "tcp_home": [
+      0.2073,
+      0.0116,
+      0.4104
+    ],
+    "cube_center": [
+      0.2073,
+      0.0116,
+      0.42
+    ],
+    "dz_tcp_minus_cube": -0.0096,
+    "cube_side": 0.04,
+    "table_top": 0.4,
+    "note": "cube 中心 z=0.42（台面顶+半棱），home TCP z≈0.41 → 夹爪指区间与方块重合"
+  },
+  "P1_verdict": "CONFIRMED",
+  "P4_descend_trials": {
+    "under_dz-0.03": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 27
+    },
+    "side6cm_dz-0.03": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 29
+    },
+    "y15cm_dz-0.03": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 27
+    },
+    "under_dz-0.05": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 30
+    },
+    "side6cm_dz-0.05": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 31
+    },
+    "y15cm_dz-0.05": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 28
+    },
+    "under_dz-0.08": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 37
+    },
+    "side6cm_dz-0.08": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 36
+    },
+    "y15cm_dz-0.08": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 33
+    },
+    "under_dz-0.12": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 42
+    },
+    "side6cm_dz-0.12": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 43
+    },
+    "y15cm_dz-0.12": {
+      "blocked": true,
+      "safe": true,
+      "first_index": 0,
+      "first_t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_mm": -0.829,
+      "n_pen": 36
+    }
+  },
+  "P4_summary": {
+    "n_trials": 12,
+    "n_blocked": 12,
+    "all_at_index0": true,
+    "all_arm_vs_cube": true
+  },
+  "P5_control_move_cube_12cm": {
+    "home_tcp": [
+      0.2073,
+      0.0116,
+      0.4104
+    ],
+    "table_top": 0.4,
+    "tcp_clearance_m": 0.0104,
+    "n_pen_first_screen_robot_related": 0,
+    "n_pen_arm_vs_cube": 0,
+    "descend_blocked": true,
+    "descend_safe": true,
+    "first_index": 6,
+    "first_t": 0.1,
+    "g1": "table_geom",
+    "g2": "geom32",
+    "first_pair_scope": "robot_scene"
+  },
+  "P5b_unnamed_geom_attribution": {
+    "count_named_like_engine_default": 30,
+    "sample": [
+      [
+        2,
+        "",
+        "arm/base"
+      ],
+      [
+        3,
+        "",
+        "arm/base"
+      ],
+      [
+        4,
+        "",
+        "arm/base"
+      ],
+      [
+        5,
+        "",
+        "arm/base"
+      ]
+    ],
+    "note": "引擎默认名 geomNN 的碰撞体，其 body 名为 arm/*，归因走 body 名前缀才正确——按 geom 名判会全部误归 scene"
+  },
+  "P5_verdict": "ROOT-CAUSE-CONFIRMED: preset 面 12/12 目标 blocked 全落 index=0/t=0.0（起始位形自身穿透）；方块移开 12cm 后同参场景 robot 档穿透归 0，blocked 转为 index=6/t=0.1（路径中途真碰台面，属正确物理）",
+  "conclusion": "API-031 修复有效：blocked_at 归因已从 table↔cube 场景静止对更正为真实 robot_scene 对，且无名 geom（geom32/geom44）经 body 链正确归到 arm/*。但 demo preset so101 把方块放在 home TCP 正下方（live.py L654，z=0.42 而 home TCP z≈0.4104）→ 夹爪↔方块开箱即固有穿透 20 对（最大 5.796mm），使 safe_descend 对任意目标恒 blocked（first_hit 恒 index=0/t=0.0），演示/教学面不可用；建议 preset 放置点改为夹爪可接近位置，或 home 位形先抬腕（并注意 home TCP 距台面顶余量仅 ~1.0cm）。"
+}

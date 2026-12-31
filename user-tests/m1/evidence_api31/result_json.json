@@ -1,0 +1,731 @@
+{
+  "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2",
+  "summary": {
+    "pass": 11,
+    "total": 11,
+    "verdict": "ALL-PASS"
+  },
+  "results": [
+    {
+      "id": "A0",
+      "name": "scope 值域口径一致性（代码 / l5 文档 / 裁决单措辞）",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "A0.1 代码值域与 l5 文档值域一致",
+          "pass": true,
+          "detail": "doc=['robot', 'robot_scene', 'scene'] code=['robot', 'robot_scene', 'scene']"
+        },
+        {
+          "name": "A0.2 文档已载明「归因按 geom 所属 body 名前缀」（艾皮安更正口径入册）",
+          "pass": true,
+          "detail": ""
+        }
+      ],
+      "facts": {
+        "l5_doc_line": "docs/l5-api-draft.md:177:| `contact_pairs(include_scene=True)` | 当前接触对 `[{g1,g2,dist_m,penetration,scope}]`；**scope 三分类归因**（API-031）：`\"robot\"`=本体↔本体 / `\"robot_scene\"`=本体↔场景 / `\"scene\"`=与本机器人无关的场景静止对；归因按 geom **所属 body 名**前缀（无名 geom 的坑：引擎自动名 \"geom32\" 不代表场景件）。`include_scene=False` 只返回机器人相关对 |",
+        "doc_scope_codes": [
+          "robot",
+          "robot_scene",
+          "scene"
+        ],
+        "code_scope_codes": [
+          "robot",
+          "robot_scene",
+          "scene"
+        ],
+        "verdict_note": "裁决单原稿措辞 robot_robot/scene_scene，落码与 l5 文档统一为 robot/scene —— 属文档对齐落码，非缺陷；对外口径以 l5 为准"
+      },
+      "elapsed_s": 0.192,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    },
+    {
+      "id": "A1",
+      "name": "污染场景 scope 三档归因 + worst_robot_m 分离",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "A1.1 每对都带 scope 且值域合法",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A1.2 scene 档穿透对存在（污染确实注入成功）",
+          "pass": true,
+          "detail": "scene_pen=5"
+        },
+        {
+          "name": "A1.3 worst_robot_m == 机器人相关对最差值（独立复算一致）",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A1.4 worst_m 被 scene 对污染、worst_robot_m 不受（判据分离生效）",
+          "pass": true,
+          "detail": "all=-0.04600 robot=-0.00893"
+        },
+        {
+          "name": "A1.5 worst_robot_m == include_scene=False 的 worst_m（两路自洽）",
+          "pass": true,
+          "detail": ""
+        }
+      ],
+      "facts": {
+        "n_contacts": 25,
+        "scope_dist_all": {
+          "scene": 5,
+          "robot_scene": 20
+        },
+        "scope_dist_all_pen": {
+          "scene": 5,
+          "robot_scene": 20
+        },
+        "worst_m": -0.046,
+        "worst_robot_m": -0.008933,
+        "n_pen_all": 25,
+        "n_pen_robot_only": 20,
+        "worst_m_robot_only_view": -0.008933,
+        "keys_top": [
+          "n_contacts",
+          "n_penetrations",
+          "worst_m",
+          "worst_robot_m"
+        ],
+        "recomputed_worst_scene": -0.046,
+        "recomputed_worst_robot": -0.008933
+      },
+      "elapsed_s": 0.298,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    },
+    {
+      "id": "A2",
+      "name": "include_scene=False → 场景↔场景静止对归零（数量守恒）",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "A2.1 include_scene=False 不含 scene 档对",
+          "pass": true,
+          "detail": "got=['robot_scene']"
+        },
+        {
+          "name": "A2.2 scene 档对全部剔除（数量守恒，不是清空）",
+          "pass": true,
+          "detail": "25 - 5 = 20"
+        },
+        {
+          "name": "A2.3 机器人相关对仍保留",
+          "pass": true,
+          "detail": "n=20"
+        },
+        {
+          "name": "A2.4 场景穿透污染在 include_scene=False 下归零或只剩本体相关对",
+          "pass": true,
+          "detail": ""
+        }
+      ],
+      "facts": {
+        "n_full": 25,
+        "n_false": 20,
+        "scope_dist_full": {
+          "scene": 5,
+          "robot_scene": 20
+        },
+        "scope_dist_false": {
+          "robot_scene": 20
+        },
+        "scene_pairs_dropped": 5,
+        "n_pen_false": 20
+      },
+      "elapsed_s": 0.129,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    },
+    {
+      "id": "A3",
+      "name": "门面透传 + 默认口径兼容 + check_self_collision 读无副作用",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "A3.1 默认参数口径保持 include_scene=True（向后兼容）",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A3.2 penetration_report 顶层含 worst_robot_m",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A3.3 check_self_collision 同样带 worst_robot_m + pairs.scope",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A3.4 check_self_collision 读无副作用（qpos 零漂移，B4 契约）",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A3.5 include_scene=True 比 False 多出 scene 档对（透传生效）",
+          "pass": true,
+          "detail": "25 vs 20"
+        }
+      ],
+      "facts": {
+        "default_eq_true_ncontacts": true,
+        "default_eq_true_worst": true,
+        "facade_sig_has_kw": true,
+        "selfcol_keys": [
+          "n_contacts",
+          "n_penetrations",
+          "worst_m",
+          "worst_robot_m"
+        ],
+        "selfcol_worst_m": -0.046,
+        "selfcol_worst_robot_m": -0.008933,
+        "selfcol_scope_dist": {
+          "scene": 5,
+          "robot_scene": 20
+        },
+        "qpos_drift_max": 0.0
+      },
+      "elapsed_s": 0.14,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    },
+    {
+      "id": "A4",
+      "name": "sweep_penetration 只计机器人相关对（scene 对不再归因运动）",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "A4.1 sweep 每对/first_hit 带 scope 键",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A4.2 sweep 结果无 scene 档对（场景静止对不归因给运动）",
+          "pass": true,
+          "detail": "scopes=['robot_scene']"
+        },
+        {
+          "name": "A4.3 samples<2 显式 ValueError（不静默）",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A4.4 对照成立：全量报告确有 scene 穿透对（证明 A4.2 是真过滤非无数据）",
+          "pass": true,
+          "detail": "scene_pen=5"
+        }
+      ],
+      "facts": {
+        "keys_used": [
+          "shoulder_pan",
+          "shoulder_lift",
+          "elbow_flex"
+        ],
+        "samples": 61,
+        "n_pen": 11,
+        "worst_m": -0.018684,
+        "pair_scopes": [
+          "robot_scene"
+        ],
+        "first_hit": {
+          "index": 0,
+          "t": 0.0,
+          "g1": "arm/fixed_jaw_sph_tip1",
+          "g2": "gripper_knife_geom",
+          "dist_m": -0.0008292787096147475,
+          "penetration": true,
+          "scope": "robot_scene"
+        },
+        "scene_pen_present_in_full_report": 5
+      },
+      "elapsed_s": 0.161,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    },
+    {
+      "id": "A5",
+      "name": "safe_descend 空旷目标 → safe=True 且 blocked=False（恒 blocked 解除）",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "A5.1 空旷目标下探 blocked=False（恒 blocked 已解除）",
+          "pass": true,
+          "detail": "blocked_at=None"
+        },
+        {
+          "name": "A5.2 safe=True",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A5.3 场景静止穿透对确实存在（否则本判据无意义）",
+          "pass": true,
+          "detail": "all=4 robot=0"
+        },
+        {
+          "name": "A5.4 sweep 计数里无 scene 档对",
+          "pass": true,
+          "detail": ""
+        }
+      ],
+      "facts": {
+        "n_pen_all_after_settle": 4,
+        "n_pen_robot_after_settle": 0,
+        "pen_scope_dist": {
+          "scene": 4
+        },
+        "worst_m": -0.000108,
+        "worst_robot_m": 0.0,
+        "tcp_pos": [
+          0.2073,
+          0.0116,
+          0.4104
+        ],
+        "keys": [
+          "blocked",
+          "blocked_at",
+          "error_m",
+          "frame",
+          "n_penetrations",
+          "pairs",
+          "pos",
+          "q",
+          "safe",
+          "samples",
+          "target_reached",
+          "worst_m"
+        ],
+        "safe": true,
+        "blocked": false,
+        "blocked_at": null,
+        "n_penetrations": 0,
+        "error_m": 0.0014,
+        "target": [
+          0.2073,
+          0.0116,
+          0.3304
+        ]
+      },
+      "elapsed_s": 0.09,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    },
+    {
+      "id": "B1",
+      "name": "API-032 负向：sphere 三元组显式报错（不静默丢维）",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "B1.1 sphere 三元组抛 ValueError（非裸 TypeError/非静默通过）",
+          "pass": true,
+          "detail": "no raise"
+        },
+        {
+          "name": "B1.2 话术含「须为 1 元」",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "B1.3 话术点明引擎静默丢维风险（比报错更危险的显式拒绝理由）",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "B1.4 box 标量 size 同样 ValueError（形状感知校验，非只修 sphere）",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "B1.5 sphere 2 元组亦被拒（len≠1 一律报错）",
+          "pass": true,
+          "detail": "sphere size 须为 1 元 (r,) 半径（也收标量 r），收到 (0.02, 0.0)（sphere 只取 "
+        }
+      ],
+      "facts": {
+        "raised_valueerror": true,
+        "wrong_exception": null,
+        "message": "sphere size 须为 1 元 (r,) 半径（也收标量 r），收到 (0.02, 0.03, 0.04)（sphere 只取 size[0]，后两维引擎静默丢弃——不会变椭球，故显式拒绝）",
+        "box_scalar_message": "box size 须为 3 元 (hx,hy,hz) 半宽，收到 (0.02,)",
+        "sphere_2tuple_message": "sphere size 须为 1 元 (r,) 半径（也收标量 r），收到 (0.02, 0.0)（sphere 只取 size[0]，后两维引擎静默丢弃——不会变椭球，故显式拒绝）"
+      },
+      "elapsed_s": 0.0,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    },
+    {
+      "id": "B2",
+      "name": "API-032 正路径：sphere 标量 r 与 (r,) 归一等价",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "B2.1 两种写法都被接受且引擎 geom_size 一致",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "B2.2 size[0] == 0.02 且仅 1 维（无补零伪椭球）",
+          "pass": true,
+          "detail": "raw=[0.02, 0.0, 0.0]"
+        },
+        {
+          "name": "B2.3 cylinder 标量仍拒（标量归一只对 sphere 开洞，符合 types.py 注释）",
+          "pass": true,
+          "detail": "cylinder size 须为 2 元 (r, half_height)，收到 (0.02,)"
+        }
+      ],
+      "facts": {
+        "geom_size_scalar": [
+          0.02,
+          0.0,
+          0.0
+        ],
+        "geom_size_tuple1": [
+          0.02,
+          0.0,
+          0.0
+        ],
+        "cylinder_scalar_rejected": true,
+        "cylinder_scalar_message": "cylinder size 须为 2 元 (r, half_height)，收到 (0.02,)"
+      },
+      "elapsed_s": 0.006,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    },
+    {
+      "id": "B3",
+      "name": "API-032 语义：sphere 贴面按半径抬升（z = top + r）",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "B3.1 贴面放置高度 = 台面顶(0.20) + 半径(0.03)",
+          "pass": true,
+          "detail": "z=0.23"
+        },
+        {
+          "name": "B3.2 静置 0.4s 后球心 z ≈ 0.23（±5mm，物理自证半径语义未被曲解）",
+          "pass": true,
+          "detail": "z_settled=0.229475079359132"
+        },
+        {
+          "name": "B3.3 引擎侧 geom size 第一维 == 0.03（半径直接入引擎，无缩放）",
+          "pass": true,
+          "detail": "raw=[0.03, 0.0, 0.0]"
+        }
+      ],
+      "facts": {
+        "placed_pos": [
+          0.45,
+          0.0,
+          0.23
+        ],
+        "table_top": 0.2,
+        "expected_z": 0.23,
+        "settled_z": 0.22948,
+        "geom_size": [
+          0.03,
+          0.0,
+          0.0
+        ]
+      },
+      "elapsed_s": 0.009,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    },
+    {
+      "id": "C1",
+      "name": "preset so101 开箱第一屏 n_pen 面（高见远基准 19 / −2.11mm）",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "C1.1 开箱第一屏每对带合法 scope",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "C1.2 worst_robot_m ≤ worst_m（机器人判据不被场景对污染）",
+          "pass": true,
+          "detail": "all=-0.00580 robot=-0.00580"
+        },
+        {
+          "name": "C1.3 唯一判据入口 worst_robot_m 存在且非 NaN",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "C1.4 静置后 scene 档静止穿透对仍存在于标准 preset（病灶在）",
+          "pass": true,
+          "detail": "scene_pairs=2"
+        },
+        {
+          "name": "C1.5 safe_descend 返回 pairs 无 scene 档对（扫掠只看机器人相关）",
+          "pass": true,
+          "detail": "scopes=['robot_scene']"
+        },
+        {
+          "name": "C1.6 blocked_at（若报）必须是机器人相关对，非 table↔cube 类静止对",
+          "pass": true,
+          "detail": "blocked_at={'index': 0, 't': 0.0, 'g1': 'arm/fixed_jaw_sph_tip1', 'g2': 'cube_geom', 'dist_m': -0.0005300065803745737}"
+        },
+        {
+          "name": "C1.7 修复前后对照成立：scene 档静止对若被计入则会污染归因（数量>0）",
+          "pass": true,
+          "detail": "scene=2 robot=16"
+        }
+      ],
+      "facts": {
+        "n_pen_first_screen": 24,
+        "worst_m_first_screen": -0.005796,
+        "worst_m_first_screen_mm": -5.796,
+        "worst_robot_m": -0.005796,
+        "n_pen_robot_only": 20,
+        "pen_scope_dist": {
+          "scene": 4,
+          "robot_scene": 20
+        },
+        "reference": "高见远 main 实测 n_pen=19 / worst −2.11mm（修复前）",
+        "n_pen_after_400": 18,
+        "n_pen_robot_after_400": 16,
+        "worst_m_after_400_mm": -2.098,
+        "worst_robot_m_after_400_mm": -1.529,
+        "pen_scope_after_400": {
+          "scene": 2,
+          "robot_scene": 16
+        },
+        "scene_pairs_after_400": [
+          [
+            "table_geom",
+            "cube_geom",
+            -0.00183
+          ],
+          [
+            "table_geom",
+            "cube_geom",
+            -0.0021
+          ]
+        ],
+        "descend_blocked": true,
+        "descend_blocked_at": {
+          "index": 0,
+          "t": 0.0,
+          "g1": "arm/fixed_jaw_sph_tip1",
+          "g2": "cube_geom",
+          "dist_m": -0.0005300065803745737
+        },
+        "descend_pairs_scopes": [
+          "robot_scene"
+        ],
+        "descend_n_pen": 39,
+        "counterfactual_worst_if_scene_included": -2.098,
+        "counterfactual_scene_pairs": [
+          [
+            "table_geom",
+            "cube_geom"
+          ],
+          [
+            "table_geom",
+            "cube_geom"
+          ]
+        ],
+        "note": "blocked=False 正证在 A5（臂/物无固有重叠的自建场景）取；本 preset 面因 home 夹爪与 cube 固有重叠必 blocked，属正确行为"
+      },
+      "elapsed_s": 0.536,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    },
+    {
+      "id": "D1",
+      "name": "API-033 裁①：静默 clamp + 双通道读回 + events==0 例外 + 文档口径",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "D1[over_max] 双通道读回均为 clamp 后生效值",
+          "pass": true,
+          "detail": "get={'t1': 6.0, 't2': 6.0, 't3': 6.0, 't4': 6.0} state={'t1': 6.0, 't2': 6.0, 't3': 6.0, 't4': 6.0}"
+        },
+        {
+          "name": "D1[over_max] 静默无 notice 事件（裁①契约例外，与 gravcomp 并列）",
+          "pass": true,
+          "detail": "n=0"
+        },
+        {
+          "name": "D1[under_min] 双通道读回均为 clamp 后生效值",
+          "pass": true,
+          "detail": "get={'t1': 0.0, 't2': 0.0, 't3': 0.0, 't4': 0.0} state={'t1': 0.0, 't2': 0.0, 't3': 0.0, 't4': 0.0}"
+        },
+        {
+          "name": "D1[under_min] 静默无 notice 事件（裁①契约例外，与 gravcomp 并列）",
+          "pass": true,
+          "detail": "n=0"
+        },
+        {
+          "name": "D1[mixed] 双通道读回均为 clamp 后生效值",
+          "pass": true,
+          "detail": "get={'t1': 3.0, 't2': 6.0, 't3': 0.0, 't4': 6.0} state={'t1': 3.0, 't2': 6.0, 't3': 0.0, 't4': 6.0}"
+        },
+        {
+          "name": "D1[mixed] 静默无 notice 事件（裁①契约例外，与 gravcomp 并列）",
+          "pass": true,
+          "detail": "n=0"
+        },
+        {
+          "name": "D1.doc quickstart 载明「读回生效值对账」客户口径（30ab325）",
+          "pass": true,
+          "detail": "matched=26"
+        }
+      ],
+      "facts": {
+        "events_after_build": 0,
+        "over_max_sent": {
+          "t1": 99.0,
+          "t2": 99.0,
+          "t3": 99.0,
+          "t4": 99.0
+        },
+        "over_max_get_ctrl": {
+          "t1": 6.0,
+          "t2": 6.0,
+          "t3": 6.0,
+          "t4": 6.0
+        },
+        "over_max_state_ctrl": {
+          "t1": 6.0,
+          "t2": 6.0,
+          "t3": 6.0,
+          "t4": 6.0
+        },
+        "over_max_n_events": 0,
+        "over_max_event_kinds": [],
+        "under_min_sent": {
+          "t1": -5.0,
+          "t2": -5.0,
+          "t3": -5.0,
+          "t4": -5.0
+        },
+        "under_min_get_ctrl": {
+          "t1": 0.0,
+          "t2": 0.0,
+          "t3": 0.0,
+          "t4": 0.0
+        },
+        "under_min_state_ctrl": {
+          "t1": 0.0,
+          "t2": 0.0,
+          "t3": 0.0,
+          "t4": 0.0
+        },
+        "under_min_n_events": 0,
+        "under_min_event_kinds": [],
+        "mixed_sent": {
+          "t1": 3.0,
+          "t2": 99.0,
+          "t3": -5.0,
+          "t4": 6.0
+        },
+        "mixed_get_ctrl": {
+          "t1": 3.0,
+          "t2": 6.0,
+          "t3": 0.0,
+          "t4": 6.0
+        },
+        "mixed_state_ctrl": {
+          "t1": 3.0,
+          "t2": 6.0,
+          "t3": 0.0,
+          "t4": 6.0
+        },
+        "mixed_n_events": 0,
+        "mixed_event_kinds": [],
+        "md_files_with_clamp": 18,
+        "reconciliation_lines": [
+          "assets/reports/scene_api_report.md:72:  → L2 `robot.set_ctrl(q)` 应封装寻址与限位 clamp。",
+          "docs/RELEASE-NOTES-v0.1.0.md:28:| 四旋翼真动力学（MuJoCo 路线） | `Scene.add_quad(name,pos)` + `lulusim.tasks.QuadController` 悬停/航点闭环 helper + 直控 `set_",
+          "docs/l5-api-draft.md:78:| `add_quad(name=\"drone\", pos=(0,0,0), option_policy=\"parent\")` | MuJoCo 真动力学四旋翼（V1 D2） | Entity（kind=robot、asset_id",
+          "docs/l5-api-draft.md:116:| `sim.command(target, kind, **values)` | kind ∈ ctrl\\|wheels | `ctrl` 值按语义名寻址 + ctrlrange 自动 clamp |",
+          "docs/l5-api-draft.md:175:| `set_ctrl(dict)` / `get_ctrl()` | G6：语义名寻址 + ctrlrange 自动 clamp；未知名 → NameNotFoundError 带可用名；**API-033 终裁①（显式例外）*"
+        ]
+      },
+      "elapsed_s": 0.416,
+      "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
+      "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+      "env": {
+        "python": "3.13.14",
+        "mujoco": "4.2.0",
+        "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+      },
+      "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "id": "A4",
+  "name": "sweep_penetration 只计机器人相关对（scene 对不再归因运动）",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "A4.1 sweep 每对/first_hit 带 scope 键",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A4.2 sweep 结果无 scene 档对（场景静止对不归因给运动）",
+      "pass": true,
+      "detail": "scopes=['robot_scene']"
+    },
+    {
+      "name": "A4.3 samples<2 显式 ValueError（不静默）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A4.4 对照成立：全量报告确有 scene 穿透对（证明 A4.2 是真过滤非无数据）",
+      "pass": true,
+      "detail": "scene_pen=5"
+    }
+  ],
+  "facts": {
+    "keys_used": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex"
+    ],
+    "samples": 61,
+    "n_pen": 11,
+    "worst_m": -0.018684,
+    "pair_scopes": [
+      "robot_scene"
+    ],
+    "first_hit": {
+      "index": 0,
+      "t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "gripper_knife_geom",
+      "dist_m": -0.0008292787096147475,
+      "penetration": true,
+      "scope": "robot_scene"
+    },
+    "scene_pen_present_in_full_report": 5
+  },
+  "elapsed_s": 0.158,
+  "commit_sha": "45050b399c12e6dc945bb5b0c6e5f164c30ca8d4",
+  "tested_commit": "4ab04bd42a6b2d129b59a46676aab8fe4e0ce343",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}
