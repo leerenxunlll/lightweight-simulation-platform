@@ -62,7 +62,13 @@ page.on('console', (m) => { if (m.type() === 'error') pageErrors.push('console: 
 
 console.log('== A. 主状态：打开即「已装起步机器人的环境」（空环境选项作废）==');
 await page.goto(`${BASE}/hero.html`, { waitUntil: 'networkidle' });
-await sleep(2500);   // 起步 track 走真流，留连接+首帧时间
+// 加固件（许三轮复跑瞬断注记）：不再固定 sleep——轮询「装配完成」信号
+// （五卡已建 + mode 已定 = 模块跑到底），上限 8s；超时不 abort 让后续断言
+// 原样红出来（装配没完成本来就该掉绿，不给瞬断遮丑）。
+await page.waitForFunction(() =>
+  document.querySelectorAll('#assetRow .acard').length === 5 && !!window.__hero.mode,
+  null, { timeout: 8000 }).catch(() => {});
+await sleep(1800);   // live 连接+首帧 seq 推进的余量（A6 判据需要真流过帧）
 let D = await page.evaluate(() => ({ ...window.__hero, vp: undefined, link: undefined, rig: undefined }));
 ok('A1 __hero 钩子在位', !!D);
 if (!D) { console.log('FATAL: __hero 不在（脚本没跑起来），先看上面的 pageerror'); await browser.close(); process.exit(1); }
