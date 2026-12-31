@@ -1,0 +1,46 @@
+{
+  "id": "H0",
+  "name": "hw_errors 三形契约落地探测",
+  "verdict": "BLOCKED-NOT-IMPLEMENTED",
+  "checks": [
+    {
+      "name": "H0.1 Sim(..., hw_errors=None) 构造形可用",
+      "pass": false,
+      "detail": ""
+    },
+    {
+      "name": "H0.2 sim.hw_errors 查询形可用",
+      "pass": false,
+      "detail": ""
+    },
+    {
+      "name": "H0.3 sim.set_hw_errors 运行改形可用",
+      "pass": false,
+      "detail": ""
+    }
+  ],
+  "facts": {
+    "signature_init": "(self, scene: 'Scene', *, engine: 'str' = 'auto', seed: 'int | None' = None, task_id: 'str | None' = None, out_dir: 'str | Path' = '.')",
+    "has_kw_hw_errors": false,
+    "has_getattr_hw_errors": false,
+    "has_set_hw_errors": false,
+    "behavior": "NOT-IMPLEMENTED",
+    "trace": "Traceback (most recent call last):\n  File \"C:\\Users\\XUN\\WorkBuddy\\lulu-wt-qaapi\\user-tests\\v2\\hw_g0_baseline.py\", line 153, in probe_hw_contract\n    sim = lulusim.Sim(preset_scene(\"quad\"), hw_errors=None)\nTypeError: Sim.__init__() got an unexpected keyword argument 'hw_errors'\n"
+  },
+  "blocking_for": [
+    "C1",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "C7b",
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "A1",
+    "A2",
+    "A3"
+  ]
+}

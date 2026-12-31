@@ -1,0 +1,285 @@
+{
+  "commit_sha": "ed2f83d93a983e19dee9c2d7c6dd58ff431e39d5",
+  "tested_commit": "65aad799622b8197702a9dfa52f4b52941fe8265",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/2026-12-29-18-08-13"
+  },
+  "criteria": "QA-M1-LIB-001 M1L-G-03 + ARCH-V2-REVIEW cbe900f §7①③（hw_errors 三形 / G0⇄X6 对偶）",
+  "summary": {
+    "pass": 3,
+    "total": 3,
+    "verdict": "G0-ALL-PASS",
+    "hw_contract": "not-implemented: C/D/A 族保持 BLOCKED",
+    "elapsed_s": 2.11
+  },
+  "results": [
+    {
+      "id": "G0-so101",
+      "name": "so101 关态比特级基线",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "G0.1 同 seed 双跑链式哈希逐位等（本进程可复现性）",
+          "pass": true,
+          "detail": "so101: chain1=d67b1fdba7b01b44 chain2=d67b1fdba7b01b44"
+        },
+        {
+          "name": "G0.2 关态首帧零事件（基线无历史噪声）",
+          "pass": true,
+          "detail": ""
+        }
+      ],
+      "facts": {
+        "preset": "so101",
+        "engine": "mujoco",
+        "physics_dt": 0.005,
+        "n_steps": 600,
+        "seed": 0,
+        "actuator_names": [
+          "shoulder_pan",
+          "shoulder_lift",
+          "elbow_flex",
+          "wrist_flex",
+          "wrist_roll",
+          "gripper"
+        ],
+        "hash_chain": "d67b1fdba7b01b44577644da34f056d562625eed9206ae8d8a49f2d52adc2985",
+        "hash_first": "f3d1a17fd561642ee001afc964957f1c866980b51d52f1df9c64737f2d46204b",
+        "hash_last": "815b424fbaebd90421766852175b73d9e0053dfb16da38f617d7765aca7e7ca9",
+        "final_qpos": [
+          -0.00258493615643283,
+          0.04472693633023829,
+          0.08462753106362522,
+          0.11112216143534887,
+          0.12018821976959836,
+          0.3185435469582821,
+          0.3947316208277613,
+          0.009079602712450155,
+          0.5887125643269926,
+          0.5999959157912118,
+          0.5181329595425751,
+          -0.4169732973004951,
+          -0.44460814950681016
+        ],
+        "final_qvel": [
+          0.7551633164567737,
+          0.7064812040786167,
+          0.5461997670652903,
+          0.2994500552183669,
+          0.01770613798378857,
+          -0.00033979221377987103,
+          0.032454004746429545,
+          -0.2688087750390201,
+          -0.43699170084218614,
+          -1.5297995738010093,
+          -0.6503947875531111,
+          -0.4541645542595084
+        ],
+        "final_ctrl": [
+          -0.003769291089375403,
+          0.043235395546243026,
+          0.08341416388523633,
+          0.11042366985786774,
+          0.11999970635623178,
+          0.11063042777518262
+        ],
+        "final_sim_time": 2.9999999999999583,
+        "events_total": 0,
+        "events_seq_hash": "6f8761a1f95438f27f7300c29e4d9697320b1a1b295a7c03887f11436d211965",
+        "snapshot_keys": [
+          "ctrl",
+          "events",
+          "qpos",
+          "qvel",
+          "sensors",
+          "seq",
+          "sim_time",
+          "type",
+          "xfrc"
+        ],
+        "note": "跨进程/跨机对指纹=严国关独立复跑比 hash_chain 与 events_seq_hash；末态存全精度浮点（非近似）"
+      }
+    },
+    {
+      "id": "G0-track",
+      "name": "track 关态比特级基线",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "G0.1 同 seed 双跑链式哈希逐位等（本进程可复现性）",
+          "pass": true,
+          "detail": "track: chain1=e3268450cef9abf1 chain2=e3268450cef9abf1"
+        },
+        {
+          "name": "G0.2 关态首帧零事件（基线无历史噪声）",
+          "pass": true,
+          "detail": ""
+        }
+      ],
+      "facts": {
+        "preset": "track",
+        "engine": "simplecore",
+        "physics_dt": 0.005,
+        "n_steps": 600,
+        "seed": 0,
+        "actuator_names": [
+          "wl",
+          "wr"
+        ],
+        "hash_chain": "e3268450cef9abf1739b5b0b96515cfc1443c1662a03748be479b3cda7863983",
+        "hash_first": "38e92ac9d232d3a4edb871ffc6b9e2a7b5166d35f85bfc13e242feabb9846610",
+        "hash_last": "1e2ad48290693f99f40912198c2c0c8337a633b5c943b02bd2b8d760ca7e6d3c",
+        "final_qpos": [
+          0.07493966199340342,
+          -0.009562658753100734,
+          -0.25383773824248435
+        ],
+        "final_qvel": [
+          0.025919999999999974,
+          -0.08685714285714285,
+          0.9999999999999991,
+          0.6199999999999991
+        ],
+        "final_ctrl": [
+          1.0,
+          0.62
+        ],
+        "final_sim_time": 2.9999999999999583,
+        "events_total": 0,
+        "events_seq_hash": "6f8761a1f95438f27f7300c29e4d9697320b1a1b295a7c03887f11436d211965",
+        "snapshot_keys": [
+          "ctrl",
+          "events",
+          "qpos",
+          "qvel",
+          "sensors",
+          "seq",
+          "sim_time",
+          "type",
+          "xfrc"
+        ],
+        "note": "跨进程/跨机对指纹=严国关独立复跑比 hash_chain 与 events_seq_hash；末态存全精度浮点（非近似）"
+      }
+    },
+    {
+      "id": "G0-quad",
+      "name": "quad 关态比特级基线",
+      "verdict": "PASS",
+      "checks": [
+        {
+          "name": "G0.1 同 seed 双跑链式哈希逐位等（本进程可复现性）",
+          "pass": true,
+          "detail": "quad: chain1=e65e96c8de417908 chain2=e65e96c8de417908"
+        },
+        {
+          "name": "G0.2 关态首帧零事件（基线无历史噪声）",
+          "pass": true,
+          "detail": ""
+        }
+      ],
+      "facts": {
+        "preset": "quad",
+        "engine": "mujoco",
+        "physics_dt": 0.002,
+        "n_steps": 800,
+        "seed": 0,
+        "actuator_names": [
+          "t1",
+          "t2",
+          "t3",
+          "t4"
+        ],
+        "hash_chain": "e65e96c8de4179083d2cc98fa04faea1a0bc6221e43671636d927383ff0fd5ec",
+        "hash_first": "b336524af20478fe681d7ad21f0367dd4b9052901bc751dadf4f5a00bdc3f552",
+        "hash_last": "af20cb4baa0954ad949ace15ee33969e23b53fc1dfdb0faa4c5b305324894af4",
+        "final_qpos": [
+          -4.1787520202427655e-08,
+          -3.092759336428099e-08,
+          0.05399032015595056,
+          0.9999999999998709,
+          -1.6689809502286824e-07,
+          4.77599955397128e-07,
+          4.782064114318824e-08
+        ],
+        "final_qvel": [
+          -1.337412039396808e-06,
+          -7.246864350537797e-07,
+          0.0006975709949673701,
+          -9.178158804115593e-06,
+          2.847838927295967e-05,
+          2.604048894836775e-06
+        ],
+        "final_ctrl": [
+          2.01,
+          2.01,
+          2.01,
+          2.01
+        ],
+        "final_sim_time": 1.6000000000000012,
+        "events_total": 0,
+        "events_seq_hash": "2f6a5225f7abc10edb60938653a00da4aa8bceb3d0f9c30b928c02776bf30695",
+        "snapshot_keys": [
+          "ctrl",
+          "events",
+          "qpos",
+          "qvel",
+          "sensors",
+          "seq",
+          "sim_time",
+          "type",
+          "xfrc"
+        ],
+        "note": "跨进程/跨机对指纹=严国关独立复跑比 hash_chain 与 events_seq_hash；末态存全精度浮点（非近似）"
+      }
+    },
+    {
+      "id": "H0",
+      "name": "hw_errors 三形契约落地探测",
+      "verdict": "BLOCKED-NOT-IMPLEMENTED",
+      "checks": [
+        {
+          "name": "H0.1 Sim(..., hw_errors=None) 构造形可用",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "H0.2 sim.hw_errors 查询形可用",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "H0.3 sim.set_hw_errors 运行改形可用",
+          "pass": false,
+          "detail": ""
+        }
+      ],
+      "facts": {
+        "signature_init": "(self, scene: 'Scene', *, engine: 'str' = 'auto', seed: 'int | None' = None, task_id: 'str | None' = None, out_dir: 'str | Path' = '.')",
+        "has_kw_hw_errors": false,
+        "has_getattr_hw_errors": false,
+        "has_set_hw_errors": false,
+        "behavior": "NOT-IMPLEMENTED",
+        "trace": "Traceback (most recent call last):\n  File \"C:\\Users\\XUN\\WorkBuddy\\lulu-wt-qaapi\\user-tests\\v2\\hw_g0_baseline.py\", line 153, in probe_hw_contract\n    sim = lulusim.Sim(preset_scene(\"quad\"), hw_errors=None)\nTypeError: Sim.__init__() got an unexpected keyword argument 'hw_errors'\n"
+      },
+      "blocking_for": [
+        "C1",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C7b",
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "A1",
+        "A2",
+        "A3"
+      ]
+    }
+  ]
+}

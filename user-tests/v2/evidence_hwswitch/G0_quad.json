@@ -1,0 +1,71 @@
+{
+  "id": "G0-quad",
+  "name": "quad 关态比特级基线",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "G0.1 同 seed 双跑链式哈希逐位等（本进程可复现性）",
+      "pass": true,
+      "detail": "quad: chain1=e65e96c8de417908 chain2=e65e96c8de417908"
+    },
+    {
+      "name": "G0.2 关态首帧零事件（基线无历史噪声）",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "facts": {
+    "preset": "quad",
+    "engine": "mujoco",
+    "physics_dt": 0.002,
+    "n_steps": 800,
+    "seed": 0,
+    "actuator_names": [
+      "t1",
+      "t2",
+      "t3",
+      "t4"
+    ],
+    "hash_chain": "e65e96c8de4179083d2cc98fa04faea1a0bc6221e43671636d927383ff0fd5ec",
+    "hash_first": "b336524af20478fe681d7ad21f0367dd4b9052901bc751dadf4f5a00bdc3f552",
+    "hash_last": "af20cb4baa0954ad949ace15ee33969e23b53fc1dfdb0faa4c5b305324894af4",
+    "final_qpos": [
+      -4.1787520202427655e-08,
+      -3.092759336428099e-08,
+      0.05399032015595056,
+      0.9999999999998709,
+      -1.6689809502286824e-07,
+      4.77599955397128e-07,
+      4.782064114318824e-08
+    ],
+    "final_qvel": [
+      -1.337412039396808e-06,
+      -7.246864350537797e-07,
+      0.0006975709949673701,
+      -9.178158804115593e-06,
+      2.847838927295967e-05,
+      2.604048894836775e-06
+    ],
+    "final_ctrl": [
+      2.01,
+      2.01,
+      2.01,
+      2.01
+    ],
+    "final_sim_time": 1.6000000000000012,
+    "events_total": 0,
+    "events_seq_hash": "2f6a5225f7abc10edb60938653a00da4aa8bceb3d0f9c30b928c02776bf30695",
+    "snapshot_keys": [
+      "ctrl",
+      "events",
+      "qpos",
+      "qvel",
+      "sensors",
+      "seq",
+      "sim_time",
+      "type",
+      "xfrc"
+    ],
+    "note": "跨进程/跨机对指纹=严国关独立复跑比 hash_chain 与 events_seq_hash；末态存全精度浮点（非近似）"
+  }
+}

@@ -171,7 +171,10 @@ def build_reco(v, cases):
     for name, r in (("+x", xp), ("-x", xm), ("-y", yn), ("+y", yp)):
         parts.append(f"{name}: " + (f"最小 {r[0]}m({r[1]})" if r else "扫描范围内无归零档"))
     if yn and yn[0] > 0.05:
-        parts.append(f"※-y 0.05m 残留 2 对(cube_geom↔geom32 指尖球未脱出 y 半宽区, "
+        # 勘误（yan-guoguan-2 c74cd8f 终裁件）：geom32 非"指尖球"，实核为
+        # arm/gripper body 的无名 MESH 碰撞体（fixed jaw，size=[0.0101,0.0161,0.0478]）；
+        # sph 指尖球=29/30/31 号有命名 geom。无名 geom id 跨模型会漂移 → 引用改 body 级。
+        parts.append(f"※-y 0.05m 残留 2 对(cube_geom↔arm/gripper fixed-jaw mesh 未脱出 y 半宽区, "
                      f"实测 {cls('S_cube_shift_y-0.05')['n_pen_arm_vs_cube']} 对/"
                      f"first_hit={cls('S_cube_shift_y-0.05')['descend_first_index']}), "
                      f"需 {yn[0]}m 才干净 → 我首版通报「优先 -y」作废(桌面余量直觉, 非实测)")
@@ -207,7 +210,8 @@ def build_reco(v, cases):
     lo_c = max(w[0] for w in both) if both else 0.05
     hi_c = min(w[1] for w in both) if both else 0.10
     # 0.05m 的实测地位（关键）：**+x0.05 / -x0.05 / +y0.05 三向均归零**，
-    # 唯一例外是 -y0.05 残留 2 对（指尖球未脱 y 半宽）。故 0.05m 是跨方向
+    # 唯一例外是 -y0.05 残留 2 对（arm/gripper fixed-jaw mesh 未脱 y 半宽，
+    # 勘误见 L174：原「指尖球」措辞不准，geom32=无名 mesh 非 sph_tip）。故 0.05m 是跨方向
     # 通用鲁棒值，与艾皮安 ±x 0.05 完全收敛；本件增量为「方向限定 + 上界」。
     at05 = {k: v["n_pen_arm_vs_cube"] for k, v in
             ((c["tag"], c) for c in cases if c["tag"].endswith(("0.05",)))}

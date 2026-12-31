@@ -260,3 +260,22 @@ body 名是 `arm/*`——按 geom 名判前缀会全部误归 scene，本次归�
 另提示 home TCP 距台面顶余量仅 1.04cm，教学脚本里 8cm 下探必然撞桌。
 证据：`user-tests/m1/evidence_api31/API-034/API-034.json`
 （脚本 `user-tests/m1/api34_preset_overlap.py`，双 SHA 键齐）。
+
+### API-034 三方终裁收账 + geom32 身份勘误（yan-api 引用于 V1.1 文档时使用）
+
+- **终裁**：yan-guoguan-2 在 main tip（@54d173b）独立跑指纹，**7/7 CONFIRMED**
+  （证据 `dev/yan-guoguan@c74cd8f`，`tests/m1/qa_api034_final_fingerprint.py`）；
+  我 650a26e 的 ±x/+y 0.05m 归零、-y 0.05m 残留恰 2 对 / first_hit=index 0 全部
+  逐位复现 → 三方收敛成立，V1.1 摆位批按 **cube 侧移 0.05m（±x 或 +y，避开 -y）** 定值。
+- **措辞勘误（我原通报「-y 残留 2 对 = cube_geom↔geom32 指尖球」两处不准，
+  按 yan-guoguan-2 实核 + 我 main tip 复核一致后更正）**：
+  ① geom32 **不是指尖球**——`[实测 main@65aad79]` geom32 = `arm/gripper` body 的
+  **无名 MESH 碰撞体**（fixed jaw，type=7 mesh，size=[0.0101,0.0161,0.0478]）；
+  sph 指尖球是有命名的 29/30/31 号（`arm/fixed_jaw_sph_tipN`，r=0.0008）。
+  残留对「夹爪↔方块」的**本体归属不变**（都算在 arm/gripper 上），数字全中。
+  ② geom32 这类**无名 id 索引名跨模型会漂移**（新增 geom 即错位）——
+  V1.1 文档凡引用改 body 级措辞：「arm/gripper（fixed jaw mesh）」，不用裸 geom id。
+  通用纪律已由严同步高见远：**凭证出现无名 geom id 一律换 body 级表述**（与我
+  api34_preset_overlap.py 里「无名 geom body 链兜底」注释同源，这次是把身份坐实）。
+- 冻结证据件（`evidence_api31/API-034/*.json`）**不回改**——已获终裁指纹背书，
+  勘误只入本报告与本节引文口径。

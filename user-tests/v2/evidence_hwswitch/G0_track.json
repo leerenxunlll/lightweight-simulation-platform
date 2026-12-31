@@ -1,0 +1,61 @@
+{
+  "id": "G0-track",
+  "name": "track 关态比特级基线",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "G0.1 同 seed 双跑链式哈希逐位等（本进程可复现性）",
+      "pass": true,
+      "detail": "track: chain1=e3268450cef9abf1 chain2=e3268450cef9abf1"
+    },
+    {
+      "name": "G0.2 关态首帧零事件（基线无历史噪声）",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "facts": {
+    "preset": "track",
+    "engine": "simplecore",
+    "physics_dt": 0.005,
+    "n_steps": 600,
+    "seed": 0,
+    "actuator_names": [
+      "wl",
+      "wr"
+    ],
+    "hash_chain": "e3268450cef9abf1739b5b0b96515cfc1443c1662a03748be479b3cda7863983",
+    "hash_first": "38e92ac9d232d3a4edb871ffc6b9e2a7b5166d35f85bfc13e242feabb9846610",
+    "hash_last": "1e2ad48290693f99f40912198c2c0c8337a633b5c943b02bd2b8d760ca7e6d3c",
+    "final_qpos": [
+      0.07493966199340342,
+      -0.009562658753100734,
+      -0.25383773824248435
+    ],
+    "final_qvel": [
+      0.025919999999999974,
+      -0.08685714285714285,
+      0.9999999999999991,
+      0.6199999999999991
+    ],
+    "final_ctrl": [
+      1.0,
+      0.62
+    ],
+    "final_sim_time": 2.9999999999999583,
+    "events_total": 0,
+    "events_seq_hash": "6f8761a1f95438f27f7300c29e4d9697320b1a1b295a7c03887f11436d211965",
+    "snapshot_keys": [
+      "ctrl",
+      "events",
+      "qpos",
+      "qvel",
+      "sensors",
+      "seq",
+      "sim_time",
+      "type",
+      "xfrc"
+    ],
+    "note": "跨进程/跨机对指纹=严国关独立复跑比 hash_chain 与 events_seq_hash；末态存全精度浮点（非近似）"
+  }
+}
