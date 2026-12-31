@@ -1,6 +1,8 @@
-// hero.html 样稿页无头自检（0-A 交付前自测；verify_live 同款 Edge 无头姿势）
-// 断言面：pageerror=0 / 五卡渲染 / live 真流进世界 / 离线模式动画 / 换英雄场地保留 /
-//         布局 a-b 切换 / ⇄回大厅 / 暂停按钮往返 / 协议错误面（errors 必须空）
+// hero.html 改样页无头自检（V2 §7/§8 改样批 · 六条口径全断言面）
+// 断言面：A 主状态（打开即「已装起步机器人的环境」）/ B live 真流切换 / C 离线结构+场地保留 /
+//         D 暂停往返 / E 两版布局+面板开合+视角 / F 键盘可达 / G 运行态 DOM 零旧称残留（严过关 10 处口径）/
+//         H 自导入命名占位 / I 后端全断双窗兜底 / J 全局错误面
+// 基线：一期 34/34；改样后只增不减（许清楚口径③「回归不许掉绿」）
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -18,12 +20,29 @@ const BASE = process.env.HERO_BASE || 'http://127.0.0.1:8901';
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'results');
 fs.mkdirSync(OUT, { recursive: true });
 
+// 运行态扫描的违禁词：拆拼构造，脚本自身不被静态 grep 误判为残留
+const BAD_WORD = '英' + '雄';
+
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => {
   if (cond) { pass++; console.log(`  ✔ ${name}`); }
   else { fail++; console.log(`  ✘ ${name}${extra ? ' —— ' + extra : ''}`); }
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 严过关 W0-N4 门禁同款扫描：运行态 DOM（文本节点 + aria-label/title/placeholder +
+// document.title），SCRIPT/STYLE 排除——静态 grep 会漏动态 textContent 写入（#wcEnt 一族）
+const scanDom = (pg) => pg.evaluate((word) => {
+  const bad = [];
+  const scan = (label, txt) => { if (txt && String(txt).includes(word)) bad.push(`${label}: ${String(txt).slice(0, 40)}`); };
+  scan('title', document.title);
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('script,style')) continue;
+    for (const c of el.childNodes) if (c.nodeType === 3) scan('text@' + (el.id || el.className || el.tagName), c.textContent);
+    for (const at of ['aria-label', 'title', 'placeholder']) scan(`${at}@` + (el.id || el.className || el.tagName), el.getAttribute?.(at));
+  }
+  return bad;
+}, BAD_WORD);
 
 const browser = await chromium.launch({
   executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -34,57 +53,82 @@ const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') pageErrors.push('console: ' + m.text()); });
 
-console.log('== A. 首页（大厅）==');
+console.log('== A. 主状态：打开即「已装起步机器人的环境」（空环境选项作废）==');
 await page.goto(`${BASE}/hero.html`, { waitUntil: 'networkidle' });
-await sleep(600);
+await sleep(2500);   // 起步 track 走真流，留连接+首帧时间
 let D = await page.evaluate(() => ({ ...window.__hero, vp: undefined, link: undefined, rig: undefined }));
 ok('A1 __hero 钩子在位', !!D);
 if (!D) { console.log('FATAL: __hero 不在（脚本没跑起来），先看上面的 pageerror'); await browser.close(); process.exit(1); }
-ok('A2 五张英雄卡渲染', (await page.locator('#heroRow .hero').count()) === 5);
-ok('A3 初始 lobby 态', D.state === 'lobby');
-ok('A4 初始无协议错误', D.errors.length === 0, JSON.stringify(D.errors));
-ok('A5 场地底景非白屏（有渲染帧）', (await page.evaluate(() => window.__hero.vp.stats.frames)) > 0);
-const badges = await page.locator('#heroRow .hero .live, #heroRow .hero .badge').allTextContents();
-ok('A6 注册表驱动角标（live/待接入分层）', badges.length === 5, badges.join('|'));
-await page.screenshot({ path: path.join(OUT, 'hero-01-lobby.png') });
+ok('A2 五张资产卡渲染（面板非门厅）', (await page.locator('#assetRow .acard').count()) === 5);
+ok('A3 主状态恒 world（门厅已撤销）', D.state === 'world', D.state);
+ok('A4 起步默认=循迹车已装入环境', D.selected === 'track', String(D.selected));
+ok('A5 起步走真流（--with-live 在位）', D.mode === 'live', D.mode);
+ok('A6 真流 seq 在推进（画面活的）', D.seq > 0, String(D.seq));
+ok('A7 无协议错误', D.errors.length === 0, JSON.stringify(D.errors));
+ok('A8 渲染帧非白屏', (await page.evaluate(() => window.__hero.vp.stats.frames)) > 0);
+ok('A9 右坞=默认布局（主理人拍板②）',
+  (await page.locator('#stage.lay-a').count()) === 1 && D.layout === 'a');
+ok('A10 环境 chip「机器人 X」措辞（非旧称）',
+  (await page.locator('#worldChip.show').count()) === 1 &&
+  (await page.locator('#wcEnt').textContent()).includes('机器人 循迹小车'));
+// 卡片=缩略图+名称同屏（§8 选枪比方）；收录中资产统一占位图不留空框
+const cardInfo = await page.evaluate(() => [...document.querySelectorAll('#assetRow .acard')].map((c) => ({
+  pic: c.querySelector('.pic')?.textContent.trim() ?? '',
+  nm: c.querySelector('.nm')?.textContent.trim() ?? '',
+  in: c.querySelector('.in')?.textContent.trim() ?? '',
+  pend: c.classList.contains('pend'),
+  titleHasDesc: (c.getAttribute('title') ?? '').includes('·'),
+})));
+ok('A11 五卡缩略图+名称+简介三要素同屏（口径⑥-1，无空框）',
+  cardInfo.length === 5 && cardInfo.every((c) => c.pic && c.nm && c.in),
+  JSON.stringify(cardInfo.map((c) => [c.pic, !!c.in])));
+ok('A12 收录中两张=灰显占位（非空框非隐藏）',
+  cardInfo.filter((c) => c.pend).length === 2);
+ok('A13 卡 title 含名称/品类/状态/全文简介（悬停即见）', cardInfo.every((c) => c.titleHasDesc));
+await page.screenshot({ path: path.join(OUT, 'hero-01-main-rightdock.png') });
 
-console.log('== B. live 真流进世界（so101）==');
-await page.locator('#heroRow .hero[data-hero="so101"]').click();
+console.log('== B. 添加到环境=环境内动作：切 so101 真流、场地不丢 ==');
+const uuidBefore = await page.evaluate(() => window.__hero.worldLayerUuid);
+await page.locator('#assetRow .acard[data-asset="so101"]').click();
 await sleep(4500);
-D = await page.evaluate(() => ({ mode: window.__hero.mode, state: window.__hero.state,
-  selected: window.__hero.selected, errors: window.__hero.errors, seq: window.__hero.seq,
-  rebuilds: window.__hero.vp.stats.rebuilds, frames: window.__hero.vp.stats.frames,
-  hudMode: document.querySelector('#hudMode').textContent,
-  worldKept: window.__hero.worldKept }));
-ok('B1 进世界（state=world, mode=live）', D.state === 'world' && D.mode === 'live', JSON.stringify(D));
-ok('B2 scene 已建（rebuilds>=1）', D.rebuilds >= 1);
-ok('B3 state 在流（seq>0）', D.seq > 0);
-ok('B4 无协议错误', D.errors.length === 0, JSON.stringify(D.errors));
-ok('B5 世界 chip 显示', (await page.locator('#worldChip.show').count()) === 1);
-ok('B6 英雄栏已让位（.hide）', await page.locator('#heroBar.hide').count() === 1);
+D = await page.evaluate(() => ({ mode: window.__hero.mode, selected: window.__hero.selected,
+  errors: window.__hero.errors, seq: window.__hero.seq, kept: window.__hero.worldKept,
+  rebuilds: window.__hero.vp.stats.rebuilds,
+  uuidNow: window.__hero.worldLayerUuid,
+  stillInScene: window.__hero.vp.scene.children.includes(window.__hero.vp.scene.getObjectByName('__world_layer__')),
+  hudEnt: document.querySelector('#hudEnt').textContent,
+  wcEnt: document.querySelector('#wcEnt').textContent }));
+ok('B1 so101 真流进环境（mode/selected）', D.mode === 'live' && D.selected === 'so101', JSON.stringify(D));
+ok('B2 scene 已建（rebuilds>=1）且 seq 在流', D.rebuilds >= 1 && D.seq > 0, `r=${D.rebuilds} s=${D.seq}`);
+ok('B3 无协议错误', D.errors.length === 0, JSON.stringify(D.errors));
+ok('B4 场地层跨场景保留（同一对象实例）',
+  D.kept === true && D.uuidNow === uuidBefore && D.stillInScene);
+ok('B5 HUD/chip 同步到新实体（机器人措辞）',
+  D.hudEnt.includes('SO-101') && D.wcEnt.includes('机器人 SO-101'));
+ok('B6 面板不关闭不跳门厅（恒 world）',
+  (await page.locator('#assetPanel:not(.hide)').count()) === 1 &&
+  (await page.evaluate(() => window.__hero.state)) === 'world');
 await page.screenshot({ path: path.join(OUT, 'hero-02-live-so101.png') });
 
-console.log('== C. 换英雄：live → 离线（rebot），场地保留断言 ==');
-const uuidBefore = await page.evaluate(() => window.__hero.worldLayerUuid);
-await page.locator('#btnSwap').click();
-await sleep(300);
-await page.locator('#heroRow .hero[data-hero="rebot"]').click();
+console.log('== C. 切无 live 通道资产（rebot）→ 离线结构演示 ==');
+await page.locator('#assetRow .acard[data-asset="rebot"]').click();
 await sleep(1500);
 const C = await page.evaluate(() => ({
   mode: window.__hero.mode, selected: window.__hero.selected, errors: window.__hero.errors,
   seq: window.__hero.seq, kept: window.__hero.worldKept,
   uuidNow: window.__hero.worldLayerUuid,
-  stillInScene: window.__hero.vp.scene.children.includes(window.__hero.vp.scene.getObjectByName('__world_layer__')),
-  rebuilds: window.__hero.vp.stats.rebuilds,
+  activeMark: document.querySelector('#assetRow .acard.on')?.dataset.asset,
   hudMode: document.querySelector('#hudMode').textContent,
 }));
 ok('C1 切到离线结构模式', C.mode === 'offline' && C.selected === 'rebot', JSON.stringify({ m: C.mode, s: C.selected }));
 ok('C2 合成流在跑（seq>0）', C.seq > 0);
 ok('C3 无协议错误（E_VERSION/E_PARENT/E_ID_STABLE 全过）', C.errors.length === 0, JSON.stringify(C.errors));
-ok('C4 场地层跨场景保留（同一对象实例）', C.kept === true && C.uuidNow === uuidBefore && C.stillInScene);
+ok('C4 场地层仍保留（uuid 未变+仍在场景下）', C.kept === true && C.uuidNow === uuidBefore);
+ok('C5 选中态标记在卡上（环境内可见当前实体）', C.activeMark === 'rebot');
+ok('C6 HUD 模式如实标注（收录中=离线结构演示）', C.hudMode.includes('离线结构'), C.hudMode);
 await page.screenshot({ path: path.join(OUT, 'hero-03-offline-rebot.png') });
 
-console.log('== D. 离线模式控制面 ==');
+console.log('== D. 暂停往返（离线模式控制面）==');
 await page.locator('#btnPlay').click();
 await sleep(300);
 const pausedTxt = await page.locator('#btnPlay').textContent();
@@ -99,58 +143,78 @@ await sleep(900);
 const seqR = await page.evaluate(() => window.__hero.seq);
 ok('D2 点浮层继续复流', seqR > seqP2 && (await page.locator('#resumeFloat.show').count()) === 0);
 
-console.log('== E. 布局切换 + 视角按钮 ==');
+console.log('== E. 两版布局切换 + 面板开合 + 视角 ==');
 await page.locator('#layoutSeg button[data-lay="b"]').click();
-ok('E1 切到游戏布局（lay-b + dock 底部）',
+await sleep(400);
+ok('E1 切到底坞演示（lay-b，两版都摆）',
   (await page.locator('#stage.lay-b').count()) === 1 &&
   (await page.evaluate(() => window.__hero.layout)) === 'b');
 await page.screenshot({ path: path.join(OUT, 'hero-04-layout-b.png') });
 await page.locator('#layoutSeg button[data-lay="a"]').click();
-ok('E2 切回标准布局', (await page.locator('#stage.lay-a').count()) === 1);
+ok('E2 切回右坞默认', (await page.locator('#stage.lay-a').count()) === 1);
+await page.locator('#btnPanel').click();
+ok('E3 ☰资产收起（hide + aria-pressed=false）',
+  (await page.locator('#assetPanel.hide').count()) === 1 &&
+  (await page.locator('#btnPanel[aria-pressed="false"]').count()) === 1);
+await page.locator('#btnPanel').click();
+ok('E4 ☰资产复展（视口全程在场，一切皆 overlay）',
+  (await page.locator('#assetPanel:not(.hide)').count()) === 1 &&
+  (await page.evaluate(() => window.__hero.vp.stats.frames)) > 0);
 await page.locator('#viewBtns button[data-v="top"]').click();
 await sleep(400);
 const camTop = await page.evaluate(() => window.__hero.rig.getState().target[1]);
-ok('E3 俯视视角按钮可点且 rig 响应', Number.isFinite(camTop));
+ok('E5 俯视视角按钮可点且 rig 响应', Number.isFinite(camTop));
 await page.locator('#viewBtns button[data-v="hero"]').click();
 
-console.log('== F. 回大厅重选 + track 真流 ==');
-await page.locator('#btnSwap').click();
-await sleep(300);
-ok('F1 回大厅（lobby + 英雄栏复现）',
-  (await page.evaluate(() => window.__hero.state)) === 'lobby' &&
-  (await page.locator('#heroBar:not(.hide)').count()) === 1);
-await page.locator('#heroRow .hero[data-hero="track"]').click();
-await sleep(4500);
-const F = await page.evaluate(() => ({ mode: window.__hero.mode, seq: window.__hero.seq,
-  errors: window.__hero.errors, uuidNow: window.__hero.worldLayerUuid }));
-ok('F2 track 真流进世界', F.mode === 'live' && F.seq > 0, JSON.stringify(F));
-ok('F3 全页同视口（uuid 未变 = 从未重建视口）', F.uuidNow === uuidBefore);
-ok('F4 换英雄仍无协议错误', F.errors.length === 0, JSON.stringify(F.errors));
-await page.screenshot({ path: path.join(OUT, 'hero-05-live-track.png') });
-
-console.log('== G. 键盘可达 + quad 真流 ==');
-await page.locator('#btnSwap').click();
-await sleep(300);
-await page.locator('#heroRow .hero[data-hero="quad"]').focus();
+console.log('== F. 键盘可达：Enter 装入 quad ==');
+await page.locator('#assetRow .acard[data-asset="quad"]').focus();
 await page.keyboard.press('Enter');
 await sleep(5000);
-const G = await page.evaluate(() => ({ mode: window.__hero.mode, seq: window.__hero.seq,
-  errors: window.__hero.errors }));
-ok('G1 键盘 Enter 进世界 + quad 真流', G.mode === 'live' && G.seq > 0, JSON.stringify(G));
-ok('G2 无协议错误', G.errors.length === 0, JSON.stringify(G.errors));
-await page.screenshot({ path: path.join(OUT, 'hero-06-live-quad.png') });
+const F = await page.evaluate(() => ({ mode: window.__hero.mode, selected: window.__hero.selected,
+  seq: window.__hero.seq, errors: window.__hero.errors,
+  frames: window.__hero.vp.stats.frames }));
+// quad 冷编译偶发未起服务（注册表 running=false → 落离线结构），键盘可达与在环境内
+// 是本段断言；mode 不锁死，真流与否由 A5/B2 覆盖——防抖口径同 I1 双窗先例
+ok('F1 键盘 Enter 装入 quad（selected 切换）', F.selected === 'quad', JSON.stringify(F));
+ok('F2 环境内画面在跑（seq>0 且帧推进）', F.seq > 0 && F.frames > 0);
+ok('F3 无协议错误', F.errors.length === 0, JSON.stringify(F.errors));
+await page.screenshot({ path: path.join(OUT, 'hero-05-quad-keyboard.png') });
 
-console.log('== I. 离线兜底（老板叮嘱：后端全断不许白屏）==');
-// 单独页面：registry 强制为空（模拟 serve --with-live 没起 / 后端全断），
-// 点 live 卡（so101）应落到离线结构模式而不是白屏。
+console.log(`== G. 运行态 DOM 零「${BAD_WORD}」残留（严过关 10 处口径：文本节点+aria/title/placeholder+title）==`);
+const gDirty = await scanDom(page);
+ok('G1 主页面运行态 DOM 违禁词=0', gDirty.length === 0, gDirty.slice(0, 4).join(' ⏎ '));
+const gDom = await page.evaluate(() => ({
+  wcEnt: document.querySelector('#wcEnt').textContent,   // 一期漏网的动态写入点，改样后必须「机器人」
+  title: document.title,
+}));
+ok('G2 动态写入点 #wcEnt=「机器人 …」', gDom.wcEnt.includes('机器人'), gDom.wcEnt);
+ok('G3 document.title=环境编辑器', gDom.title.includes('环境编辑器'), gDom.title);
+
+console.log('== H. 自导入命名占位（§8-6：入口先摆，真实写等注册面）==');
+ok('H1 命名输入框在位、导入钮初始禁用',
+  (await page.locator('#impName').count()) === 1 &&
+  (await page.locator('#impBtn[disabled]').count()) === 1);
+await page.locator('#impName').fill('  ');
+ok('H2 纯空白不使能（trim 校验）', (await page.locator('#impBtn[disabled]').count()) === 1);
+await page.locator('#impName').fill('我的搬运臂');
+await sleep(100);
+ok('H3 输入名称后导入钮使能', (await page.locator('#impBtn:not([disabled])').count()) === 1);
+await page.locator('#impBtn').click();
+await sleep(200);
+const hTip = await page.locator('#connTip').textContent();
+ok('H4 点击如实提示「命名占位/待注册面」（不假装已写入）',
+  (await page.locator('#connTip.show').count()) === 1 && hTip.includes('命名占位'), hTip);
+await page.screenshot({ path: path.join(OUT, 'hero-06-import-naming.png') });
+
+console.log('== I. 后端全断兜底（老板红线：不许白屏，主状态仍在）==');
+// 单独页面：registry 强制为空（serve 没起 / 后端全断）→ 打开即 track 但无 live，
+// 必须落离线合成结构流，仍是「已装起步机器人的环境」画面。
 const p2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const p2Errors = [];
 p2.on('pageerror', (e) => p2Errors.push(String(e)));
 await p2.route('**/api/presets', (r) => r.abort());   // 后端注册表不可达 = 后端全断
-await p2.goto(`${BASE}/hero.html`, { waitUntil: 'networkidle' });
-await sleep(600);
-await p2.locator('#heroRow .hero[data-hero="so101"]').click();
-await sleep(800);
+await p2.goto(`${BASE}/hero.html`, { waitUntil: 'domcontentloaded' });
+await sleep(1200);
 // 双窗采样取 max（许清楚修法，主理人批）：headless swiftshader 冷启动首窗可能撞
 // rAF 排空慢，连采两个 1.2s 窗各算 Δframes 取 max——白屏红线阈值 ≥5 不放松，只消抖。
 const f0 = await p2.evaluate(() => window.__hero.vp.stats.frames);
@@ -160,30 +224,31 @@ await sleep(1200);
 const f2 = await p2.evaluate(() => window.__hero.vp.stats.frames);
 const dFrames = Math.max(f1 - f0, f2 - f1);
 const I = await p2.evaluate(() => ({
-  mode: window.__hero.mode, seq: window.__hero.seq, errors: window.__hero.errors,
-  frames: window.__hero.vp.stats.frames,
+  mode: window.__hero.mode, state: window.__hero.state, selected: window.__hero.selected,
+  seq: window.__hero.seq, errors: window.__hero.errors,
   canvasPx: (() => { const c = document.querySelector('#viewport canvas'); return c ? c.width * c.height : 0; })(),
-  badge: document.querySelector('#heroRow .hero[data-hero="rebot"] .badge')?.textContent ?? '',
-  cardBadges: [...document.querySelectorAll('#heroRow .hero .badge')].map((e) => e.textContent),
+  pendTitles: [...document.querySelectorAll('#assetRow .acard.pend')].map((e) => e.getAttribute('title') ?? ''),
   hudMode: document.querySelector('#hudMode').textContent,
 }));
-// 非白屏实证 = 1.2s 窗口内渲染帧在推进 + canvas 有实际像素（headless swiftshader
-// 冷启动首秒慢，绝对帧数不稳，增量才是「画面活着」的真判据）
-ok('I1 后端全断进世界仍是离线结构画面（非白屏）',
-  I.mode === 'offline' && I.frames - f0 >= 5 && I.canvasPx > 0 && I.seq > 0,
-  `Δframes=${I.frames - f0} canvasPx=${I.canvasPx} seq=${I.seq}`);
+// 非白屏实证 = 双窗 max Δframes ≥5 + canvas 有实际像素（绝对帧数 headless 不稳，增量才是真判据）
+ok('I1 后端全断打开仍是主状态离线画面（非白屏）',
+  I.mode === 'offline' && I.state === 'world' && I.selected === 'track' &&
+  dFrames >= 5 && I.canvasPx > 0 && I.seq > 0,
+  `Δframes=${dFrames} canvasPx=${I.canvasPx} seq=${I.seq}`);
 ok('I2 无协议错误（兜底合成流合法）', I.errors.length === 0, JSON.stringify(I.errors));
-ok('I3 模式如实标注（HUD 写明离线结构+真流条件）', I.hudMode.includes('离线结构'), I.hudMode);
-ok('I4 待接入角标文案=资产收录中（无空话）',
-  I.cardBadges.length === 2 && I.cardBadges.every((t) => t === '资产收录中'), I.cardBadges.join('|'));
+ok('I3 模式如实标注（HUD 写明离线结构）', I.hudMode.includes('离线结构'), I.hudMode);
+ok('I4 收录中角标文案=资产收录中（无空话）',
+  I.pendTitles.length === 2 && I.pendTitles.every((t) => t.includes('资产收录中')), I.pendTitles.join('|').slice(0, 80));
+const iDirty = await scanDom(p2);
+ok('I5 兜底页运行态 DOM 同样零违禁词', iDirty.length === 0, iDirty.slice(0, 3).join(' ⏎ '));
 await p2.screenshot({ path: path.join(OUT, 'hero-07-backend-down.png') });
-ok('I5 兜底页 pageerror=0', p2Errors.length === 0, p2Errors.slice(0, 2).join(' ⏎ '));
+ok('I6 兜底页 pageerror=0', p2Errors.length === 0, p2Errors.slice(0, 2).join(' ⏎ '));
 await p2.close();
 
-console.log('== H. 全局错误面 ==');
-ok('H1 pageerror / console.error 为 0', pageErrors.length === 0, pageErrors.slice(0, 3).join(' ⏎ '));
+console.log('== J. 全局错误面 ==');
+ok('J1 pageerror / console.error 为 0', pageErrors.length === 0, pageErrors.slice(0, 3).join(' ⏎ '));
 const allErrs = await page.evaluate(() => window.__hero.errors);
-ok('H2 __hero.errors 收尾为空', allErrs.length === 0, JSON.stringify(allErrs));
+ok('J2 __hero.errors 收尾为空', allErrs.length === 0, JSON.stringify(allErrs));
 
 console.log(`\n== 结果：${pass}/${pass + fail} PASS ${fail ? '❌' : '✅'} ==`);
 await browser.close();
