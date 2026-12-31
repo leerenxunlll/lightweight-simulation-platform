@@ -119,6 +119,17 @@ input::placeholder{color:#5f7590}
 #resumeFloat.show{display:block}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
 #errLine{position:absolute;bottom:4px;left:12px;z-index:26;font-size:11px;color:var(--bad);max-width:70%}
+/* 0-A'②：常驻如实标注（许拟句，硬验收判据——画面内常驻、非 hover、白话零协议词） */
+#editBadge{position:absolute;left:12px;bottom:52px;z-index:24;display:flex;gap:7px;align-items:center;
+  background:rgba(18,29,44,.9);border:1px solid var(--line2);border-radius:9px;padding:5px 11px;
+  font-size:11.5px;color:var(--tx2);pointer-events:none}
+#editBadge b{color:var(--warn)}
+/* 0-A'①：拖放落位演示——卡片可拖、视口接受投放（dragover 期间描边提示） */
+.acard[draggable]{cursor:grab}
+.acard[draggable]:active{cursor:grabbing}
+#viewport.dropover::after{content:"松手放置到此处（吸附 0.25m）";position:absolute;left:50%;top:46%;
+  transform:translate(-50%,-50%);z-index:20;background:rgba(22,52,79,.92);border:1.5px dashed var(--acc);
+  border-radius:10px;padding:8px 16px;font-size:13px;color:#cfe6ff;pointer-events:none}
 </style>
 </head>
 <body>
@@ -163,6 +174,7 @@ input::placeholder{color:#5f7590}
     </div>
   </div>
 
+  <div id="editBadge"><b>拖放落位＝编辑演示</b>，物理与实时仿真随后续版本接入</div>
   <div id="connTip"></div>
   <button id="resumeFloat">▶ 已暂停，点击继续</button>
   <div id="errLine"></div>
@@ -199,6 +211,10 @@ const D = (window.__hero = {          // 测试/取证钩子（内部标识符�
   panelOpen: true,       // 资产面板开合（右坞/底坞共用开关）
   errors: [],
   worldKept: false,      // 换实体后场地是否保留（结构断言位）
+  demoEnts: [],          // 0-A'①：拖放落位的演示实体账本（放了还在=不随换装消失）
+  snapM: 0.25,           // 0-A'①：落位网格吸附（米）——Minecraft 落位直觉（许口径）
+  cameraHold: false,     // 0-A'③：换装保持机位开关（true=自动取景不得硬 set 相机）
+  _camSnap: null,        // 保持案快照：{target:[x,y,z], distance, theta, phi}
   heroes: null,          // 钩子键名过渡期保留（QA 裁定不禁）
   vp: null, link: null, rig: null,
   seq: 0,
@@ -227,9 +243,22 @@ const vp = new SnapshotViewport($('#viewport'), {
   frameBodyFilter: (b) => !/^(table|ground)$/i.test(b.name),
   onWarning: () => {},
   // 与 live.html 同纪律：视口自动取景后用 rig.setFrame 接管（_frameAndLock 直写
-  // camera.position，不同步 rig 则下一次拖拽会把相机弹回旧机位）
-  onFrame: (info) => { if (info?.center) rig.setFrame(info.center, info.distance); },
+  // camera.position，不同步 rig 则下一次拖拽会把相机弹回旧机位）。
+  // 0-A'③（保持案，主理人批文+许冻结口径）：**换装**不再触发取景接管——一期「聚焦
+  // 所选」语义在改样后变成「添加到环境」，机位硬 set 就是老板「换世界」观感主因
+  // （实测 8.43 单位跳变）。保持案=用户机位纹丝不动；首次装载仍自动取景（基线行为）。
+  onFrame: (info) => {
+    if (!info?.center) return;
+    D.framesSeen = (D.framesSeen || 0) + 1;
+    if (D.cameraHold) { D.lastFrame = info.center; return; }   // 记账不碰相机
+    rig.setFrame(info.center, info.distance);
+  },
 });
+// 0-A'③ 保持案的真正拦截点：_frameScene 内部直接写 camera.position/lookAt/near/far
+// （viewport.mjs L320-324），只改 onFrame 挡不住硬跳——hold 时让取景计算短路返回 null，
+// 相机分毫不动；解除 hold 后自动恢复取景（包裹只读 D.cameraHold，无需解绑）。
+const _rawFrameScene = vp._frameScene.bind(vp);
+vp._frameScene = () => (D.cameraHold ? null : _rawFrameScene());
 const rig = new OrbitRig(vp.camera, vp.renderer.domElement, { minDistance: 0.4, maxDistance: 24 });
 D.vp = vp; D.rig = rig;
 
@@ -331,6 +360,116 @@ function offlineStateMsg(asset, t) {
     qpos: [], qvel: [], engine_tick_ms: 4.2 };
 }
 
+// ---------- 0-A'① 拖放落位演示（老板 §9：拖进世界、放了就在） ----------
+// 边界（主理人批文+许冻结口径）：离线合成路径演示「添加到环境」动词与多实体同场
+// 共存观感，**不接 live/真实物理**——常驻标注 #editBadge 如实说明（硬验收判据）。
+// 协议姿势：同 scene_id（env_dragdemo）revision 连续递增、旧实体 id/name 全程不变
+// ——正是 R1 报告 §4 给波 1 后端留的「同进程合成场景免复位」论据的活体演示。
+const SNAP = D.snapM;                                   // 0.25m 网格吸附（Minecraft 落位直觉）
+const snapGrid = (v) => Math.round(v / SNAP) * SNAP;
+const demoScene = { id: 'env_dragdemo', partsOf: (a) => OFFLINE[a.id].parts };
+let drag = null;      // null | { ents:[{key, assetId, at:[x,y]}], rev }
+D.demoRev = 0;
+
+// three world y=0 平面命中 → 协议 z-up 落点。zupRoot 绕 x -90°（world=(px, pz, -py)）
+// ⇒ 协议 px=wx、py=-wz（地面 world y=0 ⇒ 协议 z=0）。
+const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _ray = new THREE.Raycaster();
+function pickGround(clientX, clientY) {
+  const rect = vp.renderer.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1);
+  _ray.setFromCamera(ndc, vp.camera);
+  const hit = new THREE.Vector3();
+  if (!_ray.ray.intersectPlane(_groundPlane, hit)) return null;   // 视线近平行等高异常
+  return [snapGrid(hit.x), snapGrid(-hit.z)];
+}
+
+function demoSceneMsg() {
+  const bodies = [{ id: 0, name: 'world', parent: null, type: 'static', geoms: [] }];
+  let id = 1;
+  for (const e of drag.ents) {
+    const a = ASSETS.find((x) => x.id === e.assetId);
+    demoScene.partsOf(a).forEach((p, i) => {
+      bodies.push({
+        id, name: `${e.key}_p${i}`, parent: 0, type: 'floating',
+        geoms: [{ geom_id: id, kind: i === 0 ? 'box' : 'cylinder',
+          size: i === 0 ? [p.r, p.r, p.h] : [p.r, p.h],
+          rgba: [0.35 + i * .12, .55, .85 - i * .08, 1],
+          pos: [0, 0, 0], quat: [1, 0, 0, 0], contype: 0, conaffinity: 0 }],
+      });
+      id += 1;                        // 每 body 独占 id（此前每实体只 +1 → 多部件实体 id 自撞 E_BODY_ID_DUP）
+    });
+  }
+  return { type: 'scene', version: 1, revision: drag.rev, scene_id: demoScene.id,
+    engine: 'simplecore', physics_dt: 0.05, assets: [], sites: [],
+    qpos_layout: [], qvel_layout: [],
+    xfrc_layout: bodies.map((b, i) => i === 0 ? 'world' : b.name),
+    bodies };
+}
+function demoStateMsg(t) {
+  const xfrc = [0, 0, 0, 1, 0, 0, 0];
+  for (const e of drag.ents) {
+    const spec = OFFLINE[e.assetId], [ox, oy] = e.at;
+    // 落位后各自小半径活动（runner 绕落点 0.6 圈、floater 落点上空悬停、臂类摆）——
+    // 画面活的 + 落位坐标肉眼可辨，不与赛道 2.2 大圈缠死
+    let bx = ox, by = oy, bz = 0, yaw = 0;
+    if (spec.runner) { const a = t * 1.1; bx = ox + Math.cos(a) * .6; by = oy + Math.sin(a) * .6; yaw = a + Math.PI / 2; }
+    else if (spec.floater) { bz = spec.tone + Math.sin(t * 1.7) * .12; yaw = t * .5; }
+    else { yaw = Math.sin(t * .8 + ox) * .6; }
+    spec.parts.forEach((p, i) => {
+      if (i === 0) { xfrc.push(bx, by, bz + p.z, Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2)); return; }
+      const swing = spec.runner || spec.floater ? 0 : Math.sin(t * 1.3 + i) * .35;
+      const spin = spec.floater ? (i % 2 ? t * 9 : -t * 9) : yaw + swing;
+      xfrc.push(bx + p.x, by + p.y, bz + p.z, Math.cos(spin / 2), 0, 0, Math.sin(spin / 2));
+    });
+  }
+  return { type: 'state', seq: ++offSeq, sim_time: +t.toFixed(3), xfrc,
+    qpos: [], qvel: [], engine_tick_ms: 4.2 };
+}
+
+function dropIntoEnvironment(assetId, at) {
+  const a = ASSETS.find((x) => x.id === assetId);
+  if (!a) return;
+  if (drag?.ents.some((e) => e.assetId === assetId)) {
+    setConnTip(`「${a.name}」已经在环境里了（改拖别的试试）`, true);
+    return;
+  }
+  if (!drag) {
+    drag = { ents: [], rev: 0 };
+    const cur = ASSETS.find((x) => x.id === D.selected);
+    // 放了还在：原实体先占住场心，新实体追加而非替换（排他装载语义在演示面破掉）
+    drag.ents.push({ key: `${cur.id}#0`, assetId: cur.id, at: [0, 0] });
+  }
+  drag.ents.push({ key: `${assetId}#${drag.ents.length}`, assetId, at });
+  drag.rev += 1;                     // 同 scene_id revision 连续递增（旧实体 id/name 不变）
+  D.demoRev = drag.rev;
+  D.demoEnts = drag.ents.map((e) => ({ assetId: e.assetId, at: e.at.slice() }));
+  stopLive(); stopOffline();
+  D.mode = 'offline'; D.demoMode = true;
+  $('#hudMode').textContent = `编辑演示 · ${drag.ents.length} 台同场（离线合成，物理待接入）`;
+  $('#hudEnt').textContent = drag.ents.map((e) => ASSETS.find((x) => x.id === e.assetId).icon).join(' ');
+  D.cameraHold = true;               // 0-A'③：显式保持机位（不依赖上游装载链已置位）
+  resetViewportScene();              // 换生产者（env_demo_*→env_dragdemo）：复位账本；
+                                     // cameraHold=true 挡住自动取景硬 set——机位不跳
+  try { vp.onScene(demoSceneMsg(), null); } catch (e) { D.errors.push(String(e)); }
+  offT0 = performance.now();
+  offTimer = setInterval(pushFrame, 50);
+  setPausedUI(false);
+  setConnTip(`「${a.name}」已放置（吸附 ${at.join(', ')}）——编辑演示，与${drag.ents.length - 1} 台原有同场`, false);
+}
+
+// 统一合成流帧推送：拖放态喂 demo 多实体场景，否则喂主实体单件（既有路径）
+function pushFrame() {
+  const t = (performance.now() - offT0) / 1000; D.offLastT = t;
+  try {
+    const msg = drag ? demoStateMsg(t)
+      : offlineStateMsg(ASSETS.find((x) => x.id === D.selected), t);
+    vp.onState(msg, { seek: false, newSession: false }); D.seq = offSeq;
+  } catch (e) { D.errors.push(String(e)); }
+}
+
 // ---------- 后端注册表（可用性不硬编码：读 /api/presets；波 1 扩 source 三分区） ----------
 let registry = null;
 try {
@@ -368,9 +507,17 @@ function buildAssetPanel() {
     card.dataset.asset = a.id;
     card.dataset.status = st;
     card.setAttribute('role', 'button');
+    // 0-A'①：卡片可拖入视口落位（老板 §9「跟我的世界差不多」）
+    card.draggable = true;
+    card.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/x-lulu-asset', a.id);
+      e.dataTransfer.effectAllowed = 'copy';
+      D.dragAsset = a.id;
+    });
+    card.addEventListener('dragend', () => { D.dragAsset = null; $('#viewport').classList.remove('dropover'); });
     // 名字+缩略图常驻同屏（§8 选枪比方）；简介进 title（悬停即见），卡面不空框
     card.title = `${a.name} · ${a.cat} · ` +
-      (st === 'ok' ? 'live 就绪（点击装入环境）' : st === 'off' ? 'live 未起，后端在就能真流（点击走结构演示）' : '资产收录中（点击走结构演示）') +
+      (st === 'ok' ? 'live 就绪（点击装入环境，或拖进画面落位）' : st === 'off' ? 'live 未起，后端在就能真流（点击走结构演示，或拖进画面落位）' : '资产收录中（点击走结构演示，或拖进画面落位）') +
       `\n${a.desc}`;
     // 三要素同屏（§8 选枪比方：图+名+一句话简介）；简介单行截断，全文在 title
     card.innerHTML =
@@ -396,9 +543,13 @@ function markActive(entityId) {
 }
 
 // 「添加/切换实体」= 环境内动作：视口/场地/相机全部原封，只换焦点体与后端连接。
+// 0-A'③ 保持案接入点：首次装载 cameraHold=false（自动取景给好开局），之后每次
+// 装载/切换先置 true——新 scene 首帧取景只记账（D.lastFrame）不碰相机，机位不跳。
 function addToEnvironment(entityId) {
   const a = ASSETS.find((x) => x.id === entityId);
   const lv = a.preset ? liveOf(a.preset) : null;
+  D.cameraHold = !!D.selected;       // 已有在场实体=切换语义→保持机位
+  drag = null; D.demoEnts = [];      // 点击装载=单焦点换装语义：退出拖放共场演示态
   markActive(entityId);
   if (lv) startLive(a, lv); else startOffline(a);
   // 结构断言（给 QA）：场地层是同一个 Three 对象实例，scene 重建后仍挂在 vp.scene 下
@@ -456,28 +607,19 @@ function stopLive() {
 
 function startOffline(a) {
   stopLive(); stopOffline();
-  D.mode = 'offline';
+  D.mode = 'offline'; D.demoMode = false;
   $('#hudMode').textContent = a.preset ? '离线结构（live 未起，后端在就能真流）' : '离线结构演示（资产收录中）';
   resetViewportScene();
   offRev += 1;   // 场景内容版本单调（协议 §2.1），换实体也递增
   try { vp.onScene(offlineSceneMsg(a), null); } catch (e) { D.errors.push(String(e)); }
   offT0 = performance.now();
-  offTimer = setInterval(() => {
-    const t = (performance.now() - offT0) / 1000; D.offLastT = t;
-    try { vp.onState(offlineStateMsg(a, t), { seek: false, newSession: false }); D.seq = offSeq; }
-    catch (e) { D.errors.push(String(e)); }
-  }, 50);
+  offTimer = setInterval(pushFrame, 50);
   setPausedUI(false);
 }
 function stopOffline() { if (offTimer) { clearInterval(offTimer); offTimer = null; } }
 function startOfflineTickerOnly() {
-  const a = ASSETS.find((x) => x.id === D.selected);
   offT0 = performance.now() - (D.offLastT || 0) * 1000;
-  offTimer = setInterval(() => {
-    const t = (performance.now() - offT0) / 1000; D.offLastT = t;
-    try { vp.onState(offlineStateMsg(a, t), { seek: false, newSession: false }); D.seq = offSeq; }
-    catch (e) { D.errors.push(String(e)); }
-  }, 50);
+  offTimer = setInterval(pushFrame, 50);
 }
 
 // ---------- HUD 控制 ----------
@@ -504,6 +646,28 @@ $('#impBtn').addEventListener('click', () =>
   setConnTip('自导入写入待资产注册面（波 1 依赖）——当前为命名占位', true));
 for (const b of document.querySelectorAll('#viewBtns button'))
   b.addEventListener('click', () => rig.setView(b.dataset.v));
+
+// 0-A'①：视口 = 拖放落位目标（dragover 描边提示，drop 时 raycast→0.25m 吸附→加第二实体）
+{
+  const vpd = $('#viewport');
+  vpd.addEventListener('dragover', (e) => {
+    if (!D.dragAsset) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    vpd.classList.add('dropover');
+  });
+  vpd.addEventListener('dragleave', () => vpd.classList.remove('dropover'));
+  vpd.addEventListener('drop', (e) => {
+    e.preventDefault();
+    vpd.classList.remove('dropover');
+    const id = e.dataTransfer.getData('text/x-lulu-asset') || D.dragAsset;
+    D.dragAsset = null;
+    if (!id) return;
+    const at = pickGround(e.clientX, e.clientY);
+    if (!at) { setConnTip('这个角度投不到地面（视线近平行），转一下视角再拖', true); return; }
+    dropIntoEnvironment(id, at);
+  });
+}
 
 // 布局切换（主理人拍板②：右坞=默认、底坞=演示模式，两版都摆、开关可演示）
 for (const b of document.querySelectorAll('#layoutSeg button')) {
