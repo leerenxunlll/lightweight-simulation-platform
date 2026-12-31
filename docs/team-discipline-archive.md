@@ -46,6 +46,7 @@
 2. **分支 hash 引用重锚规范**（艾提醒入册）：引用未合 main 的 dev 笔时写「首发=<分支 hash>，合入态以 merge hash 为准」——merge 重排 ancestry，三个月后对着分支 hash 找 main 一线叙事会落空；merge hash 出来后补录重锚（追加笔，不改原笔）。
 
 **规范裁定入册（team-lead 已批，随 5634594 批合生效）**：物理签名取数面唯一取数口=`scripts/ac_h1_anchor.py : physics_signature()`（首发=5634594，合入态锚以 merge hash 为准待补录）——1/6 换脸批/资产验收/HW 链签名一律引用此口，禁各写各的。两条 schema 级实测坑（CTO 裸 MJCF 双体+plane 最小模型复测 [实测]：`body_mass`=[0,0.8,0.1] 逐体 vs `body_subtreemass`=[0.9,0.9,0.1] 含子体，worldbody 行 mass=0/subtreemass=全场景——机体质量必取 subtreemass[目标body]；属性名 `actuator_ctrlrange` 非裸 `ctrlrange`）——写错取数面时甩此最小对照例。
+> **重锚补录（2026-12-31 夜尾，CTO fetch 实核 [实测]）**：5634594 合入 merge hash=**0aa9faf**（parents 含 5634594，ci 19:08:49，team-lead 批合 message 点名「physics_signature 唯一取数口随批生效」）；`git ls-tree origin/main scripts/` 见 ac_h1_anchor.py blob=56ae8f02。**取数件面两栏终态**：TB3 资产入库面=de95cc2（已锚）；取数件首发=5634594→合入态=**0aa9faf**（IN-MAIN，main 面原地可跑 `python scripts/ac_h1_anchor.py`，过渡期「dev 头拷入」标注作废）。
 
 **条四追补·两轮加固终态（同夜，CTO fetch 实核 [实测]）**：严 e5d2783（parent=6398a6c，ci 18:28:57）双保险 v2 落地并被 QA 册 v1.8.2 S1-a 收编——①独立样本探针=运行时 `git show fc635d9:spike/demo/hero.html` 提取真实禁词行注入（我侧验证该 rev 该文件「英雄」出现 31 次/29 行，与严 srcCount=31 计数锚一致 [实测]）；②预期计数交叉=Node 侧统计 needle 于洗前源码出现次数（错码 needle 计数 0 当场红、探针不落 DOM）。加固版首验 bfa0727/094e390 双 25/25+K 段 18/18。我方「自证循环」警告→严当场核出自身 L89 确系 `'QA'+BAN+'PROBE'` 自构并修——警告经被警告人复核证实中招，为本条最硬执行证据。另录钱端方 G0 对照（样本源仍 needle 自构 `探针${word}对照`）属**半成品阳性对照**，两案并存互验，升级口径统一按双保险。
 
