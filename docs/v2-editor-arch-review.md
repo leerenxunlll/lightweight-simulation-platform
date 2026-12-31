@@ -155,7 +155,7 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 |---|---|---|
 | 构造 | `Sim(scene, engine=…, hw_errors=None \| dict)` | None=OFF（与 V1 基线同路）；dict=按通道覆盖，未知键 → NameNotFoundError 带可用键列表（同 set_sanity_thresholds 口径） |
 | 查询 | `sim.hw_errors` → dict | 当前**生效值**（含默认展开），可断言——同 `sanity_thresholds` 属性面 |
-| 运行改 | `sim.set_hw_errors(**changes) → dict` | 返回新生效 dict；OFF 复位由 `set_hw_errors()` 全量重置表达；生效时机=下一 tick 起，**不回改已产出状态**（.simrec 回放确定性面） |
+| 运行改 | `sim.set_hw_errors(**changes) → dict` | 返回新生效 dict；OFF 复位由 `set_hw_errors()` 全量重置表达；生效时机=下一 tick 起，**不回改已产出状态**（.simrec 回放确定性面）。**生效时机分层见 §8.2 补裁**：首设/清除 filter_tau_s（dyntype 开关）= recompile 事件非热更 |
 
 - ui 层拟真 toggle（X6）的 profile 写路径即走 `set_hw_errors`——**toggle 是这张 API 面的视图，不是第二通道**（单一真源同族，杜绝「页面一套/代码一套」双真相）。
 - live 命令面 `set_hw_errors` 随实现批补主契约 §3 表（留位纪律：未实现前收到必回 `E_CMD_UNKNOWN`）。
@@ -186,6 +186,37 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 
 措辞原则三条：① **两 surface 两命名不合并**（CarParams.tau=资产物理属性归 .simrec 模型段 / filter_tau_s=平台行为叠加归 hw_errors 段；不改任何现名——改名炸旧文件兼容，拍板⑤禁区）；② **优先级写死**：注入面 > 模型面，仅 ON 态生效；③ **同族自查归苏**：传感器侧 `noise_std_rad` vs 灰度内建 `noise_std`（sensor.py 现成参数）是同一覆盖形态，照 track R3 句式补齐——防艾实现时两通道两种语义。
 
+**③ 的 scope 终裁（苏 v0.4@05700e0 报备跟进）**：语义层同族成立、**域层不成立**（灰度值域 [0,1] 归一化光强，rad 键无承接域）——裁：**`noise_std_rad` 仅适用 rad 域编码器类通道；灰度 `noise_std` 本批维持纯模型面参数不接入 hw_errors**。附由=域诚实（B11 反着打：不给错单位）/本批单档纪律自洽/V2-a 无「运行时改灰度噪声」真需求。路径保留：V2-b 若出灵敏度曲线需求开 **`noise_std_norm` 新键**（[0,1] 域自解释），**绝不复用 `_rad` 扩域**（键名即契约）。附带收编一条平台内 X6 合规先例：灰度 OFF 门控 `sensor.py:31` 在 rng 求值**之前**、0 值零消耗——比乘0旁路干净，艾落码引用面=noise_hook + gray 门控**双先例**。
+
+**FILTEREXACT [来源] CTO 复核（苏 v0.5@dd97313 唯一挂账，当日办结）**：复核源从二手镜像升**一手**——mujoco **4.2.0** 发行包头文件 `include/mujoco/mjtype.h` mjtDyn 注释原文（本机实读 [实测]）：`mjDYN_FILTER // linear filter: da/dt = (u-a)/tau` / `mjDYN_FILTEREXACT // 同式 with exact integration`。结论：两者同一连续 ODE，FILTEREXACT=精确积分；**注（随苏 v0.6 证据分层收紧）**：解析解 `a'=u+(a-u)·exp(-dt/τ)` 与 τ<dt 离散失真属**推导层**（数学推导非官方注释原文），引用强度以此分层为准。苏 §3 选型判据与官方语义对位成立；引用规格建议已 DM 苏（版本钉死 4.2.0，镜像 URL 备查）。
+
+**§8.2 艾落码批口径确认随记 + dyntype 开关=recompile 缺口补裁（艾 DM 反馈）**：
+- 艾三条确认收讫（X2 直贴/G0 顺序闸/范围一行）。其技术备注抓到 §7 真缺口，补两条纪律：
+  1. **OFF 态 act 键「整段缺席」为协议措辞**（非 null 非常驻零值），断言写 `"act" not in msg` 禁宽松等价比较——U10 逐字节一致在 act 段的实现形态。
+  2. **`set_hw_errors` 分层修正**：运行时**首设/清除** `filter_tau_s` = dyntype 从无到有/从有到无 = **编译期属性变化 → recompile+按名迁移唯一路径**（backend.py:126，set_gravcomp 同路）；act 无历史可迁，迁移初值=X1 已裁「首建 act:=ctrl 预置」（两裁定咬合点）；纯改值（0.1→0.2）才是「下一 tick 起效」热更。§7 原「下一 tick 生效」措辞对 recompile 类不准确，以此条为准。快照哈希在开关瞬间变化**属预期**（改的是模型非数值），yan C7 断言面拆两条：开→关回 OFF 编译态基线 + recompile 往返迁移报告（act 计数/applied path）可查。
+- HW-a 拆单行更新：内核缝三件=①构造期 dyntype 注入+X6 双先例门控 ②set_hw_errors 分层（热改值 vs recompile 开关）③capture/restore act 环+缺席断言。2~2.5 人日不变。
+
 ---
 
+## 9. 场景模组技术归属裁定（老板放权件，team-lead 转裁 · 产品明早拆单引用）
+
+**总裁：场景模组 = 场景级模板，与底盘模板同源（B 案展开机制），不建独立 kind、不开第二套注册表。** 三层资产统一模型：
+
+| 层 | 载体 | 展开产物 | ctrl_decl | 许可复审 |
+|---|---|---|---|---|
+| 机器人资产 | registry 条目 + 模型文件 | `place_robot`（kind=robot, asset_id） | 内置于资产 | 逐模型（现流水线） |
+| 底盘模板 | `templates/*.template.json` | car/robot 实体 + 组合件（B 案展开） | **必需**（能跑的根） | 模板作者侧 |
+| 场景模组 | `modules/*.module.json`（entities 片段+元信息） | track/obstacle/table/object **实体组** | 不适用（无驱动链） | **随附 mesh/贴图逐件复审** |
+
+三者共用：①同一展开引擎（编辑态概念，落盘永远是引擎已认识的 plain entities——[实测] 未知 kind 引擎 raise，独立 kind=兼容性地雷，B 案同判）；②同一 params 注记三元组（template_id/slot/part_id）回编辑反构；③艾的 registry fetcher 同一收录管线。**答问题 2：是同源**——PRD 可点破「官方场景包/第三方场景包」复用收录+许可复审流水线，技术上零新机制。
+
+**三处差异必须在拆单写死（否则将来炸）**：
+1. **重名防护**：`_register` 重名必 raise [实测 types.py:255]——同模组重复插入/与既有实体撞名是**常态不是异常**。裁：编辑器插入时按实例前缀 `{instance}_{entity}` 重命名，且**重命名由编辑器唯一执行**（展开时同步修引用面：car.params.track、sensor.owner、gray 绑定链——引用串不改必断）；人手写的 scene JSON 保持原名不动（schema 语义不变）。
+2. **字段集不同**：module.json 无 base/ctrl_decl，仅 entry/parts/元信息——与 template.json 共 schema 族不同 schema 实例，别硬塞一个文件格式。
+3. **许可面叠加**：场景模组=资产束（内嵌 mesh 逐件许可+模组自身许可），第三方场景包审查负担高于单机器人——收录流水线的复审项要按「束」展开，这是给艾管线的预告非新件。
+
+**PRD 边界一条（防混淆）**：场景模组 ≠ 存档——模组是「可反复插入的片段」（展开后即场景实体，本体不再参与运行），存档是完整 scene 文档；两者格式同为 entities 片段+元信息但**语义位不同**，注册表目录分放（modules/ vs 用户场景目录），别混一个索引。
+**诚实面沿用**：模组宣传若涉「直道/弯道/十字/环岛」多几何赛道=内核未实现（§2 探针口径，当前仅圆角矩形一种），V2-a 场景包内容物限于现有实体 kind 可表达之物。
+
+---
 *正式稿收尾：X1/X2/X3/X5/X6 全关闭（X6 终裁位让渡严面 7b6f3bb 记档），X4 双路数据挂账不阻塞结论（苏 1/9 基线+钱 1-B' 到即回填 §4，格式=[实测] 标注+帧预算表）。评审请求：对 §1 三裁定/§2.1 B 案/§5 单轨 12 人日/§7 三裁/§8 通道表三裁五处表态即可，其余细节项已随 DM 闭环。*
