@@ -188,9 +188,10 @@ const main = async () => {
   await strictScan(pg, '/live.html', { blob: 'spike/demo/live.html' });
 
   // v2.html（净室新页，判据源 A1~A5 载体）：在库/在服即扫，404 则 BLOCKED 不造假绿
-  const v2Exists = await fetch(BASE + '/v2.html').then((r) => r.ok).catch(() => false);
+  const V2_PATH = '/editor/v2.html';   // 净室新页 alias（team-lead 22:37 实测 200）
+  const v2Exists = await fetch(BASE + V2_PATH).then((r) => r.ok).catch(() => false);
   if (v2Exists) {
-    await strictScan(pg, '/v2.html', { blob: 'spike/demo/v2.html' });
+    await strictScan(pg, V2_PATH, { blob: 'spike/editor/v2.html' });
     // U7 真链路（验收表 C 段）：每个 range/checkbox 改值→回读是否变化（假控件一票否决）
     const u7 = await pg.evaluate(() => {
       const bad = [];
@@ -214,10 +215,10 @@ const main = async () => {
     // 控件改参后 1.2s 状态回读（后端/世界账本变化）——v2 若暴露 __world/__editor 钩子则硬核，否则 WARN 人核
     await pg.waitForTimeout(1200);
     const hooked = await pg.evaluate(() => !!(window.__world || window.__editor || window.__hero));
-    rec('/v2.html', 'U7-真控件存在', u7.count > 0 && !u7.bad.length ? 'PASS' : 'FAIL', `控件 ${u7.count} 个；不可动=${u7.bad.join(',') || '无'}`);
-    rec('/v2.html', 'U7-改参回读钩子', hooked ? 'PASS' : 'WARN', hooked ? '状态钩子在位，可硬核改参生效' : '无账本钩子——改参生效需人核/补钩子（真链路判据）');
+    rec(V2_PATH, 'U7-真控件存在', u7.count > 0 && !u7.bad.length ? 'PASS' : 'FAIL', `控件 ${u7.count} 个；不可动=${u7.bad.join(',') || '无'}`);
+    rec(V2_PATH, 'U7-改参回读钩子', hooked ? 'PASS' : 'WARN', hooked ? '状态钩子在位，可硬核改参生效' : '无账本钩子——改参生效需人核/补钩子（真链路判据）');
   } else {
-    rec('/v2.html', 'A1-载体在场', 'BLOCKED', '8911 无 v2.html（404）——待建有实证，不造假绿');
+    rec(V2_PATH, 'A1-载体在场', 'BLOCKED', '8911 无 v2.html（404）——待建有实证，不造假绿');
   }
 
   await browser.close();
