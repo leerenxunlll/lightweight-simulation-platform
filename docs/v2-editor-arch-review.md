@@ -62,8 +62,7 @@
 - **模板注记三元组（X1 关闭的落码形态）**：展开产物 entity 的 `params` 里写 `template_id` / `slot` / `part_id` 三键——回编辑时按此反构组合件树（同 template_id 归组、按 slot 挂回挂载点）；大改判定=展开产物几何/位姿与模板回推值偏差超阈 → 降级零件视图+显式「已拆解」提示。params 是 scene_io 透传自由段 [实测]，**零 schema 升版**。
 - 传感器绑定沿用现 `mount_sensor` 面 + 本轮多赛道新增 `track=` 可选参数。
 
-**[实测] 模板字段对齐探针（本轮补跑，lulu-wt-gao）**：
-- Track 真实字段=`straight_len/radius/line_width/margin/bounds`——**无 `shape` 字段**（我首轮探针臆造 `shape="rounded_rect"` 直接 TypeError，[实测] 现场修正）。模板/场地生成器 UI 的赛道参数面按真实字段渲染，当前内核只有一种几何（圆角矩形）；「直道/弯道/十字/环岛」（FR-23 用语）是**内核未实现的多几何**，编辑器波次 1 不许在 UI 里画出内核没有的赛道形状（摆设陷阱同款，诚实面）。
+**[实测] 模板字段对齐探针（本轮补跑，lulu-wt-gao）**：- Track 真实字段=`straight_len/radius/line_width/margin/bounds`——**无 `shape` 字段**（我首轮探针臆造 `shape="rounded_rect"` 直接 TypeError，[实测] 现场修正）。模板/场地生成器 UI 的赛道参数面按真实字段渲染，当前内核只有一种几何（圆角矩形）；「直道/弯道/十字/环岛」（FR-23 用语）是**内核未实现的多几何**，编辑器波次 1 不许在 UI 里画出内核没有的赛道形状（摆设陷阱同款，诚实面）。
 - `add_car(params)` 对非 CarParams 字段**静默丢弃**（[实测] backend.py:65 白名单过滤 `__dataclass_fields__`）——编辑器属性面板**必须从字段白名单生成控件**，不许自由键值对，否则用户改了个不存在的参数毫无反馈。此条进 E2 验收。
 - 循迹冒烟锚点（E6 前置实证）[实测]：程序化路径 `sim.command(car,"wheels",wl,wr)`+`read_sensor("gray")` bang-bang 控制 200 步闭环 OK（sim_time 1.0s，qpos 三维正常）——**「拼的车能跑」在 L5 面无缺口**；注意 L5 门面**无** `set_wheels/sensor_value` 便捷法（那是 live 命令面专属名），编辑器 E5 起仿接线走 Sim 门面口径。
 
@@ -129,4 +128,28 @@
 
 ---
 
-*骨架稿增量：X1/X3 许关闭、X2 钱关闭、X6 自裁、排期定 1/16 单轨（B 案取消）、X4 双路数据源。正式稿明午补：单轨甘特、§2.3 用例条数、§4 引双路基线、X5 收尾。*
+## 7. 拟真开关 API 定名 + filter 通道口径 + 双态判据对偶（team-lead 定名请求 · 解锁 yan-api 落码/苏参数面两线）
+
+**① 开关 API 定名：`hw_errors`（采纳 yan-api 占位名，不另起）**。[实测 grep] 全库零命名冲突；契约面三形齐发，**全部对齐 `sanity_thresholds` 家族先例**（B11/API-021a「可查可调」同族纪律）：
+
+| 面 | 签名 | 语义 |
+|---|---|---|
+| 构造 | `Sim(scene, engine=…, hw_errors=None \| dict)` | None=OFF（与 V1 基线同路）；dict=按通道覆盖，未知键 → NameNotFoundError 带可用键列表（同 set_sanity_thresholds 口径） |
+| 查询 | `sim.hw_errors` → dict | 当前**生效值**（含默认展开），可断言——同 `sanity_thresholds` 属性面 |
+| 运行改 | `sim.set_hw_errors(**changes) → dict` | 返回新生效 dict；OFF 复位由 `set_hw_errors()` 全量重置表达；生效时机=下一 tick 起，**不回改已产出状态**（.simrec 回放确定性面） |
+
+- ui 层拟真 toggle（X6）的 profile 写路径即走 `set_hw_errors`——**toggle 是这张 API 面的视图，不是第二通道**（单一真源同族，杜绝「页面一套/代码一套」双真相）。
+- live 命令面 `set_hw_errors` 随实现批补主契约 §3 表（留位纪律：未实现前收到必回 `E_CMD_UNKNOWN`）。
+- **不选** `Sim(hw=…)`（缩写字义模糊，且 hw 将来自带硬件在环语义冲突风险——真机接口批是 V2 后续）；不选 preset 参数承载（preset 是资产面概念，拟真是行为面）。
+
+**② filter 通道口径：确认成立，一处边界钉死**。delay 之外的 filter = **noise（C1 `noise_std_rad`）/ 量化（C3 `encoder_bits`）/ 偏置（C4 `zero_offset_rad`）/ 齿隙（C5 `backlash_rad`）/ 死区（C6 `deadzone_rad`）** 五通道；delay（C2 `delay_steps`）独立在外 = spec §1 六通道全表，无遗漏无多余。**边界钉死**：`encoder_mount`（joint/motor）**不是第七通道**，是 C4 偏置的**装位变体维度**（mount=motor 才有稳态残差≈b 可测面，yan 草案 C4 行已按此写——确认无需改）。苏注入参数面草案按此对齐即可，两线同表。
+
+**③ G0/C7 ⇄ X6 成对（照令写成一对了）**：
+> **X6（实现承诺）**：`hw_errors=None` 路径走**代码短路**——不进 delay 采样/噪声/量化/偏置/齿隙/死区任何计算（noise_hook 注释先例原文「None 路径不做任何额外」[实测 backend.py:12/18]）；禁「乘 0/加 0」浮点旁路。
+> **G0（验收对偶·关态）**：三 preset OFF 哈希/末态 qpos/qvel/事件序列与 V1 基线**逐位全等**——G0 红 = X6 未兑现（浮点旁路末位泄漏正是 G0 要抓的形态）。
+> **C7（验收对偶·往返）**：开→关→重跑回基线哈希——多封一类 X6 单条管不住的泄漏：**状态残留**（RNG 子流被 ON 消耗后未复位 / profile 对象引用未清）。G0+C7 合起来才把「关=与今天发布版完全一致」钉死。
+> 配套提醒（实现细节归苏）：ON 态噪声/delay 采样走**独立 RNG 子流**勿占平台公共随机序——C1「双跑噪声序列逐位同」的可复现性依赖此。
+
+---
+
+*骨架稿增量：X1/X3 许关闭、X2 钱关闭、X6 自裁、排期定 1/16 单轨（B 案取消）、X4 双路数据源、§7 开关定名 hw_errors+filter 口径+G0/C7 对偶（yan/苏两线解锁）。正式稿明午补：单轨甘特、§2.3 用例条数、§4 引双路基线、X5 收尾。*
