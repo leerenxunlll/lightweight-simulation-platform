@@ -1,7 +1,7 @@
 {
  "mode": "demo_verify",
  "url": "http://127.0.0.1:8901/index.html",
- "generated_at": "2026-12-30T12:57:44.797Z",
+ "generated_at": "2026-12-31T04:09:48.911Z",
  "summary": {
   "total": 30,
   "pass": 30,
@@ -343,7 +343,7 @@
    "detail": {
     "playing1": {
      "playing": true,
-     "t": 0.40850000000000003
+     "t": 0.4063000000119209
     },
     "playing2": {
      "playing": false
