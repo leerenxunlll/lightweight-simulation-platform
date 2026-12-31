@@ -1,0 +1,56 @@
+case                                nPen  armXcube  fIdx   ikOK   ikErr  onTbl  shift
+O0_current(cube under TCP)            24        20     0   True  0.0002   True   0.00
+O1A_cube_shift_x0.05                   4         0     6   True  0.0019   True   0.05
+O1A_cube_shift_x0.08                   4         0     6   True  0.0005   True   0.08
+O1A_cube_shift_x0.1                    4         0     6   True  0.0007  False   0.10
+O1A_cube_shift_x0.12                   0         0     6   True  0.0011  False   0.12
+O1A_cube_shift_x0.15                   0         0     6   True  0.0007  False   0.15
+S_cube_shift_y-0.05                    6         2     0   True  0.0001   True   0.05
+S_cube_shift_y-0.06                    4         0     6   True  0.0001   True   0.06
+S_cube_shift_y-0.07                    4         0     6   True  0.0003   True   0.07
+S_cube_shift_y-0.08                    4         0     6   True  0.0005   True   0.08
+S_cube_shift_y-0.1                     4         0     6   True  0.0012   True   0.10
+S_cube_shift_y+0.05                    4         0     6   True  0.0001   True   0.05
+S_cube_shift_y+0.08                    4         0     6   True  0.0006   True   0.08
+S_cube_shift_-x0.02                   17        13     0   True  0.0005   True   0.02
+S_cube_shift_-x0.03                    4         0     6   True  0.0007   True   0.03
+S_cube_shift_-x0.04                    4         0     6   True  0.0019   True   0.04
+S_cube_shift_-x0.05                    4         0     6   True  0.0019   True   0.05
+S_cube_shift_-x0.06                    4         0     6   True  0.0020   True   0.06
+S_cube_shift_-x0.07                    4         0     6   True  0.0020   True   0.07
+S_cube_shift_-x0.08                    4         0     6  False  0.0076   True   0.08
+S_cube_shift_-x0.1                     8         4     0  False  0.0340   True   0.10
+S_cube_shift_-x0.15                    8         4     0  False  0.1129   True   0.15
+S_cube_shift_x+0.03                    6         2     0   True  0.0011   True   0.03
+S_cube_shift_x+0.05                    4         0     6   True  0.0019   True   0.05
+S_cube_shift_x+0.08                    4         0     6   True  0.0005   True   0.08
+
+{
+  "baseline_self_penetration_pairs": 20,
+  "baseline_first_hit_index": 0,
+  "A_min_shift_clearing_self_pen_m": 0.05,
+  "A_cam_anchor_shift_needed_m": 0.05,
+  "A_all_reachable_and_on_table": true,
+  "A_direction_note": "+x 超过 0.10 方块出桌（hx=0.30，home TCP x≈0.207）；-y 侧桌面余量最大（hy=0.35）",
+  "A_best_option": {
+    "tag": "O1A_cube_shift_x0.05",
+    "shift_xy_m": [
+      0.05,
+      0.0
+    ],
+    "cam_anchor_shift_m": 0.05,
+    "n_pen_first_screen": 4,
+    "descend_first_index": 6,
+    "ik_error_m": 0.0019
+  },
+  "usable_options": [
+    "O1A_cube_shift_x0.05",
+    "O1A_cube_shift_x0.08",
+    "S_cube_shift_x+0.05",
+    "S_cube_shift_x+0.08"
+  ],
+  "B_base_lift_clears_self_pen": true,
+  "B_first_hit_indices": [],
+  "B_note": "抬的是底座 pose z（整体平移），非改资产 home 关节——真实'抬腕'方案需改资产 home 位形，本预演不覆盖",
+  "recommend_for_ruling": "【方向×最小归零位移·实测】 +x: 最小 0.05m(S_cube_shift_x+0.05) -x: 最小 0.03m(S_cube_shift_-x0.03) -y: 最小 0.06m(S_cube_shift_y-0.06) +y: 最小 0.05m(S_cube_shift_y+0.05) ※-y 0.05m 残留 2 对(cube_geom↔geom32 指尖球未脱出 y 半宽区, 实测 2 对/first_hit=0), 需 0.06m 才干净 → 我首版通报「优先 -y」作废(桌面余量直觉, 非实测) ※-x 非单调: 0.03~0.07 干净但 -x0.02/-x0.1/-x0.15 复穿(撞 base 件 geom9) → 位移量并非越大越好 窗口+x: 干净区间 [0.05, 0.08) 窗口-x: 干净区间 [0.03, 0.1)（>0.1 复穿/出桌） 窗口-y: 干净区间 [0.06, 0.1) 窗口+y: 干净区间 [0.05, 0.08) 【V1.1 摆位唯一推荐】cube 侧移 **0.05m**，方向取 **±x 或 +y**（三向实测均 arm↔cube 归 0，实测值 {'O1A_cube_shift_x0.05': 0, 'S_cube_shift_y-0.05': 2, 'S_cube_shift_y+0.05': 0, 'S_cube_shift_-x0.05': 0, 'S_cube_shift_x+0.05': 0}）；**避开 -y**（残留 2 对）。与艾皮安 ±x 0.05 一致收敛；本件增量两点：①方向限定（-y 0.05 不够，需 ≥0.06）；②上界约束——**位移非单调**，-x ≥0.10 撞基座件 geom9 复穿（实测 4 对/first_hit=0/IK 不收敛 err 0.034）；单向干净窗口见上行，**±x 交集 [0.05, 0.08)m**（0.05m 落在交集内，故各向均实测归零）。0.05m 处 first_hit=6(真碰非自穿)、IK 收敛（err 0.0019m 抓取可）、方块在桌内。 【方案B(抬底座pose z)】非'改资产home关节'等价预演, 影响面=臂↔桌沿绝对关系+装配口径, 用户侧无权预演真实抬腕; 若走抬腕按资产改动评估。 【零风险并存】文档注一句(艾皮安倾向)与摆位不冲突, 可先注后调。"
+}

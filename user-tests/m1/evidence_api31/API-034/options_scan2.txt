@@ -1,0 +1,64 @@
+case                                nPen  armXcube  fIdx   ikOK   ikErr  onTbl  shift
+O0_current(cube under TCP)            24        20     0   True  0.0002   True   0.00
+O1A_cube_shift_x0.05                   4         0     6   True  0.0019   True   0.05
+O1A_cube_shift_x0.08                   4         0     6   True  0.0005   True   0.08
+O1A_cube_shift_x0.1                    4         0     6   True  0.0007  False   0.10
+O1A_cube_shift_x0.12                   0         0     6   True  0.0011  False   0.12
+O1A_cube_shift_x0.15                   0         0     6   True  0.0007  False   0.15
+O1A2_cube_shift_y-0.05                 6         2     0   True  0.0001   True   0.05
+O1A2_cube_shift_y-0.06                 4         0     6   True  0.0001   True   0.06
+O1A2_cube_shift_y-0.07                 4         0     6   True  0.0003   True   0.07
+O1A2_cube_shift_y-0.08                 4         0     6   True  0.0005   True   0.08
+O1A2_cube_shift_y-0.09                 4         0     6   True  0.0008   True   0.09
+O1A2_cube_shift_y-0.1                  4         0     6   True  0.0012   True   0.10
+O1A4_cube_shift_y+0.05                 4         0     6   True  0.0001   True   0.05
+O1A4_cube_shift_y+0.08                 4         0     6   True  0.0006   True   0.08
+O1A3_cube_shift_-x0.02                17        13     0   True  0.0005   True   0.02
+O1A3_cube_shift_-x0.03                 4         0     6   True  0.0007   True   0.03
+O1A3_cube_shift_-x0.04                 4         0     6   True  0.0019   True   0.04
+O1A3_cube_shift_-x0.05                 4         0     6   True  0.0019   True   0.05
+O1A3_cube_shift_-x0.06                 4         0     6   True  0.0020   True   0.06
+O2B_base_lift_0.05                     4         0    14   True  0.0004   True   0.00
+O2B_base_lift_0.1                      4         0    52   True  0.0009   True   0.00
+
+{
+  "baseline_self_penetration_pairs": 20,
+  "baseline_first_hit_index": 0,
+  "A_min_shift_clearing_self_pen_m": 0.03,
+  "A_cam_anchor_shift_needed_m": 0.05,
+  "A_all_reachable_and_on_table": true,
+  "A_direction_note": "+x 超过 0.10 方块出桌（hx=0.30，home TCP x≈0.207）；-y 侧桌面余量最大（hy=0.35）",
+  "A_best_option": {
+    "tag": "O1A3_cube_shift_-x0.03",
+    "shift_xy_m": [
+      -0.03,
+      0.0
+    ],
+    "cam_anchor_shift_m": 0.03,
+    "n_pen_first_screen": 4,
+    "descend_first_index": 6,
+    "ik_error_m": 0.0007
+  },
+  "usable_options": [
+    "O1A_cube_shift_x0.05",
+    "O1A_cube_shift_x0.08",
+    "O1A2_cube_shift_y-0.06",
+    "O1A2_cube_shift_y-0.07",
+    "O1A2_cube_shift_y-0.08",
+    "O1A2_cube_shift_y-0.09",
+    "O1A2_cube_shift_y-0.1",
+    "O1A4_cube_shift_y+0.05",
+    "O1A4_cube_shift_y+0.08",
+    "O1A3_cube_shift_-x0.03",
+    "O1A3_cube_shift_-x0.04",
+    "O1A3_cube_shift_-x0.05",
+    "O1A3_cube_shift_-x0.06"
+  ],
+  "B_base_lift_clears_self_pen": true,
+  "B_first_hit_indices": [
+    14,
+    52
+  ],
+  "B_note": "抬的是底座 pose z（整体平移），非改资产 home 关节——真实'抬腕'方案需改资产 home 位形，本预演不覆盖",
+  "recommend_for_ruling": "方案A（cube 侧移 (-0.03, 0.0)m）：开箱 arm↔cube 穿透归 0、first_hit 由 index=0 转为 6（真碰撞）、IK 仍收敛（err 0.0007m，抓取任务可做）、方块仍在桌面内；代价=钱端方取景锚点平移 0.03m（平移级，非重构）。 方案B（本预演实现为 place_robot pose z 抬高）：2/2 档消除起始自穿（夹爪抬离方块，first_hit=[14, 52]），但**这不等于改资产 home 关节**——抬底座会同时改变臂与台面/桌沿的绝对关系，且 preset 的 pose=(0,0,0.4) 是既定装配口径，动它比动方块位置影响面更大；真实「抬腕」需改资产 home 位形，本件不覆盖（用户侧无权改资产）。 最小改动排序：A 侧移 0.03m 级即可，且 7 个可用档位中 -y 方向余量最大（桌面 hy=0.35）；另有「文档注一句」零风险选项（艾皮安倾向，与 A 不冲突，可先注后调）。"
+}

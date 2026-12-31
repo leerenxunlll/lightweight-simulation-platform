@@ -1,8 +1,8 @@
 {
   "id": "API-034-options",
   "purpose": "CTO 裁决支撑：preset 修复候选方案量化对比（用户侧预演，未改产品码）",
-  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
-  "commit_sha": "ce4522fd37460dac3893bd8cc0ba782b70e02d0f",
+  "tested_commit": "4ab04bd42a6b2d129b59a46676aab8fe4e0ce343",
+  "commit_sha": "940aa8482bf5927b023695c61919096ebdef0f42",
   "env": {
     "python": "3.13.14",
     "lulusim_root": "C:/Users/XUN/WorkBuddy/lulu-wt-qaapi/temp/api31"
@@ -176,7 +176,7 @@
       "cube_on_table": false
     },
     {
-      "tag": "O1A2_cube_shift_y-0.05",
+      "tag": "S_cube_shift_y-0.05",
       "home_tcp_z": 0.4104,
       "clearance_to_table_m": 0.0104,
       "n_pen_first_screen": 6,
@@ -204,7 +204,7 @@
       "cube_on_table": true
     },
     {
-      "tag": "O1A2_cube_shift_y-0.06",
+      "tag": "S_cube_shift_y-0.06",
       "home_tcp_z": 0.4104,
       "clearance_to_table_m": 0.0104,
       "n_pen_first_screen": 4,
@@ -232,7 +232,35 @@
       "cube_on_table": true
     },
     {
-      "tag": "O1A2_cube_shift_y-0.08",
+      "tag": "S_cube_shift_y-0.07",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
+      "n_pen_first_screen": 4,
+      "n_pen_robot_related": 0,
+      "n_pen_arm_vs_cube": 0,
+      "n_pen_cube_vs_table_scene": 4,
+      "worst_m_mm": -0.0,
+      "worst_robot_m_mm": 0.0,
+      "descend_blocked": true,
+      "descend_first_index": 6,
+      "descend_first_t": 0.1,
+      "descend_first_pair": [
+        "table_geom",
+        "geom32"
+      ],
+      "descend_first_scope": "robot_scene",
+      "open_usable_no_self_pen": true,
+      "ik_to_cube_converged": true,
+      "ik_error_m": 0.0003,
+      "cube_offset_xy_m": [
+        0.0,
+        -0.07
+      ],
+      "cam_anchor_shift_xy_m": 0.07,
+      "cube_on_table": true
+    },
+    {
+      "tag": "S_cube_shift_y-0.08",
       "home_tcp_z": 0.4104,
       "clearance_to_table_m": 0.0104,
       "n_pen_first_screen": 4,
@@ -260,7 +288,7 @@
       "cube_on_table": true
     },
     {
-      "tag": "O1A2_cube_shift_y-0.1",
+      "tag": "S_cube_shift_y-0.1",
       "home_tcp_z": 0.4104,
       "clearance_to_table_m": 0.0104,
       "n_pen_first_screen": 4,
@@ -288,7 +316,7 @@
       "cube_on_table": true
     },
     {
-      "tag": "O1A2_cube_shift_y-0.12",
+      "tag": "S_cube_shift_y+0.05",
       "home_tcp_z": 0.4104,
       "clearance_to_table_m": 0.0104,
       "n_pen_first_screen": 4,
@@ -307,16 +335,156 @@
       "descend_first_scope": "robot_scene",
       "open_usable_no_self_pen": true,
       "ik_to_cube_converged": true,
-      "ik_error_m": 0.0005,
+      "ik_error_m": 0.0001,
       "cube_offset_xy_m": [
         0.0,
-        -0.12
+        0.05
       ],
-      "cam_anchor_shift_xy_m": 0.12,
+      "cam_anchor_shift_xy_m": 0.05,
       "cube_on_table": true
     },
     {
-      "tag": "O1A3_cube_shift_-x0.06",
+      "tag": "S_cube_shift_y+0.08",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
+      "n_pen_first_screen": 4,
+      "n_pen_robot_related": 0,
+      "n_pen_arm_vs_cube": 0,
+      "n_pen_cube_vs_table_scene": 4,
+      "worst_m_mm": -0.0,
+      "worst_robot_m_mm": 0.0,
+      "descend_blocked": true,
+      "descend_first_index": 6,
+      "descend_first_t": 0.1,
+      "descend_first_pair": [
+        "table_geom",
+        "geom32"
+      ],
+      "descend_first_scope": "robot_scene",
+      "open_usable_no_self_pen": true,
+      "ik_to_cube_converged": true,
+      "ik_error_m": 0.0006,
+      "cube_offset_xy_m": [
+        0.0,
+        0.08
+      ],
+      "cam_anchor_shift_xy_m": 0.08,
+      "cube_on_table": true
+    },
+    {
+      "tag": "S_cube_shift_-x0.02",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
+      "n_pen_first_screen": 17,
+      "n_pen_robot_related": 13,
+      "n_pen_arm_vs_cube": 13,
+      "n_pen_cube_vs_table_scene": 4,
+      "worst_m_mm": -5.187,
+      "worst_robot_m_mm": -5.187,
+      "descend_blocked": true,
+      "descend_first_index": 0,
+      "descend_first_t": 0.0,
+      "descend_first_pair": [
+        "arm/fixed_jaw_sph_tip1",
+        "cube_geom"
+      ],
+      "descend_first_scope": "robot_scene",
+      "open_usable_no_self_pen": false,
+      "ik_to_cube_converged": true,
+      "ik_error_m": 0.0005,
+      "cube_offset_xy_m": [
+        -0.02,
+        0.0
+      ],
+      "cam_anchor_shift_xy_m": 0.02,
+      "cube_on_table": true
+    },
+    {
+      "tag": "S_cube_shift_-x0.03",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
+      "n_pen_first_screen": 4,
+      "n_pen_robot_related": 0,
+      "n_pen_arm_vs_cube": 0,
+      "n_pen_cube_vs_table_scene": 4,
+      "worst_m_mm": -0.0,
+      "worst_robot_m_mm": 0.0,
+      "descend_blocked": true,
+      "descend_first_index": 6,
+      "descend_first_t": 0.1,
+      "descend_first_pair": [
+        "table_geom",
+        "geom32"
+      ],
+      "descend_first_scope": "robot_scene",
+      "open_usable_no_self_pen": true,
+      "ik_to_cube_converged": true,
+      "ik_error_m": 0.0007,
+      "cube_offset_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "cam_anchor_shift_xy_m": 0.03,
+      "cube_on_table": true
+    },
+    {
+      "tag": "S_cube_shift_-x0.04",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
+      "n_pen_first_screen": 4,
+      "n_pen_robot_related": 0,
+      "n_pen_arm_vs_cube": 0,
+      "n_pen_cube_vs_table_scene": 4,
+      "worst_m_mm": -0.0,
+      "worst_robot_m_mm": 0.0,
+      "descend_blocked": true,
+      "descend_first_index": 6,
+      "descend_first_t": 0.1,
+      "descend_first_pair": [
+        "table_geom",
+        "geom32"
+      ],
+      "descend_first_scope": "robot_scene",
+      "open_usable_no_self_pen": true,
+      "ik_to_cube_converged": true,
+      "ik_error_m": 0.0019,
+      "cube_offset_xy_m": [
+        -0.04,
+        0.0
+      ],
+      "cam_anchor_shift_xy_m": 0.04,
+      "cube_on_table": true
+    },
+    {
+      "tag": "S_cube_shift_-x0.05",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
+      "n_pen_first_screen": 4,
+      "n_pen_robot_related": 0,
+      "n_pen_arm_vs_cube": 0,
+      "n_pen_cube_vs_table_scene": 4,
+      "worst_m_mm": -0.0,
+      "worst_robot_m_mm": 0.0,
+      "descend_blocked": true,
+      "descend_first_index": 6,
+      "descend_first_t": 0.1,
+      "descend_first_pair": [
+        "table_geom",
+        "geom32"
+      ],
+      "descend_first_scope": "robot_scene",
+      "open_usable_no_self_pen": true,
+      "ik_to_cube_converged": true,
+      "ik_error_m": 0.0019,
+      "cube_offset_xy_m": [
+        -0.05,
+        0.0
+      ],
+      "cam_anchor_shift_xy_m": 0.05,
+      "cube_on_table": true
+    },
+    {
+      "tag": "S_cube_shift_-x0.06",
       "home_tcp_z": 0.4104,
       "clearance_to_table_m": 0.0104,
       "n_pen_first_screen": 4,
@@ -344,7 +512,35 @@
       "cube_on_table": true
     },
     {
-      "tag": "O1A3_cube_shift_-x0.08",
+      "tag": "S_cube_shift_-x0.07",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
+      "n_pen_first_screen": 4,
+      "n_pen_robot_related": 0,
+      "n_pen_arm_vs_cube": 0,
+      "n_pen_cube_vs_table_scene": 4,
+      "worst_m_mm": -0.0,
+      "worst_robot_m_mm": 0.0,
+      "descend_blocked": true,
+      "descend_first_index": 6,
+      "descend_first_t": 0.1,
+      "descend_first_pair": [
+        "table_geom",
+        "geom32"
+      ],
+      "descend_first_scope": "robot_scene",
+      "open_usable_no_self_pen": true,
+      "ik_to_cube_converged": true,
+      "ik_error_m": 0.002,
+      "cube_offset_xy_m": [
+        -0.07,
+        0.0
+      ],
+      "cam_anchor_shift_xy_m": 0.07,
+      "cube_on_table": true
+    },
+    {
+      "tag": "S_cube_shift_-x0.08",
       "home_tcp_z": 0.4104,
       "clearance_to_table_m": 0.0104,
       "n_pen_first_screen": 4,
@@ -372,7 +568,7 @@
       "cube_on_table": true
     },
     {
-      "tag": "O1A3_cube_shift_-x0.1",
+      "tag": "S_cube_shift_-x0.1",
       "home_tcp_z": 0.4104,
       "clearance_to_table_m": 0.0104,
       "n_pen_first_screen": 8,
@@ -400,34 +596,65 @@
       "cube_on_table": true
     },
     {
-      "tag": "O2B_base_lift_0.05",
-      "home_tcp_z": 0.4604,
-      "clearance_to_table_m": 0.0604,
-      "n_pen_first_screen": 4,
-      "n_pen_robot_related": 0,
-      "n_pen_arm_vs_cube": 0,
+      "tag": "S_cube_shift_-x0.15",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
+      "n_pen_first_screen": 8,
+      "n_pen_robot_related": 4,
+      "n_pen_arm_vs_cube": 4,
       "n_pen_cube_vs_table_scene": 4,
-      "worst_m_mm": -0.0,
-      "worst_robot_m_mm": 0.0,
+      "worst_m_mm": -15.6,
+      "worst_robot_m_mm": -15.6,
       "descend_blocked": true,
-      "descend_first_index": 14,
-      "descend_first_t": 0.23333333333333334,
+      "descend_first_index": 0,
+      "descend_first_t": 0.0,
       "descend_first_pair": [
-        "arm/fixed_jaw_box3",
+        "geom9",
         "cube_geom"
       ],
       "descend_first_scope": "robot_scene",
-      "open_usable_no_self_pen": true,
-      "ik_to_cube_converged": true,
-      "ik_error_m": 0.0004,
-      "cube_offset_xy_m": null,
-      "cam_anchor_shift_xy_m": 0.0,
+      "open_usable_no_self_pen": false,
+      "ik_to_cube_converged": false,
+      "ik_error_m": 0.1129,
+      "cube_offset_xy_m": [
+        -0.15,
+        0.0
+      ],
+      "cam_anchor_shift_xy_m": 0.15,
       "cube_on_table": true
     },
     {
-      "tag": "O2B_base_lift_0.1",
-      "home_tcp_z": 0.5104,
-      "clearance_to_table_m": 0.1104,
+      "tag": "S_cube_shift_x+0.03",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
+      "n_pen_first_screen": 6,
+      "n_pen_robot_related": 2,
+      "n_pen_arm_vs_cube": 2,
+      "n_pen_cube_vs_table_scene": 4,
+      "worst_m_mm": -1.871,
+      "worst_robot_m_mm": -1.871,
+      "descend_blocked": true,
+      "descend_first_index": 0,
+      "descend_first_t": 0.0,
+      "descend_first_pair": [
+        "cube_geom",
+        "geom44"
+      ],
+      "descend_first_scope": "robot_scene",
+      "open_usable_no_self_pen": false,
+      "ik_to_cube_converged": true,
+      "ik_error_m": 0.0011,
+      "cube_offset_xy_m": [
+        0.03,
+        0.0
+      ],
+      "cam_anchor_shift_xy_m": 0.03,
+      "cube_on_table": true
+    },
+    {
+      "tag": "S_cube_shift_x+0.05",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
       "n_pen_first_screen": 4,
       "n_pen_robot_related": 0,
       "n_pen_arm_vs_cube": 0,
@@ -435,18 +662,49 @@
       "worst_m_mm": -0.0,
       "worst_robot_m_mm": 0.0,
       "descend_blocked": true,
-      "descend_first_index": 52,
-      "descend_first_t": 0.8666666666666667,
+      "descend_first_index": 6,
+      "descend_first_t": 0.1,
       "descend_first_pair": [
-        "arm/fixed_jaw_box3",
-        "cube_geom"
+        "table_geom",
+        "geom32"
       ],
       "descend_first_scope": "robot_scene",
       "open_usable_no_self_pen": true,
       "ik_to_cube_converged": true,
-      "ik_error_m": 0.0009,
-      "cube_offset_xy_m": null,
-      "cam_anchor_shift_xy_m": 0.0,
+      "ik_error_m": 0.0019,
+      "cube_offset_xy_m": [
+        0.05,
+        0.0
+      ],
+      "cam_anchor_shift_xy_m": 0.05,
+      "cube_on_table": true
+    },
+    {
+      "tag": "S_cube_shift_x+0.08",
+      "home_tcp_z": 0.4104,
+      "clearance_to_table_m": 0.0104,
+      "n_pen_first_screen": 4,
+      "n_pen_robot_related": 0,
+      "n_pen_arm_vs_cube": 0,
+      "n_pen_cube_vs_table_scene": 4,
+      "worst_m_mm": -0.0,
+      "worst_robot_m_mm": 0.0,
+      "descend_blocked": true,
+      "descend_first_index": 6,
+      "descend_first_t": 0.1,
+      "descend_first_pair": [
+        "table_geom",
+        "geom32"
+      ],
+      "descend_first_scope": "robot_scene",
+      "open_usable_no_self_pen": true,
+      "ik_to_cube_converged": true,
+      "ik_error_m": 0.0005,
+      "cube_offset_xy_m": [
+        0.08,
+        0.0
+      ],
+      "cam_anchor_shift_xy_m": 0.08,
       "cube_on_table": true
     }
   ],
@@ -472,18 +730,12 @@
     "usable_options": [
       "O1A_cube_shift_x0.05",
       "O1A_cube_shift_x0.08",
-      "O1A2_cube_shift_y-0.06",
-      "O1A2_cube_shift_y-0.08",
-      "O1A2_cube_shift_y-0.1",
-      "O1A2_cube_shift_y-0.12",
-      "O1A3_cube_shift_-x0.06"
+      "S_cube_shift_x+0.05",
+      "S_cube_shift_x+0.08"
     ],
     "B_base_lift_clears_self_pen": true,
-    "B_first_hit_indices": [
-      14,
-      52
-    ],
+    "B_first_hit_indices": [],
     "B_note": "抬的是底座 pose z（整体平移），非改资产 home 关节——真实'抬腕'方案需改资产 home 位形，本预演不覆盖",
-    "recommend_for_ruling": "方案A（cube 侧移 (0.05, 0.0)m）：开箱 arm↔cube 穿透归 0、first_hit 由 index=0 转为 6（真碰撞）、IK 仍收敛（err 0.0019m，抓取任务可做）、方块仍在桌面内；代价=钱端方取景锚点平移 0.05m（平移级，非重构）。 方案B（本预演实现为 place_robot pose z 抬高）：2/2 档消除起始自穿（夹爪抬离方块，first_hit=[14, 52]），但**这不等于改资产 home 关节**——抬底座会同时改变臂与台面/桌沿的绝对关系，且 preset 的 pose=(0,0,0.4) 是既定装配口径，动它比动方块位置影响面更大；真实「抬腕」需改资产 home 位形，本件不覆盖（用户侧无权改资产）。 最小改动排序：A 侧移 0.05m 级即可，且 7 个可用档位中 -y 方向余量最大（桌面 hy=0.35）；另有「文档注一句」零风险选项（艾皮安倾向，与 A 不冲突，可先注后调）。"
+    "recommend_for_ruling": "【方向×最小归零位移·实测】 +x: 最小 0.05m(S_cube_shift_x+0.05) -x: 最小 0.03m(S_cube_shift_-x0.03) -y: 最小 0.06m(S_cube_shift_y-0.06) +y: 最小 0.05m(S_cube_shift_y+0.05) ※-y 0.05m 残留 2 对(cube_geom↔geom32 指尖球未脱出 y 半宽区, 实测 2 对/first_hit=0), 需 0.06m 才干净 → 我首版通报「优先 -y」作废(桌面余量直觉, 非实测) ※-x 非单调: 0.03~0.07 干净但 -x0.02/-x0.1/-x0.15 复穿(撞 base 件 geom9) → 位移量并非越大越好 窗口+x: 干净区间 [0.05, 0.08) 窗口-x: 干净区间 [0.03, 0.1)（>0.1 复穿/出桌） 窗口-y: 干净区间 [0.06, 0.1) 窗口+y: 干净区间 [0.05, 0.08) 【V1.1 摆位唯一推荐】cube 侧移 **0.05m**，方向取 **±x 或 +y**（三向实测均 arm↔cube 归 0，实测值 {'O1A_cube_shift_x0.05': 0, 'S_cube_shift_y-0.05': 2, 'S_cube_shift_y+0.05': 0, 'S_cube_shift_-x0.05': 0, 'S_cube_shift_x+0.05': 0}）；**避开 -y**（残留 2 对）。与艾皮安 ±x 0.05 一致收敛；本件增量两点：①方向限定（-y 0.05 不够，需 ≥0.06）；②上界约束——**位移非单调**，-x ≥0.10 撞基座件 geom9 复穿（实测 4 对/first_hit=0/IK 不收敛 err 0.034）；单向干净窗口见上行，**±x 交集 [0.05, 0.08)m**（0.05m 落在交集内，故各向均实测归零）。0.05m 处 first_hit=6(真碰非自穿)、IK 收敛（err 0.0019m 抓取可）、方块在桌内。 【方案B(抬底座pose z)】非'改资产home关节'等价预演, 影响面=臂↔桌沿绝对关系+装配口径, 用户侧无权预演真实抬腕; 若走抬腕按资产改动评估。 【零风险并存】文档注一句(艾皮安倾向)与摆位不冲突, 可先注后调。"
   }
 }
