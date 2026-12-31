@@ -288,7 +288,9 @@ REAL_WS=ws://127.0.0.1:8675/ws node spike/demo/verify_live.mjs   # 45 项（+10 
 - **GLB 不入库**，由 `serve.mjs` 把 `/glb/*` 映射到 `spike/asset-convert/out_so101/glb/`（`DEMO_GLB_DIR` 可覆盖）。缺 GLB 时：服务端 `/api/preflight` 报 `glb.ok=false` + 缺失清单，`/glb/<x>.glb` 返回 404 JSON（`error: GLB_MISSING` + `hint` 补法），页面黄条写明缺多少 + 文件名 + 生成命令，**不会白屏**（`verify_degraded.mjs` 6 项断言）。
 - **vendor 不入库**：`three.module.min.js` / `loaders/GLTFLoader.js` / `utils/BufferGeometryUtils.js`（three 0.170.0 MIT）。`serve.mjs` 首次运行自动从 unpkg 取并校验 sha256（与仓库 `snap-adapter/web/` 已有副本同值）；完全离线且本机无 vendor 时会报错并提示。
 - 重录动作：`cd spike/demo && python tools/record_grasp.py`（约 2 s，写回 2,005,502 字节 / 1080 帧；末尾自检 assets 非空）。
-- 生成 GLB：`cd spike/asset-convert && python -m mjcf_convert <assets/vendor/robotstudio_so101> ./out_so101 --asset-id so101`。
+- 生成 GLB（**全量 17 片须带 `--include-group4`**，含夹爪分件 3 片；不带只出 14 片）：
+  `cd spike/asset-convert && python -m mjcf_convert <assets/vendor/robotstudio_so101> ./out_so101 --asset-id so101 --include-group4`
+- **跑 check_hero / verify_live 前先核 GLB 齐**：新 clone 或新 worktree 里 glb 是 git-ignore 的本地产物，缺片会让真流断言（如 J1 错误面）吃到 404。姿势：先看 `serve.mjs --with-live` 自报的缺 GLB 行（或 `curl /api/preflight` 看 `glb.ok`），缺就先按上一条命令补齐再跑断言。
 - 画面里只有 xfrc 能驱动的东西：没有接触力/应力渲染、没有自定义 shader；方块/夹爪曲线是原始槽位直出（未平滑）。
 - 录制的 8 段阶段来自录制脚本控制序列，不是视觉/物理推断（`grasp.phases.json` 里 `note` 写明了）。
 - 截图 `results/shots/*.png` 是校验时真机截的（1440×900，Edge 无头），不是手工图的替代品。
