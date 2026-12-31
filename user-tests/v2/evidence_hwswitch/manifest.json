@@ -78,5 +78,17 @@
   },
   "h1_guard_anchor": "H1_guard_anchor.json（unknown_key 现仅 TypeError kw 不存在；V2 落地后应翻转为 NameNotFoundError 带 available——苏 §4 R1）",
   "baseline_registration": "team-lead 16:26 批核（本消息链）：本组三 preset 链式哈希正式登记为 V1 冻结基线候选；复核签名挂 yan-guoguan-2（已转单）。锚口径：tested_commit=2a716a9，af83bbf..tip lulusim/ 零差异（包内容等值）。",
-  "next_trigger": "唯一硬阻塞=hw_errors 三形实现合入 main（苏参数面 5474941 已定稿、艾内核落地单待出）；合入即跑 C/D/A 族 hw_switch_dual_state.py，并复跑 H1 对照翻转"
+  "next_trigger": "唯一硬阻塞=hw_errors 三形实现合入 main（苏参数面 5474941 已定稿、艾内核落地单待出）；合入即跑 C/D/A 族 hw_switch_dual_state.py，并复跑 H1 对照翻转",
+  "signature_freeze": {
+    "status": "FROZEN (V1 冻结基线正式生效)",
+    "by": "yan-guoguan-2 复核签名 @ dev/yan-guoguan f56a4a5",
+    "review_evidence": "tests/m1/evidence_qa/G0-REVIEW/result_json.json（qa-48-main tip ad50522，每 preset 2 独立子进程复算逐位全等；canon 口径同构）",
+    "anchor_invalidation_note": "锚为包内容等值锚：ad50522 系 docs-only，2a716a9..ad50522 lulusim/ diff 空（严独立核过），tip 前进不影响",
+    "frozen_at": "2026-12-31"
+  },
+  "resign_hook": {
+    "trigger": "任何改动 lulusim/ 包内容的合入进 main（含 hw_errors 实现批——预计首个触发者）",
+    "action": "复跑 python user-tests/v2/hw_g0_baseline.py（LULUSIM_ROOT=新tip）→ 新链哈希与三链比对：C/D 族合入后 OFF 态哈希必须仍 == 本三链，否则 G0 红 = X6 未兑现（高见远 §7③ 对偶）；比对通过则更新 tested_commit 并重走严签名",
+    "expected_first_trigger_by": "艾皮安 hw_errors 落码批（OFF 路径按 X6 代码短路，哈希不应变）"
+  }
 }
