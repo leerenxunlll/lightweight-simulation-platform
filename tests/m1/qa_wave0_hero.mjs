@@ -1,8 +1,8 @@
-// QA-W0-HERO-001 v1.0 波次 0 验收：选英雄首页样稿页（实物对准版）
+// QA-W0-HERO-001 v1.0 波次 0 验收：资产选择首页样稿页（实物对准版，v1.0 已被 qa_wave0_rev.mjs v2.0 替代）
 // 判据单：tests/m1/qa_wave0_hero_plan.md；D-01 双校准已于 f56a4a5 闭环
 // （好 mock 9/9 全绿 / 坏 mock 跳页必被抓），本版对准实物 fc635d9 旋钮：
 //   卡片 #heroRow .hero[data-hero]（点卡即进，无独立进入按钮——N1 判据随实物改适）
-//   世界态收拢为 #dock .mini；⇄换英雄=#btnSwap；场地证据在 Three 对象层（__hero.worldLayerUuid）
+//   世界态收拢为 #dock .mini；⇄换装回大厅=#btnSwap；场地证据在 Three 对象层（__hero.worldLayerUuid）
 //   状态钩子 window.__hero（mode/state/selected/errors/seq/vp.stats/worldKept）
 // 用法：HQ_HERO_URL=http://127.0.0.1:8912/hero.html node tests/m1/qa_wave0_hero.mjs
 //   可选 HQ_LIVE_PORTS=8675,8676,8677（跨进程 clients 泄漏断言用）
@@ -64,6 +64,46 @@ const D0 = async () => page.evaluate(() => {
     worldUuid: d.worldLayerUuid, linkUrl: d.link?.url ?? null, linkState: d.link?.state ?? null };
 });
 
+// ---- 术语扫描（team-lead 裁定：界面文案零容忍，内部代码标识符过渡期不禁）----
+// 扫描面=DOM 可见/存在文本节点 + aria-label/title + document.title（用户可见载体）；
+// hero.html/#heroBar/window.__hero 等标识符不在扫描面（裁定豁免）。
+// v1.1 升级（N1 专件发现实证）：条件动态串只在特定态显形（L465 占位卡离线 HUD），末尾单点扫描
+// 有时序盲区 → 扫描函数多态复用，**每次进世界后复扫取并集**。
+// 模式：HQ_REQUIRE_TERM_CLEAN=1 → 入判据门禁（改样批验收用）；缺省 → 只记基线不判。
+const scanTerm = () => page.evaluate(() => {
+  const BAN = String.fromCharCode(0x82F1) + String.fromCharCode(0x96C4); // 老称拆码构造（码点=页内实测校准）
+  const hits = [];
+  const where = (el) => (el.id ? '#' + el.id : el.tagName.toLowerCase());
+  const isVisible = (el) => {
+    if (!el) return false;
+    const st = getComputedStyle(el); const r = el.getBoundingClientRect();
+    return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+  };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = walker.nextNode())) {
+    if (!n.textContent.includes(BAN)) continue;
+    const el = n.parentElement;
+    if (el && ['SCRIPT', 'STYLE'].includes(el.tagName)) continue;
+    hits.push({ kind: 'text', where: where(el), text: n.textContent.trim().slice(0, 60), visible: isVisible(el) });
+  }
+  for (const el of document.querySelectorAll('[aria-label],[title]')) {
+    for (const k of ['aria-label', 'title']) {
+      const v = el.getAttribute(k);
+      if (v && v.includes(BAN)) hits.push({ kind: k, where: where(el), text: v.slice(0, 60), visible: isVisible(el) });
+    }
+  }
+  if (document.title.includes(BAN)) hits.push({ kind: 'document.title', where: 'head', text: document.title, visible: true });
+  return hits;
+});
+const termAll = [];
+const keyOf = (h) => h.kind + '@' + h.where + ':' + h.text;
+const mergeScan = async (tag) => {
+  for (const h of await scanTerm()) {
+    if (!termAll.some((x) => keyOf(x) === keyOf(h))) termAll.push({ ...h, seen_at: tag });
+  }
+};
+
 // ---- W0-1 页面可打开 ----
 let ok = false;
 try { const r = await fetch(HERO_URL); ok = r.ok; } catch { ok = false; }
@@ -81,7 +121,7 @@ const noHud = await page.evaluate(() => !document.querySelector('#hud').classLis
 check('W0-1f 初始大厅态可见（heroBar 未隐藏、HUD 未挂）', noHud);
 await page.screenshot({ path: path.join(OUT_DIR, 'shots', 'w0-01-lobby.png') });
 
-// ---- W0-2 英雄栏可点（三条路径：live 卡 / 键盘 / 离线卡）----
+// ---- W0-2 资产栏可点（三条路径：live 卡 / 键盘 / 离线卡）----
 await page.locator('#heroRow .hero[data-hero="so101"]').click();
 await wait(5000); // live 冷编译余量（quad 冷编观测 179ms×首帧链路，取钱端方自检同量级余量）
 let d = await D0();
@@ -102,6 +142,7 @@ await page.locator('#heroRow .hero[data-hero="rebot"]').click(); await wait(2500
 d = await D0();
 check('W0-2c 待接入卡走离线合成（rebot：mode=offline, seq 增长, errors=0）',
   d.mode === 'offline' && d.seq > 0 && d.errors.length === 0, d);
+await mergeScan('W0-2c-offline');  // 占位卡离线态=条件动态串显形点（N1 专件发现的时序盲区位）
 
 // ---- W0-3 同一世界实例（哨兵 + timeOrigin + 视口对象 identity）----
 // 进世界前注入：哨兵变量 + 时间原点 + 把 __hero.vp 引用钉死在全局（跨重建比对同一对象）
@@ -139,7 +180,7 @@ if (worldIn) {
     check(n, false, '前置未满足：未进入世界，判据空转不放行（S5）');
 }
 
-// ---- W0-4 换英雄不丢场地（世界态 dock 直切 + 回大厅重选 双路径）----
+// ---- W0-4 换装不丢场地（世界态 dock 直切 + 回大厅重选 双路径）----
 // worldLayer 本体是模块内 const（不挂 __hero），按页内锚名 '__world_layer__' 从 vp.scene 查回——
 // 查到同一 uuid 即「跨重建存活」的直接物证，比读 worldKept 布尔位证明力更强
 const wlSnap = () => page.evaluate(() => {
@@ -155,9 +196,9 @@ const after = await wlSnap();
 after.selected = (await D0()).selected; after.mode = (await D0()).mode; after.seq = (await D0()).seq;
 check('W0-4a′ 锚名查回场地层=同 uuid 同 children 且仍挂 vp.scene（页内锚名直证）',
   after.uuid === before.uuid && after.uuid === after.hookUuid && after.children === before.children && after.inScene, { before, after: { uuid: after.uuid, children: after.children, inScene: after.inScene, hookUuid: after.hookUuid } });
-check('W0-4a dock 直切换英雄：场地层同 uuid 同 children 且仍挂 vp.scene',
+check('W0-4a dock 直切换装：场地层同 uuid 同 children 且仍挂 vp.scene',
   after.uuid === before.uuid && after.children === before.children && after.inScene, { before, after });
-check('W0-4b scene 确已重建（rebuilds 增加=英雄真换了）', after.rebuilds > before.rebuilds, { before: before.rebuilds, after: after.rebuilds });
+check('W0-4b scene 确已重建（rebuilds 增加=实体真换了）', after.rebuilds > before.rebuilds, { before: before.rebuilds, after: after.rebuilds });
 check('W0-4c 换后态正确（selected=quad, mode=live, seq>0, errors=0）',
   after.selected === 'quad' && after.mode === 'live' && after.seq > 0 && (await D0()).errors.length === 0, after);
 await page.screenshot({ path: path.join(OUT_DIR, 'shots', 'w0-04-swap-quad.png') });
@@ -193,42 +234,14 @@ check('N3 回大厅后 live 后端 clients 回落基线（无孤儿连接泄漏�
   leak.length === 0 && (await D0()).state === 'lobby', { clientsBase, clientsAfter, leak });
 await page.screenshot({ path: path.join(OUT_DIR, 'shots', 'w0-n3-back-lobby.png') });
 
-// ---- 术语扫描（team-lead 裁定：界面文案零容忍，内部代码标识符过渡期不禁）----
-// 扫描面=DOM 可见/存在文本节点 + aria-label/title + document.title（用户可见载体）；
-// hero.html/#heroBar/window.__hero 等标识符不在扫描面（裁定豁免）。
-// 模式：HQ_REQUIRE_TERM_CLEAN=1 → 入判据门禁（改样批验收用）；缺省 → 只记基线不判（fc635d9 现状
-// 未清洗是已知事实，不把新断言追认成对已签 22/22 结论的推翻——结论有效性范围=当时判据集）。
-const termScan = await page.evaluate(() => {
-  const hits = [];
-  const where = (el) => (el.id ? '#' + el.id : el.tagName.toLowerCase());
-  const isVisible = (el) => {
-    if (!el) return false;
-    const st = getComputedStyle(el); const r = el.getBoundingClientRect();
-    return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0;
-  };
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  let n;
-  while ((n = walker.nextNode())) {
-    if (!n.textContent.includes('英雄')) continue;
-    const el = n.parentElement;
-    if (el && ['SCRIPT', 'STYLE'].includes(el.tagName)) continue;
-    hits.push({ kind: 'text', where: where(el), text: n.textContent.trim().slice(0, 60), visible: isVisible(el) });
-  }
-  for (const el of document.querySelectorAll('[aria-label],[title]')) {
-    for (const k of ['aria-label', 'title']) {
-      const v = el.getAttribute(k);
-      if (v && v.includes('英雄')) hits.push({ kind: k, where: where(el), text: v.slice(0, 60), visible: isVisible(el) });
-    }
-  }
-  if (document.title.includes('英雄')) hits.push({ kind: 'document.title', where: 'head', text: document.title, visible: true });
-  return hits;
-});
 const requireClean = process.env.HQ_REQUIRE_TERM_CLEAN === '1';
+await mergeScan('final');
+const termScan = termAll;
 if (requireClean) {
-  check('W0-N4 界面文案 0「英雄」字样（DOM 文本+aria+title，team-lead 裁定面）', termScan.length === 0, termScan.slice(0, 5));
+  check('W0-N4 界面文案 0 禁字（老称，拆码匹配）（DOM 文本+aria+title，team-lead 裁定面）', termScan.length === 0, termScan.slice(0, 5));
 } else {
-  console.log(`== 术语扫描基线（非门禁，现状记录）：${termScan.length} 处 ==`);
-  for (const h of termScan) console.log(`   ${h.kind} @${h.where} visible=${h.visible} :: ${h.text}`);
+  console.log(`== 术语扫描基线（非门禁，全路径并集）：${termScan.length} 处 ==`);
+  for (const h of termScan) console.log(`   [${h.seen_at}] ${h.kind} @${h.where} visible=${h.visible} :: ${h.text}`);
 }
 
 // ---- N0 全程 console/pageerror 洁净 ----

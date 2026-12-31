@@ -1,0 +1,130 @@
+{
+ "id": "QA-W0-HERO-001-REV-live",
+ "plan": "v2.0 改样批（dev@bfa0727 环境编辑器形态；判据逻辑=并版口径，路径断言重映射）",
+ "tested_commit": "bfa0727 (dev/qian-duanfang，未合 main—S4 载体态如实标注)",
+ "runner_note": "独立检出 qa-w0-rev@bfa0727；serve:8912 --with-live(external 8675-8677)；pw=C:\\Users\\XUN\\WorkBuddy\\_gao_main_check\\spike\\asset-convert\\test\\node_modules\\playwright-core\\index.js",
+ "env": {
+  "mode": "live",
+  "url": "http://127.0.0.1:8912/hero.html",
+  "node": "v22.23.4",
+  "gate": "N4 入门禁"
+ },
+ "total": 22,
+ "pass": 21,
+ "fail": 1,
+ "verdict": "有 FAIL，见明细",
+ "checks": [
+  {
+   "name": "W0-1a 页面 HTTP 可达",
+   "pass": true,
+   "detail": "\"http://127.0.0.1:8912/hero.html\""
+  },
+  {
+   "name": "W0-1b __hero 钩子在位且 state=world（打开即环境，门厅作废）",
+   "pass": true,
+   "detail": "{\"mode\":\"live\",\"state\":\"world\",\"selected\":\"track\",\"panelOpen\":true,\"errors\":[],\"seq\":22738,\"worldKept\":true,\"rebuilds\":1,\"frames\":421,\"worldUuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"linkUrl\":\"ws://127.0.0.1:8676/ws\"}"
+  },
+  {
+   "name": "W0-1c 五卡渲染（#assetRow .acard）",
+   "pass": true,
+   "detail": "{\"n\":5}"
+  },
+  {
+   "name": "W0-1d 起步默认机在场（selected 非空、errors=0）",
+   "pass": true,
+   "detail": "{\"mode\":\"live\",\"state\":\"world\",\"selected\":\"track\",\"panelOpen\":true,\"errors\":[],\"seq\":22738,\"worldKept\":true,\"rebuilds\":1,\"frames\":421,\"worldUuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"linkUrl\":\"ws://127.0.0.1:8676/ws\"}"
+  },
+  {
+   "name": "W0-1e 画面活的（frames>0）+ 非白屏",
+   "pass": true,
+   "detail": "{\"frames\":421}"
+  },
+  {
+   "name": "W0-1f 卡片三要素同屏（图+名+简介 + title 全文，§8 口径）",
+   "pass": true,
+   "detail": "{\"pic\":true,\"nm\":true,\"intro\":true,\"title\":true}"
+  },
+  {
+   "name": "W0-2r 场景构造对账（live 期望 [true,true,true] / alldead 期望全 false）：[true,true,true]",
+   "pass": true,
+   "detail": "[true,true,true]"
+  },
+  {
+   "name": "W0-2a 点卡换装（quad：mode=live, selected=quad, seq>0）",
+   "pass": true,
+   "detail": "{\"mode\":\"live\",\"state\":\"world\",\"selected\":\"quad\",\"panelOpen\":true,\"errors\":[],\"seq\":146498,\"worldKept\":true,\"rebuilds\":2,\"frames\":794,\"worldUuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"linkUrl\":\"ws://127.0.0.1:8677/ws\"}"
+  },
+  {
+   "name": "W0-2b 键盘可达（focus+Space 换装入 track）",
+   "pass": true,
+   "detail": "{\"foc\":true,\"d\":{\"mode\":\"live\",\"state\":\"world\",\"selected\":\"track\",\"panelOpen\":true,\"errors\":[],\"seq\":23828,\"worldKept\":true,\"rebuilds\":3,\"frames\":1086,\"worldUuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"linkUrl\":\"ws://127.0.0.1:8676/ws\"}}"
+  },
+  {
+   "name": "W0-3a 换装后哨兵仍在（无整页重载）",
+   "pass": true,
+   "detail": "{\"marker\":\"qa48-9qcw4idydqw\",\"tOrigin\":1798710231284.7,\"vpSame\":true,\"canvasSame\":true}"
+  },
+  {
+   "name": "W0-3b timeOrigin 未变（同一文档=同一世界）",
+   "pass": true,
+   "detail": "{\"t0\":1798710231284.7,\"t1\":1798710231284.7}"
+  },
+  {
+   "name": "W0-3c 视口/canvas 同一对象实例（同窗物证跨改样仍立）",
+   "pass": true,
+   "detail": "{\"marker\":\"qa48-9qcw4idydqw\",\"tOrigin\":1798710231284.7,\"vpSame\":true,\"canvasSame\":true}"
+  },
+  {
+   "name": "W0-3d 换装=环境内动作（state 恒 world、世界在位、errors=0）",
+   "pass": true,
+   "detail": "{\"mode\":\"live\",\"state\":\"world\",\"selected\":\"so101\",\"panelOpen\":true,\"errors\":[],\"seq\":34196,\"worldKept\":true,\"rebuilds\":4,\"frames\":1449,\"worldUuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"linkUrl\":\"ws://127.0.0.1:8675/ws\"}"
+  },
+  {
+   "name": "W0-4a 换装后场地层同 uuid 同 children 仍挂 vp.scene（锚名查回）",
+   "pass": true,
+   "detail": "{\"before\":{\"uuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"children\":10,\"hookUuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"rebuilds\":4,\"inScene\":true},\"after\":{\"uuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"children\":10,\"hookUuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"rebuilds\":5,\"inScene\":true}}"
+  },
+  {
+   "name": "W0-4b scene 确已重建（rebuilds 增加=实体真换了）",
+   "pass": true,
+   "detail": "{\"b\":4,\"a\":5}"
+  },
+  {
+   "name": "W0-4c 换后无旧实体残留（selected=末次点选、单 link 指向对应 preset 端口或 offline）",
+   "pass": true,
+   "detail": "{\"mode\":\"live\",\"state\":\"world\",\"selected\":\"quad\",\"panelOpen\":true,\"errors\":[],\"seq\":149518,\"worldKept\":true,\"rebuilds\":5,\"frames\":1812,\"worldUuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"linkUrl\":\"ws://127.0.0.1:8677/ws\"}"
+  },
+  {
+   "name": "W0-4d 面板收起三键一致（open=false 且 hide 且 aria-pressed=false）+ 场地层恒在",
+   "pass": true,
+   "detail": "{\"open\":false,\"hidden\":true,\"pressed\":\"false\",\"worldStill\":true}"
+  },
+  {
+   "name": "W0-4d2 面板再开恢复（open=true 且 hide 移除且 aria-pressed=true）",
+   "pass": true,
+   "detail": "{\"open\":true,\"hidden\":false,\"pressed\":\"true\"}"
+  },
+  {
+   "name": "N2 快速切换终态=最后一次且单 link 无串台（errors=0）",
+   "pass": true,
+   "detail": "{\"mode\":\"live\",\"state\":\"world\",\"selected\":\"quad\",\"panelOpen\":true,\"errors\":[],\"seq\":153194,\"worldKept\":true,\"rebuilds\":7,\"frames\":2273,\"worldUuid\":\"5c8d8011-5caf-41c9-a8ff-cd65ab4d5629\",\"linkUrl\":\"ws://127.0.0.1:8677/ws\"}"
+  },
+  {
+   "name": "N3 当前实体端口 clients=1 且其余=0（活连接一条+换装无孤儿）",
+   "pass": false,
+   "detail": "{\"cur\":\"quad\",\"curPort\":8677,\"clientsBase\":{\"8675\":0,\"8676\":0,\"8677\":0},\"clientsAfter\":{\"8675\":1,\"8676\":0,\"8677\":1},\"bad\":[8675]}"
+  },
+  {
+   "name": "W0-N4 界面 0 禁字（DOM 文本+aria/title/placeholder+title，全路径并集）",
+   "pass": true,
+   "detail": "[]"
+  },
+  {
+   "name": "N0 全程 0 应用级 console error / pageerror（favicon 除外）",
+   "pass": true,
+   "detail": "[]"
+  }
+ ],
+ "term_scan": [],
+ "console_errors_raw": []
+}
