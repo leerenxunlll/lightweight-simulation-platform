@@ -1,0 +1,138 @@
+{
+ "id": "QA-W0-HERO-001",
+ "plan": "v1.0（实物 fc635d9 对准版，判据源 team-lead 拍板链四条）",
+ "tested_commit": "fc635d9 (dev/qian-duanfang，波次0-A hero.html 交付，未合 main—S4 载体态如实标注)",
+ "runner_note": "serve@qa-w0-hero:8912 --with-live（页面资产=fc635d9 检出树）；live 后端复用外部 8675-8677（_gao_v1_venv site-packages 0.1.0b0，与 fc635d9 lulusim/ diff 空=包等值已核）；pw=C:\\Users\\XUN\\WorkBuddy\\_gao_main_check\\spike\\asset-convert\\test\\node_modules\\playwright-core\\index.js",
+ "env": {
+  "node": "v22.23.4",
+  "hero_url": "http://127.0.0.1:8912/hero.html",
+  "edge_headless": true,
+  "live_ports": [
+   8675,
+   8676,
+   8677
+  ],
+  "clients_base": {
+   "8675": 0,
+   "8676": 0,
+   "8677": 0
+  }
+ },
+ "total": 22,
+ "pass": 22,
+ "fail": 0,
+ "verdict": "PASS（波次0出口四判据+负向全过）",
+ "checks": [
+  {
+   "name": "W0-1a 首页 HTTP 可达",
+   "pass": true,
+   "detail": "\"http://127.0.0.1:8912/hero.html\""
+  },
+  {
+   "name": "W0-1b __hero 钩子在位（脚本真跑起来）",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "W0-1c 五卡渲染（拍板⑧）",
+   "pass": true,
+   "detail": "{\"n\":5}"
+  },
+  {
+   "name": "W0-1d 初始 lobby 态且协议错误=0",
+   "pass": true,
+   "detail": "{\"mode\":null,\"state\":\"lobby\",\"selected\":null,\"layout\":\"a\",\"errors\":[],\"seq\":0,\"worldKept\":false,\"rebuilds\":0,\"frames\":94,\"linkUrl\":null,\"linkState\":null}"
+  },
+  {
+   "name": "W0-1e 底景非白屏（视口有渲染帧）",
+   "pass": true,
+   "detail": "{\"frames\":94}"
+  },
+  {
+   "name": "W0-1f 初始大厅态可见（heroBar 未隐藏、HUD 未挂）",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "W0-2a 点卡进世界（so101：state=world, mode=live, seq 增长）",
+   "pass": true,
+   "detail": "{\"mode\":\"live\",\"state\":\"world\",\"selected\":\"so101\",\"layout\":\"a\",\"errors\":[],\"seq\":17751,\"worldKept\":true,\"rebuilds\":1,\"frames\":420,\"worldUuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"linkUrl\":\"ws://127.0.0.1:8675/ws\",\"linkState\":\"open\"}"
+  },
+  {
+   "name": "W0-2b 键盘可达（focus track 卡 + Enter 进世界）",
+   "pass": true,
+   "detail": "{\"focusOnCard\":true,\"d\":{\"mode\":\"live\",\"state\":\"world\",\"selected\":\"track\",\"layout\":\"a\",\"errors\":[],\"seq\":8765,\"worldKept\":true,\"rebuilds\":2,\"frames\":806,\"worldUuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"linkUrl\":\"ws://127.0.0.1:8676/ws\",\"linkState\":\"open\"}}"
+  },
+  {
+   "name": "W0-2c 待接入卡走离线合成（rebot：mode=offline, seq 增长, errors=0）",
+   "pass": true,
+   "detail": "{\"mode\":\"offline\",\"state\":\"world\",\"selected\":\"rebot\",\"layout\":\"a\",\"errors\":[],\"seq\":50,\"worldKept\":true,\"rebuilds\":3,\"frames\":1033,\"worldUuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"linkUrl\":null,\"linkState\":null}"
+  },
+  {
+   "name": "W0-3z 世界视图在场（正断言基础：真进了世界）",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "W0-3a 哨兵仍在（无整页重载）",
+   "pass": true,
+   "detail": "{\"marker\":\"qa48-3brvkm1i7m7\",\"tOrigin\":1798708720773.5,\"vpSame\":true,\"worldSame\":true,\"canvasSame\":true,\"heroBarHidden\":true,\"worldKept\":true}"
+  },
+  {
+   "name": "W0-3b timeOrigin 未变（同一文档=同一世界）",
+   "pass": true,
+   "detail": "{\"tOrigin0\":1798708720773.5,\"tOrigin1\":1798708720773.5}"
+  },
+  {
+   "name": "W0-3c 视口/场地/canvas 均同一对象实例（“同窗”物证）",
+   "pass": true,
+   "detail": "{\"marker\":\"qa48-3brvkm1i7m7\",\"tOrigin\":1798708720773.5,\"vpSame\":true,\"worldSame\":true,\"canvasSame\":true,\"heroBarHidden\":true,\"worldKept\":true}"
+  },
+  {
+   "name": "W0-3d 进世界=overlay 淡出（heroBar hide，非导航离开）",
+   "pass": true,
+   "detail": "{\"marker\":\"qa48-3brvkm1i7m7\",\"tOrigin\":1798708720773.5,\"vpSame\":true,\"worldSame\":true,\"canvasSame\":true,\"heroBarHidden\":true,\"worldKept\":true}"
+  },
+  {
+   "name": "W0-4a′ 锚名查回场地层=同 uuid 同 children 且仍挂 vp.scene（页内锚名直证）",
+   "pass": true,
+   "detail": "{\"before\":{\"uuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"children\":8,\"hookUuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"rebuilds\":4,\"inScene\":true},\"after\":{\"uuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"children\":8,\"inScene\":true,\"hookUuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\"}}"
+  },
+  {
+   "name": "W0-4a dock 直切换英雄：场地层同 uuid 同 children 且仍挂 vp.scene",
+   "pass": true,
+   "detail": "{\"before\":{\"uuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"children\":8,\"hookUuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"rebuilds\":4,\"inScene\":true},\"after\":{\"uuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"children\":8,\"hookUuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"rebuilds\":5,\"inScene\":true,\"selected\":\"quad\",\"mode\":\"live\",\"seq\":60391}}"
+  },
+  {
+   "name": "W0-4b scene 确已重建（rebuilds 增加=英雄真换了）",
+   "pass": true,
+   "detail": "{\"before\":4,\"after\":5}"
+  },
+  {
+   "name": "W0-4c 换后态正确（selected=quad, mode=live, seq>0, errors=0）",
+   "pass": true,
+   "detail": "{\"uuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"children\":8,\"hookUuid\":\"ec739e23-5391-4739-a80f-ea0b8d401639\",\"rebuilds\":5,\"inScene\":true,\"selected\":\"quad\",\"mode\":\"live\",\"seq\":60391}"
+  },
+  {
+   "name": "W0-4d ⇄回大厅：lobby 态 + 卡栏重现 + 视口实例仍同一个",
+   "pass": true,
+   "detail": "{\"state\":\"lobby\",\"heroBarShown\":true,\"vpSame\":true,\"markerAlive\":\"qa48-3brvkm1i7m7\"}"
+  },
+  {
+   "name": "N2 快速切换终态=最后一次（selected=quad 或末点态，errors=0，单 link）",
+   "pass": true,
+   "detail": "{\"selected\":\"quad\",\"linkUrl\":\"ws://127.0.0.1:8677/ws\",\"errors\":[]}"
+  },
+  {
+   "name": "N3 回大厅后 live 后端 clients 回落基线（无孤儿连接泄漏）",
+   "pass": true,
+   "detail": "{\"clientsBase\":{\"8675\":0,\"8676\":0,\"8677\":0},\"clientsAfter\":{\"8675\":0,\"8676\":0,\"8677\":0},\"leak\":[]}"
+  },
+  {
+   "name": "N0 全程 0 应用级 console error / pageerror（favicon.ico 噪音除外）",
+   "pass": true,
+   "detail": "[]"
+  }
+ ],
+ "console_errors_raw": []
+}

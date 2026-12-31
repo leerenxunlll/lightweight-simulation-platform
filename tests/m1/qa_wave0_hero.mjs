@@ -1,13 +1,16 @@
-// QA-W0-HERO-001 波次 0 验收：选英雄首页样稿页（playwright 实测骨架）
-// 判据单：tests/m1/qa_wave0_hero_plan.md；选择器全部顶部旋钮，21:00 交付后对准即跑。
-// 用法：HQ_HERO_URL=http://127.0.0.1:PORT/hero.html node tests/m1/qa_wave0_hero.mjs
-// 姿势沿用 verify_live 已验证：Edge headless + d3d11/swiftshader（无独显基准机）。
-// playwright-core 为本机现成产物（不入库）：HQ_PW 指其安装目录，缺省按常见检出探测。
+// QA-W0-HERO-001 v1.0 波次 0 验收：选英雄首页样稿页（实物对准版）
+// 判据单：tests/m1/qa_wave0_hero_plan.md；D-01 双校准已于 f56a4a5 闭环
+// （好 mock 9/9 全绿 / 坏 mock 跳页必被抓），本版对准实物 fc635d9 旋钮：
+//   卡片 #heroRow .hero[data-hero]（点卡即进，无独立进入按钮——N1 判据随实物改适）
+//   世界态收拢为 #dock .mini；⇄换英雄=#btnSwap；场地证据在 Three 对象层（__hero.worldLayerUuid）
+//   状态钩子 window.__hero（mode/state/selected/errors/seq/vp.stats/worldKept）
+// 用法：HQ_HERO_URL=http://127.0.0.1:8912/hero.html node tests/m1/qa_wave0_hero.mjs
+//   可选 HQ_LIVE_PORTS=8675,8676,8677（跨进程 clients 泄漏断言用）
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WB_ROOT = path.resolve(HERE, '..', '..', '..'); // WorkBuddy 根（各工作区兄弟目录）
+const WB_ROOT = path.resolve(HERE, '..', '..', '..');
 const PW_CANDS = [
   process.env.HQ_PW,
   path.join(WB_ROOT, '_gao_main_check', 'spike/asset-convert/test/node_modules/playwright-core/index.js'),
@@ -20,108 +23,193 @@ if (!hit) { console.error('playwright-core 未找到，设 HQ_PW 指向其 index
 const pkg = await import('file:///' + hit.replace(/\\/g, '/'));
 const { chromium } = pkg.default;
 
-// ===== 旋钮区（交付后对准，勿改判定逻辑）=====
-const HERO_URL = process.env.HQ_HERO_URL || 'http://127.0.0.1:8901/hero.html';
-const SEL_HERO_CARD = process.env.HQ_SEL_CARD || '.hero-card';           // 英雄卡
-const SEL_ENTER = process.env.HQ_SEL_ENTER || '#btnEnterWorld';          // 进入世界
-const SEL_SELECTED = process.env.HQ_SEL_SELECTED || '.hero-card.selected, .hero-card[aria-pressed="true"]';
-const SEL_WORLD_MARK = process.env.HQ_SEL_WORLD || '#liveRoot, canvas';  // 世界视图在场标志
-const SEL_PLACEBACK = process.env.HQ_SEL_PLACEBACK || '[data-qa-placeholder]'; // 场地占位（样稿实际为准）
+const HERO_URL = process.env.HQ_HERO_URL || 'http://127.0.0.1:8912/hero.html';
+const OUT_DIR = process.env.HQ_OUT || path.resolve(HERE, 'evidence_qa/W0-HERO');
+const LIVE_PORTS = (process.env.HQ_LIVE_PORTS || '8675,8676,8677').split(',').map(Number);
+const PRESET_PORT = { so101: 8675, track: 8676, quad: 8677 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const checks = [];
 function check(name, pass, detail) {
-  checks.push({ name, pass: !!pass, detail: detail === undefined ? '' : String(detail).slice(0, 300) });
-  console.log(`${pass ? 'PASS' : 'FAIL'} | ${name}${pass ? '' : '  [' + JSON.stringify(detail).slice(0, 200) + ']'}`);
+  checks.push({ name, pass: !!pass, detail: detail === undefined ? '' : String(JSON.stringify(detail)).slice(0, 400) });
+  console.log(`${pass ? 'PASS' : 'FAIL'} | ${name}${pass ? '' : '  [' + JSON.stringify(detail).slice(0, 220) + ']'}`);
 }
 const MARKER = 'qa48-' + Math.random().toString(36).slice(2);
+const consoleErrors = [];
+
+const clientsOf = async (port) => {
+  try { const r = await fetch(`http://127.0.0.1:${port}/health`); if (!r.ok) return null; const j = await r.json(); return j.clients; } catch { return null; }
+};
 
 const browser = await chromium.launch({
   executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   headless: true, args: ['--use-angle=d3d11', '--enable-unsafe-swiftshader', '--window-size=1440,900'],
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-const consoleErrors = [];
 page.on('console', (m) => {
-  if (m.type() === 'error') {
-    const loc = m.location() || {};
-    consoleErrors.push(m.text() + ' @' + (loc.url || ''));
-  }
+  if (m.type() === 'error') { const loc = m.location() || {}; consoleErrors.push(m.text() + ' @' + (loc.url || '')); }
 });
-page.on('pageerror', (e) => consoleErrors.push('PAGEERROR: ' + String(e).slice(0, 160)));
+page.on('pageerror', (e) => consoleErrors.push('PAGEERROR: ' + String(e).slice(0, 200)));
+
+// 基线：live 后端 clients 数（老板进程可能自带连接，取差值不取绝对值）
+const clientsBase = {};
+for (const p of LIVE_PORTS) clientsBase[p] = await clientsOf(p);
+console.log('== live 后端 clients 基线 ==', JSON.stringify(clientsBase));
+
+const D0 = async () => page.evaluate(() => {
+  const d = window.__hero || {};
+  return { mode: d.mode, state: d.state, selected: d.selected, layout: d.layout,
+    errors: d.errors, seq: d.seq, worldKept: d.worldKept,
+    rebuilds: d.vp?.stats?.rebuilds, frames: d.vp?.stats?.frames,
+    worldUuid: d.worldLayerUuid, linkUrl: d.link?.url ?? null, linkState: d.link?.state ?? null };
+});
 
 // ---- W0-1 页面可打开 ----
 let ok = false;
 try { const r = await fetch(HERO_URL); ok = r.ok; } catch { ok = false; }
 check('W0-1a 首页 HTTP 可达', ok, HERO_URL);
-await page.goto(HERO_URL, { waitUntil: 'load' }).catch((e) => check('W0-1b goto', false, String(e)));
-await wait(1200);
-const cards = await page.$$(SEL_HERO_CARD);
-check('W0-1c 英雄容器在场且卡数 ≥2', cards.length >= 2, { n: cards.length, sel: SEL_HERO_CARD });
+await page.goto(HERO_URL, { waitUntil: 'networkidle' }).catch((e) => check('W0-1b goto', false, String(e)));
+await wait(1500);
+const hook = await page.evaluate(() => !!window.__hero);
+check('W0-1b __hero 钩子在位（脚本真跑起来）', hook);
+const dInit = await D0();
+const cards = await page.$$('#heroRow .hero');
+check('W0-1c 五卡渲染（拍板⑧）', cards.length === 5, { n: cards.length });
+check('W0-1d 初始 lobby 态且协议错误=0', dInit.state === 'lobby' && dInit.errors.length === 0, dInit);
+check('W0-1e 底景非白屏（视口有渲染帧）', (dInit.frames ?? 0) > 0, { frames: dInit.frames });
+const noHud = await page.evaluate(() => !document.querySelector('#hud').classList.contains('show') && !document.querySelector('#heroBar').classList.contains('hide'));
+check('W0-1f 初始大厅态可见（heroBar 未隐藏、HUD 未挂）', noHud);
+await page.screenshot({ path: path.join(OUT_DIR, 'shots', 'w0-01-lobby.png') });
 
-// ---- W0-2 英雄栏可点 ----
-if (cards.length >= 1) {
-  await cards[0].click();
-  await wait(300);
-  const sel0 = await page.$$(SEL_SELECTED);
-  check('W0-2a 点选产生选中态', sel0.length === 1, { selected: sel0.length });
-  // 键盘可达抽查：focus 首卡后 activeElement 必须命中卡选择器（真断言，非永真）
-  await page.evaluate((s) => document.querySelector(s)?.focus(), SEL_HERO_CARD);
-  const focusOnCard = await page.evaluate((s) => document.activeElement?.matches(s) === true, SEL_HERO_CARD);
-  check('W0-2b 键盘 focus 可达（抽查首卡）', focusOnCard, { focusOnCard });
-} else {
-  // S5 通则：选择器失配时不跳过记 PASS——显式 FAIL 逼对准实物旋钮
-  check('W0-2a 点选产生选中态', false, '英雄卡未找到（选择器失配），判据无基础不放行');
-  check('W0-2b 键盘 focus 可达（抽查首卡）', false, '同上');
-}
+// ---- W0-2 英雄栏可点（三条路径：live 卡 / 键盘 / 离线卡）----
+await page.locator('#heroRow .hero[data-hero="so101"]').click();
+await wait(5000); // live 冷编译余量（quad 冷编观测 179ms×首帧链路，取钱端方自检同量级余量）
+let d = await D0();
+check('W0-2a 点卡进世界（so101：state=world, mode=live, seq 增长）',
+  d.state === 'world' && d.mode === 'live' && d.selected === 'so101' && d.seq > 0, d);
+await page.screenshot({ path: path.join(OUT_DIR, 'shots', 'w0-02-live-so101.png') });
 
-// ---- W0-3 同一世界实例（不重载跳页）----
-// 自校准负向发现（bad mock 实测）：①navigate 计数在整页重载后新文档重置为 1，
-// 根本抓不到跳页——换用 performance.timeOrigin（同文档恒定，重载必变）；
-// ②进入失败时「哨兵仍在」是空转真（压根没走）——W0-3a/3b 以 enterOk 为前置门控，
-// 门控不满足判 FAIL 记「无判据基础」，不放行 suspicious-PASS（§0.1 S5）。
+await page.locator('#btnSwap').click(); await wait(1200);
+await page.evaluate(() => document.querySelector('#heroRow .hero[data-hero="track"]').focus());
+const focusOnCard = await page.evaluate(() => document.activeElement?.matches('#heroRow .hero[data-hero="track"]') === true);
+await page.keyboard.press('Enter'); await wait(5000);
+d = await D0();
+check('W0-2b 键盘可达（focus track 卡 + Enter 进世界）',
+  focusOnCard && d.state === 'world' && d.selected === 'track' && d.mode === 'live', { focusOnCard, d });
+
+await page.locator('#btnSwap').click(); await wait(1200);
+await page.locator('#heroRow .hero[data-hero="rebot"]').click(); await wait(2500);
+d = await D0();
+check('W0-2c 待接入卡走离线合成（rebot：mode=offline, seq 增长, errors=0）',
+  d.mode === 'offline' && d.seq > 0 && d.errors.length === 0, d);
+
+// ---- W0-3 同一世界实例（哨兵 + timeOrigin + 视口对象 identity）----
+// 进世界前注入：哨兵变量 + 时间原点 + 把 __hero.vp 引用钉死在全局（跨重建比对同一对象）
+await page.locator('#btnSwap').click(); await wait(1200);
 const tOrigin0 = await page.evaluate(() => performance.timeOrigin);
-await page.evaluate((m) => { window.__qa48_marker = m; }, MARKER);
-let enterOk = false;
-try { await page.click(SEL_ENTER, { timeout: 8000 }); enterOk = true; }
-catch (e) { check('W0-3z 进入世界点击', false, String(e).slice(0, 120)); }
-await wait(2000);
-const worldIn = await page.$(SEL_WORLD_MARK);
-check('W0-3c 世界视图元素在场（正断言：真进了世界）', !!worldIn, SEL_WORLD_MARK);
-if (enterOk && worldIn) {
-  const markerAlive = await page.evaluate(() => window.__qa48_marker ?? null);
-  const tOrigin1 = await page.evaluate(() => performance.timeOrigin);
-  check('W0-3a 进入世界后哨兵仍在（无整页重载）', markerAlive === MARKER, { markerAlive, expect: MARKER });
-  check('W0-3b document timeOrigin 未变（同一文档=同一世界实例）',
-    tOrigin0 !== null && tOrigin1 === tOrigin0, { tOrigin0, tOrigin1 });
+await page.evaluate((m) => {
+  window.__qa48_marker = m;
+  window.__qa48_vp = window.__hero.vp;       // 视口实例引用钉死
+  // 注：__hero 钩子不含 worldLayer 对象本体（模块内 const），钉 uuid（enterWorld 每轮刷新）
+  window.__qa48_worldUuid = window.__hero.worldLayerUuid ?? null;
+  window.__qa48_canvas = document.querySelector('#viewport canvas');
+}, MARKER);
+await page.locator('#heroRow .hero[data-hero="so101"]').click();
+await wait(5000);
+const worldIn = (await D0()).state === 'world';
+check('W0-3z 世界视图在场（正断言基础：真进了世界）', worldIn);
+if (worldIn) {
+  const r = await page.evaluate(() => ({
+    marker: window.__qa48_marker ?? null,
+    tOrigin: performance.timeOrigin,
+    vpSame: window.__qa48_vp === window.__hero.vp,
+    worldSame: !!window.__hero.worldLayerUuid && window.__qa48_worldUuid === window.__hero.worldLayerUuid,
+    canvasSame: window.__qa48_canvas === document.querySelector('#viewport canvas'),
+    heroBarHidden: document.querySelector('#heroBar').classList.contains('hide'),
+    worldKept: window.__hero.worldKept,
+  }));
+  check('W0-3a 哨兵仍在（无整页重载）', r.marker === MARKER, r);
+  check('W0-3b timeOrigin 未变（同一文档=同一世界）', r.tOrigin === tOrigin0, { tOrigin0, tOrigin1: r.tOrigin });
+  check('W0-3c 视口/场地/canvas 均同一对象实例（“同窗”物证）', r.vpSame && r.worldSame && r.canvasSame, r);
+  check('W0-3d 进世界=overlay 淡出（heroBar hide，非导航离开）', r.heroBarHidden && r.worldKept, r);
 } else {
-  check('W0-3a 进入世界后哨兵仍在（无整页重载）', false, '前置未满足：未成功进入世界，判据空转不放行（S5）');
-  check('W0-3b document timeOrigin 未变（同一文档=同一世界实例）', false, '同上，无判据基础记 FAIL 不记 PASS');
+  // S5：无判据基础不放行空转真假绿
+  for (const n of ['W0-3a 哨兵仍在（无整页重载）', 'W0-3b timeOrigin 未变（同一文档=同一世界）',
+    'W0-3c 视口/场地/canvas 均同一对象实例（“同窗”物证）', 'W0-3d 进世界=overlay 淡出（heroBar hide，非导航离开）'])
+    check(n, false, '前置未满足：未进入世界，判据空转不放行（S5）');
 }
 
-// ---- W0-4 换英雄不丢场地占位（A→世界→回→B→世界 两次快照比对）----
-const snap = async () => page.$$eval(SEL_PLACEBACK, (els) => els.map((e) => e.dataset.qaPlaceholder || e.className).sort());
-const world1 = await snap();
-await page.goBack().catch(() => {});
-await wait(800);
-const backHero = await page.$$(SEL_HERO_CARD);
-if (backHero.length >= 2) {
-  await backHero[1].click();
-  await page.click(SEL_ENTER);
-  await wait(2000);
-  const world2 = await snap();
-  check('W0-4a 换英雄后场地占位集合一致', JSON.stringify(world1) === JSON.stringify(world2), { world1, world2 });
-} else {
-  check('W0-4a 换英雄路径', false, '返回首页后卡数不足或选择器失配——对准实物旋钮');
-}
+// ---- W0-4 换英雄不丢场地（世界态 dock 直切 + 回大厅重选 双路径）----
+// worldLayer 本体是模块内 const（不挂 __hero），按页内锚名 '__world_layer__' 从 vp.scene 查回——
+// 查到同一 uuid 即「跨重建存活」的直接物证，比读 worldKept 布尔位证明力更强
+const wlSnap = () => page.evaluate(() => {
+  const w = window.__hero.vp.scene.getObjectByName('__world_layer__');
+  return { uuid: w?.uuid ?? null, children: w?.children.length ?? -1,
+    hookUuid: window.__hero.worldLayerUuid, rebuilds: window.__hero.vp.stats.rebuilds,
+    inScene: !!w && window.__hero.vp.scene.children.includes(w) };
+});
+const before = await wlSnap();
+await page.locator('#dock .mini[data-hero="quad"]').click();
+await wait(6000); // quad live 冷编译
+const after = await wlSnap();
+after.selected = (await D0()).selected; after.mode = (await D0()).mode; after.seq = (await D0()).seq;
+check('W0-4a′ 锚名查回场地层=同 uuid 同 children 且仍挂 vp.scene（页内锚名直证）',
+  after.uuid === before.uuid && after.uuid === after.hookUuid && after.children === before.children && after.inScene, { before, after: { uuid: after.uuid, children: after.children, inScene: after.inScene, hookUuid: after.hookUuid } });
+check('W0-4a dock 直切换英雄：场地层同 uuid 同 children 且仍挂 vp.scene',
+  after.uuid === before.uuid && after.children === before.children && after.inScene, { before, after });
+check('W0-4b scene 确已重建（rebuilds 增加=英雄真换了）', after.rebuilds > before.rebuilds, { before: before.rebuilds, after: after.rebuilds });
+check('W0-4c 换后态正确（selected=quad, mode=live, seq>0, errors=0）',
+  after.selected === 'quad' && after.mode === 'live' && after.seq > 0 && (await D0()).errors.length === 0, after);
+await page.screenshot({ path: path.join(OUT_DIR, 'shots', 'w0-04-swap-quad.png') });
 
-// ---- 负向：console 洁净 ----
-// favicon 噪音过滤须按 **资源 URL** 判定而非报错文本（自校准实证：playwright console.text()
-// 只有 "Failed to load resource: … 404"，不含文件名；按 /favicon/ 匹配 text 会漏过滤，
-// 反之过宽匹配会把真应用错误抹掉——双刃，故收紧到 location.url 且只放行 favicon.ico）。
+await page.locator('#btnSwap').click(); await wait(1500);
+const backLobby = await page.evaluate(() => ({
+  state: window.__hero.state, heroBarShown: !document.querySelector('#heroBar').classList.contains('hide'),
+  vpSame: window.__qa48_vp === window.__hero.vp, markerAlive: window.__qa48_marker ?? null,
+}));
+check('W0-4d ⇄回大厅：lobby 态 + 卡栏重现 + 视口实例仍同一个',
+  backLobby.state === 'lobby' && backLobby.heroBarShown && backLobby.vpSame, backLobby);
+
+// ---- N2 快速连点（so101→回→track→回→quad 末点停留，模拟用户乱点）----
+for (const h of ['so101', 'track']) {
+  await page.locator(`#heroRow .hero[data-hero="${h}"]`).click();
+  await wait(600);
+  await page.locator('#btnSwap').click();
+  await wait(400);
+}
+await page.locator('#heroRow .hero[data-hero="quad"]').click();
+await wait(5000);
+const n2 = await D0();
+check('N2 快速切换终态=最后一次（selected=quad 或末点态，errors=0，单 link）',
+  n2.errors.length === 0 && !!n2.linkUrl && n2.linkUrl.includes(String(PRESET_PORT[n2.selected] ?? -1)),
+  { selected: n2.selected, linkUrl: n2.linkUrl, errors: n2.errors.slice(0, 2) });
+
+// ---- N3 回大厅无孤儿连接（跨进程：server clients 回落基线）----
+await page.locator('#btnSwap').click(); await wait(3000);
+const clientsAfter = {};
+for (const p of LIVE_PORTS) clientsAfter[p] = await clientsOf(p);
+const leak = LIVE_PORTS.filter((p) => (clientsAfter[p] ?? 0) > (clientsBase[p] ?? 0));
+check('N3 回大厅后 live 后端 clients 回落基线（无孤儿连接泄漏）',
+  leak.length === 0 && (await D0()).state === 'lobby', { clientsBase, clientsAfter, leak });
+await page.screenshot({ path: path.join(OUT_DIR, 'shots', 'w0-n3-back-lobby.png') });
+
+// ---- N0 全程 console/pageerror 洁净 ----
 const appErrors = consoleErrors.filter((e) => !/\/favicon\.ico(\?|$)/i.test(e));
-check('W0-N0 全程 0 应用级 console error / pageerror（favicon.ico 噪音除外）', appErrors.length === 0, appErrors.slice(0, 3));
+check('N0 全程 0 应用级 console error / pageerror（favicon.ico 噪音除外）', appErrors.length === 0, appErrors.slice(0, 4));
 
-console.log(`\n===== ${checks.filter((c) => c.pass).length}/${checks.length} PASS =====`);
+// ---- 汇总落盘 ----
+const nPass = checks.filter((c) => c.pass).length;
+const result = {
+  id: 'QA-W0-HERO-001', plan: 'v1.0（实物 fc635d9 对准版，判据源 team-lead 拍板链四条）',
+  tested_commit: 'fc635d9 (dev/qian-duanfang，波次0-A hero.html 交付，未合 main—S4 载体态如实标注)',
+  runner_note: 'serve@qa-w0-hero:8912 --with-live（页面资产=fc635d9 检出树）；live 后端复用外部 8675-8677（_gao_v1_venv site-packages 0.1.0b0，与 fc635d9 lulusim/ diff 空=包等值已核）；pw=' + hit,
+  env: { node: process.version, hero_url: HERO_URL, edge_headless: true, live_ports: LIVE_PORTS, clients_base: clientsBase },
+  total: checks.length, pass: nPass, fail: checks.length - nPass,
+  verdict: checks.every((c) => c.pass) ? 'PASS（波次0出口四判据+负向全过）' : '有 FAIL，见明细',
+  checks, console_errors_raw: consoleErrors.slice(0, 10),
+};
+fs.mkdirSync(OUT_DIR, { recursive: true });
+fs.writeFileSync(path.join(OUT_DIR, 'result_json.json'), JSON.stringify(result, null, 1));
+console.log(`\n===== ${nPass}/${checks.length} PASS =====  verdict=${result.verdict}`);
 await browser.close();
 process.exit(checks.every((c) => c.pass) ? 0 : 1);
