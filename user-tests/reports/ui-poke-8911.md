@@ -47,18 +47,22 @@
 | bodies 清单木棍假名残留 | **PASS**：live 通道 bodies=world/table/arm/base…moving_jaw/cube 共 11，正则 `stick|rod|bar|木棍` 零命中 | bodies 表 |
 | license 面 | so101=Apache-2.0 单条，与资产束一致 | assets[0].license |
 | engine 字段 | `mujoco`，与 so101 preset 实配一致（track 走 SimpleCore 属另一通道） | scene.engine |
-| 前端-后端数据错位 | 未发现（本轮 8675 通道）；**8676/8677 通道未逐一抓帧**，属报告残项 | — |
+| 前端-后端数据错位 | 未发现（本轮 8675 通道）；~~8676/8677 未逐一抓帧~~ **已补（22:47）**：8676=SimpleCore `world/car`、8677=MuJoCo `world/drone/drone+pad+wp1..3`，两通道 `assets=[]` 与 l5 文档「quad 纯 primitive geom（scene.assets=[]）」明文**一致，非缺陷**；但注意 8677 的 quad 若被 v2 页当真 3D 资产渲染即为错位点（drone  bodies 无任何 GLB 支撑） | 8676/8677 WS 裸连抓帧实录 |
 
 ## 待补（v2.html 上线即执行，小王通知后）
 
 六步循环全路径走查：打开→拖入→调参→运行→看结果→开关拟真再跑，逐屏截图；
-P0 问题 5 分钟内直呼。残项：8676/8677 双通道 scene 交叉、hero 页「导入」disabled
-是否 V2 骨架已修、木棍下架后 catalog（hero 资产卡数据源）是否有假名残留——
-hero 卡面文案「13 基本体零 GLB」提示其资产语义仍含基本体件，v2 上线路径重点看这里。
+P0 问题 5 分钟内直呼。重点预置：①「两根木棍」最可能对应 **quad/track 的纯
+primitive 渲染**（8676/8677 实测 assets=[]，drone/car 无 GLB 支撑，前端只能拿
+基本体拼——与 so101 通道的 17 真 GLB 形成「一真两假」反差，v2 若展示切 preset
+必然穿帮）；②hero「导入」disabled 是否已修；③catalog 假名残留复查；
+④hero 卡面「13 基本体零 GLB」字样是否仍在用户面。
 
 ## 结论一句话
 
-旧壳三页里 **index/live 是完成态可演示**（数据可信、控制台干净、真 GLB 实证），
-**hero 是半成品裸奔**（自称样稿/导入禁用/小字裁切）——明早老板视角最大的雷
-不在「两根木棍」的视觉（API 面已证真资产），在 **hero 页把“还没做完”四个字的
-内部话术直接印在了用户脸上**。
+旧壳三页里 **index/live 是完成态可演示**（数据可信、控制台干净、so101 通道 17 GLB 实证为真），
+**hero 是半成品裸奔**（自称样稿/导入禁用/小字裁切）。两条根因级发现：
+① 老板「两根木棍」很可能不是资产造假而是**引擎事实**——三通道中只有 so101 有真 GLB（17 件实证），
+quad/track 两通道 `scene.assets=[]`（8676/8677 裸连实测），前端必然用基本体拼飞机小车；
+v2 若三 preset 并排展示，「一真两木棍」反差会被老板一眼抓住。
+② 最大体验雷在 hero 页把「还没做完」的内部话术直接印在了用户脸上。
