@@ -34,6 +34,7 @@ from ...core.types import (
 from ..base import Handle
 
 from ...assets import asset_info, assets_dir as _assets_dir, mesh_url
+from ...noise import hwchain as _hwc
 
 
 def _assets() -> Path:
@@ -116,6 +117,10 @@ class _Session:
         self.migration_report = None      # 最近一次 recompile 的按名迁移报告（B14）
         self.sanity: dict | None = None   # B11/API-021a 生效阈值（可查；load_scene 填）
         self.initial_state: dict | None = None   # A1 reset 基准（load_scene 末尾按名抓取）
+        # HW-a（X6：OFF 态三件=空壳，注入链不存在；load_scene 填）
+        self.hw_eff: dict | None = None
+        self.hw_plan = None
+        self.hw_injected: dict[str, float] = {}
 
     def robot_view(self, name: str):
         """L5 Robot 门面的实现对象（`RobotView`，引擎细节全在 L1）。"""
@@ -233,8 +238,99 @@ def _merge_child_option(parent_spec, child_spec, robot_name: str,
             "\n请显式 option_policy='parent'|'child'，或在 Scene(options=...) 统一。")
 
 
-def _build_spec(scene: Scene) -> tuple:
-    """PlatformScene → MjSpec（纯 API，FR-23 引擎面）。"""
+def _hw_plan_for_spec(eff, spec, prefixes):
+    """ON 态：按 spec 现行执行器名单展开终值表（V2 未命中键在此 raise）。
+
+    名单来源=spec（非 model）——_build_spec 编译前与 recompile 前两个调用
+    点都以「即将编译的那份 spec」为准，名单与注入面天然一致。
+    """
+    from ...noise import hwchain as _hwc
+    plan = _hwc.plan_actuator_taus(eff, [a.name for a in spec.actuators],
+                                   prefixes=list(prefixes.values()))
+    if plan.unmatched:                     # V2：by_actuator 键未命中 → 拒绝
+        from ...core.types import NameNotFoundError
+        raise NameNotFoundError(
+            "actuator（filter_tau_s_by_actuator 键）", plan.unmatched[0],
+            [a.name for a in spec.actuators])
+    return plan
+
+
+def _hw_patch_spec(spec, plan, log: list[str], *, what: str) -> dict:
+    """filter 单档 spec 注入段（X6：只在 ON 态被调用；τ=0 不建链）。
+
+    挂点（苏稿 §2 表）：`spec.actuator(全名).dyntype = FILTEREXACT`、
+    `dynprm[0] = τ`。选 FILTEREXACT 非 FILTER 的判据见苏稿 §3（τ<dt 边界
+    数值失真 + 与 SimpleCore lulusim/backends/simplecore/car.py:67 同式
+    跨引擎可比；spike 套娃旧副本同文行 [spike-旧版副本，非生产面]，
+    苏稿 §1.6 [实测]），一手源 mjtype.h:270-271（MuJoCo 4.2.0 发行包，
+    [实测] 三方复读一致：苏/高/艾）。本段只改 spec；调用方保证随后
+    compile（构建期）或 recompile（运行期首设/清除，唯一迁移路 B14/B7
+    同径）——spec 常驻 sess，重编译不丢注入真值。
+    """
+    injected: dict[str, float] = {}
+    for a in spec.actuators:
+        tau = plan.tau_for(a.name)
+        if tau is None:
+            continue                       # 名单外执行器保持 dyntype=NONE（零注入）
+        if tau == 0.0:
+            # CTO(a) 裁定（X6 同精神，对照 lulusim/backends/simplecore/
+            # car.py:66 `elif p.tau > 0.0:` 门控先例）：MuJoCo 侧 τ=0
+            # **跳过注入**——FILTEREXACT dynprm[0]=0 落在 (u-a)/0 未定义区，
+            # 「理想电机」=不建链。查询面仍回显 0.0（显式档，区别于键
+            # 缺省 None；R3——τ=0 ≠ 关闭档）。
+            continue
+        if int(a.dyntype) != int(mujoco.mjtDyn.mjDYN_NONE):
+            raise CapabilityError(
+                f"执行器 {a.name!r} 资产自带 dyntype={a.dyntype!r}，"
+                "hw_errors filter 注入暂不支持非 NONE 原生动态链（防双链叠加"
+                "语义不可读）——需叠加语义请走评审开档")
+        if int(a.nsample) != 0:            # V4：nsample 是 delay 档地盘，V2-a 出现=误配
+            raise CapabilityError(
+                f"执行器 {a.name!r} 资产 nsample={a.nsample}>0：delay 历史缓冲"
+                "属 V2-b 地盘，V2-a（filter 单档）拒绝带残留的资产（V4）")
+        a.dyntype = mujoco.mjtDyn.mjDYN_FILTEREXACT
+        a.dynprm[0] = tau
+        injected[a.name] = tau
+    log.append(f"hw_errors(filter) {what}: dyntype=FILTEREXACT 注入 "
+               + ", ".join(f"{n}(τ={t:g})" for n, t in sorted(injected.items())))
+    _HWLOG.info("[hw-a] MuJoCo filter spec 注入(%s): %s", what, sorted(injected))
+    return injected
+
+
+def _hw_post_compile(sess, injected: dict[str, float], log: list[str],
+                     *, what: str, newly: dict[str, float] | set[str]
+                     | None = None) -> None:
+    """compile/recompile 之后：X1 首建预置 + V5 dump（进构建日志）。
+
+    X1（CTO §8②）：act:=ctrl——初始态=静止平衡，用户不见「首 tick 滑入」。
+    限定 ON 链（OFF 无 act 状态量，G0 零影响）；`newly` 给定 = 只对该集合
+    （链从无到有的执行器）预置，既有链不重置（§8.2「从当前 act 续演化」）；
+    `newly=None` = 全量预置（构造期 build 链首建）。
+    """
+    model, data = sess.model, sess.data
+    preset_names = set(newly) if newly is not None else set(injected)
+    if model.na > 0:
+        for u in range(model.nu):
+            name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, u)
+            if name in preset_names:
+                adr = int(model.actuator_actadr[u])
+                if adr >= 0:
+                    data.act[adr] = float(data.ctrl[u])
+    log.append(f"hw_errors(filter) {what} 生效: na={model.na} "
+               + ", ".join(f"{n} dyntype=FILTEREXACT τ={t:g}"
+                           for n, t in sorted(injected.items())))
+
+
+_HWLOG = logging.getLogger("lulusim.hw_errors")
+
+
+def _build_spec(scene: Scene, hw_eff: dict | None = None) -> tuple:
+    """PlatformScene → MjSpec（纯 API，FR-23 引擎面）。
+
+    HW-a：`hw_eff` 为 validate 后的生效 dict（OFF=None/is_off 调用方拦截，
+    **不进本函数注入段**——X6 短路，构建路径与 V1 逐位同）。注入必须在
+    `s.compile()` 前完成（编译分配 na），injected 随 6 元组返回。
+    """
     s = mujoco.MjSpec()
     s.modelname = scene.name
     s.compiler.degree = False            # radian（A1 教训）
@@ -346,6 +442,13 @@ def _build_spec(scene: Scene) -> tuple:
         else:
             raise ValueError(f"未知传感器 type={sp.type!r}")
 
+    # HW-a 注入段（X6：hw_eff=None/OFF 由调用方拦截，根本不传进来——
+    # 下面三行连同 plan/patch 都不执行，构建路径与 V1 逐位同，G0 依据）。
+    injected: dict[str, float] = {}
+    if hw_eff is not None and not _hwc.is_off(hw_eff):
+        plan = _hw_plan_for_spec(hw_eff, s, robot_prefix)
+        injected = _hw_patch_spec(s, plan, log, what="ctor")
+
     import warnings
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -366,7 +469,7 @@ def _build_spec(scene: Scene) -> tuple:
     if model.nkey > 0:
         mujoco.mj_resetDataKeyframe(model, data, 0)
     mujoco.mj_forward(model, data)
-    return s, model, data, robot_prefix, log
+    return s, model, data, robot_prefix, log, injected
 
 
 class MuJoCoBackend:
@@ -377,17 +480,121 @@ class MuJoCoBackend:
     def __init__(self):
         self._sessions = 0
 
-    def load_scene(self, scene: Scene) -> Handle:
+    def load_scene(self, scene: Scene, *, hw_errors: dict | None = None) -> Handle:
         self._sessions += 1
-        spec, model, data, prefixes, log = _build_spec(scene)
+        # X6 短路实调用位（CTO (b)：不再只有注释自证）——OFF（None/键缺省，
+        # `is_off` 判）时 **hw_eff=None 传进 _build_spec，注入段三行整体跳过**：
+        # 一行 dyntype/dynprm 都不碰，构建路径与 V1 逐位同（G0 代码面保证）。
+        # τ=0 是 ON 态显式档（R3≠关闭档），不进 is_off——MuJoCo 侧逐执行器
+        # 跳过建链（CTO (a)），查询面回显 0.0。
+        eff = _hwc.validate_hw_errors(hw_errors)      # V1/V2 键面/R3 全在此
+        on = not _hwc.is_off(eff)
+        spec, model, data, prefixes, log, injected = _build_spec(
+            scene, hw_eff=(eff if on else None))
         sess = _Session(scene, spec, model, data)
         sess.robot_prefix = prefixes
         sess.option_log = log
+        sess.hw_eff = eff
+        sess.hw_injected = injected
+        if on:
+            sess.hw_plan = _hw_plan_for_spec(eff, spec, prefixes)
+            _hw_post_compile(sess, injected, log, what="ctor")
         sess.sanity = _sanity.effective_thresholds(scene, scene.sanity)
         from . import migrate as _migrate
         sess.initial_state = _migrate.capture_state(model, data)   # A1 reset 基准
         return Handle(backend=self.name, session_id=self._sessions,
                       revision=1, impl=sess)
+
+    # ---- HW-a 拟真开关（可查可调家族第三形；分层=CTO §8.2 裁） ----
+    def hw_errors(self, h: Handle) -> dict:
+        """展开后生效终值：全局档 + by_actuator 逐执行器展开（查询面=
+        「学生查到的必须是终值」，苏稿 §8④）。OFF 回键缺省形态。"""
+        h.check_valid()
+        sess: _Session = h.impl
+        out = {"filter_tau_s": sess.hw_eff.get("filter_tau_s")
+               if sess.hw_eff else None,
+               "filter_tau_s_by_actuator": (
+                   dict(sess.hw_plan.resolved) if sess.hw_plan else {}),
+               "filter_tau_s_track": None}   # MuJoCo 类无 track 通道
+        return out
+
+    def set_hw_errors(self, h: Handle, changes: dict) -> dict:
+        """运行时切 hw_errors（本批键面=filter 通道；其余键 PENDING raise）。
+
+        分层（§8.2）：
+          OFF→ON 首设 / ON→OFF 清除（C7）：dyntype 增减=编译期属性 →
+            spec 变更 + sess.recompile(what=hw_on|hw_off) 唯一迁移路
+            （set_gravcomp/B14 同径；migrate 按名迁 qpos/qvel/ctrl/act）；
+          ON→ON 纯改值：dynprm[0] 热写（下 tick 生效，model 可热写 [实测]
+            探针；spec 同步写保持重编译真值一致），**不重置 act**；
+            名单集合变化（by_actuator 键增删）退回 recompile 路径。
+        """
+        h.check_valid()
+        sess: _Session = h.impl
+        # 合并语义：changes 值 None = 清除该键（C7 第一种形式必通——
+        # `set_hw_errors(filter_tau_s=None)`；键缺省=保持现值）。
+        merged = {**(sess.hw_eff or {}), **changes}
+        merged = {k: v for k, v in merged.items()
+                  if v is not None and v != {}}
+        # C7 全清语义：全局档被清 → 覆盖表随灭（by_actuator 只是全局档
+        # 之上的逐执行器覆盖，无全局值不成注入——R2 判据反用，防误报缺键）。
+        if merged.get("filter_tau_s") is None:
+            merged.pop("filter_tau_s_by_actuator", None)
+        eff = _hwc.validate_hw_errors(merged or None)   # 全清→OFF 形态
+        old_on = not _hwc.is_off(sess.hw_eff or {})
+        new_on = not _hwc.is_off(eff)
+        log = sess.option_log
+
+        if old_on and new_on:
+            # 同 ON：名单集合一致才允许热更（否则 dyntype 面变了必须 recompile）
+            plan = _hw_plan_for_spec(eff, sess.spec, sess.robot_prefix)
+            old_set = set(sess.hw_injected)
+            new_set = {n for n, t in plan.resolved.items() if t != 0.0}
+            if old_set == new_set:
+                for u in range(sess.model.nu):
+                    name = mujoco.mj_id2name(
+                        sess.model, mujoco.mjtObj.mjOBJ_ACTUATOR, u)
+                    tau = plan.tau_for(name)
+                    if tau is not None and tau != 0.0:
+                        sess.model.actuator_dynprm[u][0] = tau   # 热写 [实测]
+                        sess.spec.actuator(name).dynprm[0] = tau  # 真值同步
+                sess.hw_eff, sess.hw_plan = eff, plan
+                sess.hw_injected = {n: plan.resolved[n] for n in old_set}
+                log.append("hw_errors ON→ON 热更 dynprm（不重置 act）: "
+                           + ", ".join(f"{n}(τ={t:g})"
+                                       for n, t in sorted(sess.hw_injected.items())))
+                return self.hw_errors(h)
+        if new_on:
+            # OFF→ON 首设（或 ON 名单重构）：spec 注入 + 唯一迁移路。
+            # 名单重构时必须先撤本层旧注入（selftest 抓出的 bug：spec 常驻
+            # 上次注入的 dyntype，不撤则 _hw_patch_spec 撞「非 NONE 原生
+            # 动态链」CapabilityError）。撤的只是本层注入名单内的执行器。
+            if old_on and sess.hw_injected:
+                for a in sess.spec.actuators:
+                    if a.name in sess.hw_injected:
+                        a.dyntype = mujoco.mjtDyn.mjDYN_NONE
+                        a.dynprm[0] = 0.0
+            # X1 预置限定「链从无到有」：仅本次新建的执行器 act:=ctrl，
+            # 既有链按 §8② 从当前 act 续演化（migrate 已按名随迁）。
+            plan = _hw_plan_for_spec(eff, sess.spec, sess.robot_prefix)
+            injected = _hw_patch_spec(sess.spec, plan, log, what="set_on")
+            prev = set(sess.hw_injected or {})
+            sess.recompile(what="hw_on")     # 唯一迁移路（act 随迁 §8②）
+            _hw_post_compile(sess, injected, log, what="set_on",
+                             newly=set(injected) - prev)
+            sess.hw_eff, sess.hw_plan, sess.hw_injected = eff, plan, injected
+            return self.hw_errors(h)
+        # ON→OFF 清除（C7）：spec 撤注入 + recompile；act 无家可归=预期丢弃
+        for a in sess.spec.actuators:
+            if a.name in (sess.hw_injected or {}):
+                a.dyntype = mujoco.mjtDyn.mjDYN_NONE
+                a.dynprm[0] = 0.0
+        sess.recompile(what="hw_off")
+        sess.hw_eff = eff
+        sess.hw_plan, sess.hw_injected = None, {}
+        log.append("hw_errors 清除（C7）: dyntype 撤链 → recompile，"
+                   f"na={sess.model.na}（回 OFF 构建态）")
+        return self.hw_errors(h)
 
     # ---- B11 / API-021a sanity 阈值（可配置可查询） ----
     def sanity_thresholds(self, h: Handle) -> dict:

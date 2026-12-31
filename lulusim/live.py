@@ -680,6 +680,9 @@ def main(argv: Iterable[str] | None = None) -> int:       # pragma: no cover
     ap.add_argument("--rate", type=float, default=1.0, help="初始倍速（仿真秒/墙钟秒）")
     ap.add_argument("--paused", action="store_true", help="以暂停态启动")
     ap.add_argument("--engine", default="auto", choices=["auto", "mujoco", "simplecore"])
+    ap.add_argument("--hw-errors", default=None, metavar="JSON",
+                    help='HW-a 拟真开关（JSON dict，如 \'{"filter_tau_s": 0.05}\'；'
+                         '缺省=OFF，构建路径与无参逐位同）')
     ap.add_argument("--allow-origin", action="append", default=[],
                     metavar="ORIGIN",
                     help="Origin 白名单追加（精确匹配，如 http://localhost:5173；"
@@ -692,7 +695,19 @@ def main(argv: Iterable[str] | None = None) -> int:       # pragma: no cover
               f"收到 {a.host!r}", flush=True)
         return 2
     scene = load_scene(a.scene) if a.scene else preset_scene(a.preset)
-    sim = Sim(scene, engine=a.engine)
+    hw_errors = None
+    if a.hw_errors is not None:
+        import json
+        try:
+            hw_errors = json.loads(a.hw_errors)
+        except json.JSONDecodeError as e:
+            print(f"[lulusim.live] --hw-errors 不是合法 JSON：{e}", flush=True)
+            return 2
+        if not isinstance(hw_errors, dict):
+            print("[lulusim.live] --hw-errors 需为 JSON object（dict），"
+                  f"收到 {type(hw_errors).__name__}", flush=True)
+            return 2
+    sim = Sim(scene, engine=a.engine, hw_errors=hw_errors)
     srv = LiveServer(sim, host=a.host, port=a.port, hz=a.hz, rate=a.rate,
                      paused=a.paused, allow_origins=a.allow_origin)
     try:

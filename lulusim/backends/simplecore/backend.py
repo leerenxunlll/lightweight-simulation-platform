@@ -39,6 +39,7 @@ _CAPS = Capabilities(
 )
 
 _LOG = logging.getLogger("lulusim.sanity")
+_HWLOG = logging.getLogger("lulusim.hw_errors")   # HW-a（与 mujoco 后端同名 logger，苏 X4 日志面 what= 对齐）
 
 
 class _Session:
@@ -177,12 +178,76 @@ class SimpleCoreBackend:
     def __init__(self):
         self._sessions = 0
 
-    def load_scene(self, scene: Scene) -> Handle:
+    def load_scene(self, scene: Scene, *,
+                   hw_errors: dict | None = None) -> Handle:
         self._sessions += 1
         sess = _Session(scene)
         sess.sanity = _sanity.effective_thresholds(scene, scene.sanity)
+        # HW-a track 面（X6 短路：OFF 态**不碰 CarParams.tau**——内建 0.08
+        # 原样保留，构建路径与 V1 逐位同，G0 依据）。ON 态 = 设定即覆盖
+        # （苏稿 §8④ 非级联非叠加；car.py:66-67 已是精确指数式不碰公式）。
+        from ...noise import hwchain as _hwc
+        eff = _hwc.validate_hw_errors(hw_errors)
+        sess.hw_eff = eff
+        if not _hwc.is_off(eff):
+            tau = eff["filter_tau_s"]
+            if tau == 0.0:                 # R3：track τ=0=理想电机档≠关闭档
+                _HWLOG.warning(
+                    "[hw-a] track filter_tau_s=0：覆盖内建 tau 为 0 = 理想电机"
+                    "（显式改基线），不是「关闭」——关闭请传 hw_errors=None")
+            for name, car in sess.cars.items():
+                car.p.tau = _hwc.track_effective_tau(
+                    hw_on=True, override_tau=tau, built_in_tau=car.p.tau)
+            sess.hw_track_tau = tau
+            sess.option_log = getattr(sess, "option_log", [])
+            sess.option_log.append(
+                f"hw_errors(filter) ctor track: CarParams.tau→{tau:g}（覆盖制）")
         return Handle(backend=self.name, session_id=self._sessions,
                       revision=1, impl=sess)
+
+    # ---- HW-a 拟真开关（track 面=CarParams.tau 覆盖制，非级联 §8④） ----
+    def hw_errors(self, h: Handle) -> dict:
+        """查询回显**覆盖后终值**（§8④：学生查到的必须是生效值）。"""
+        h.check_valid()
+        sess = h.impl
+        eff = getattr(sess, "hw_eff", None) or {}
+        tau = eff.get("filter_tau_s")
+        # 查询面=实际车对象的 p.tau（覆盖终值，防账实两张皮）
+        live = {n: float(c.p.tau) for n, c in sess.cars.items()}
+        return {"filter_tau_s": tau,
+                "filter_tau_s_by_actuator": {},
+                "filter_tau_s_track": (min(live.values()) if live else None),
+                "track_tau_by_car": live}
+
+    def set_hw_errors(self, h: Handle, changes: dict) -> dict:
+        """运行时改 track τ（SimpleCore 无编译期概念：dyntype 分层在
+        MuJoCo 侧；本侧覆盖 `car.p.tau` 即时生效，非级联——下一 tick 的
+        指数式 car.py:66-67 直接按新 τ 演化）。None/清除=回内建 0.08
+        （C7 对偶：track 的「关」=恢复模型面默认，非置 0——置 0 是理想
+        电机档 R3，两者语义分开）。"""
+        h.check_valid()
+        sess = h.impl
+        from ...noise import hwchain as _hwc
+        merged = {**(getattr(sess, "hw_eff", None) or {}), **changes}
+        merged = {k: v for k, v in merged.items()
+                  if v is not None and v != {}}
+        eff = _hwc.validate_hw_errors(merged or None)
+        if not _hwc.is_off(eff):
+            tau = eff["filter_tau_s"]
+            if tau == 0.0:
+                _HWLOG.warning(
+                    "[hw-a] track filter_tau_s=0：覆盖为 0 = 理想电机（显式"
+                    "改基线），不是「关闭」——关闭请 set_hw_errors(filter_tau_s=None)")
+            for c in sess.cars.values():
+                c.p.tau = tau
+            sess.hw_eff = eff
+        else:
+            # 清除：恢复各车内建默认（从类字段取，不存脏值）
+            default = CarParams().tau
+            for c in sess.cars.values():
+                c.p.tau = default
+            sess.hw_eff = eff
+        return self.hw_errors(h)
 
     # ---- B11 / API-021a sanity 阈值（与 MuJoCo 后端同接口） ----
     def sanity_thresholds(self, h: Handle) -> dict:

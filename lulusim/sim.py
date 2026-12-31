@@ -32,14 +32,17 @@ class Sim:
 
     def __init__(self, scene: Scene, *, engine: str = "auto",
                  seed: int | None = None, task_id: str | None = None,
-                 out_dir: str | Path = "."):
+                 out_dir: str | Path = ".",
+                 hw_errors: dict | None = None):
         self.scene = scene
         self.seed = DEFAULT_SEED if seed is None else int(seed)
         self.task_id = task_id
         self.out_dir = Path(out_dir)
         self.engine_name = route_backend(scene, engine)   # 可查询（批复①a）
         self._backend = get_backend(self.engine_name)
-        self._handle = self._backend.load_scene(scene)
+        # HW-a 三形之一（构造注入）：hw_errors=None/OFF → 后端 X6 短路，
+        # 注入链整段不存在（构建路径与 V1 逐位同，G0）。校验在各后端。
+        self._handle = self._backend.load_scene(scene, hw_errors=hw_errors)
         self._scene_id: str | None = None
         self._writer: SimrecWriter | None = None
 
@@ -162,6 +165,35 @@ class Sim:
         else:
             impl.sanity = resolved
         return resolved
+
+    # ---- HW-a 拟真开关：查询/运行时改（可查可调家族第三形，同 sanity 先例） ----
+    @property
+    def hw_errors(self) -> dict:
+        """当前生效 hw_errors **展开后终值**（苏稿 §8④：含 track 覆盖终值、
+        by_actuator 逐执行器展开——「学生查到的必须是终值」）。
+
+        返回 {"filter_tau_s": float|None, "filter_tau_s_by_actuator": {全名:τ},
+        "filter_tau_s_track": float|None}；None=键缺省（OFF）。
+        """
+        fn = getattr(type(self._backend), "hw_errors", None)
+        if fn is None:
+            return {}
+        return fn(self._backend, self._handle)
+
+    def set_hw_errors(self, **changes) -> dict:
+        """运行时改 hw_errors（未开通键/未知键 → HwErrorConfigError 列可用键）。
+
+        生效分层（CTO §8.2，本批已裁）：首设/清除（None↔数值）= dyntype
+        增减 = 编译期属性变化 → 走 recompile 唯一迁移路（set_gravcomp 同
+        路径，migrate 按名迁 act）；纯改 τ 值 = dynprm 热更下 tick 生效，
+        不重置既有 act（滤波器从当前状态按新 τ 续演化）。禁止顺手 act:=ctrl。
+        """
+        fn = getattr(type(self._backend), "set_hw_errors", None)
+        if fn is None:
+            raise CapabilityError(
+                f"后端 {self.engine_name!r} 未实现 hw_errors（V2-a 支持"
+                " mujoco/simplecore 双引擎）")
+        return fn(self._backend, self._handle, changes)
 
     # ---- L5 机器人门面（M1b b1：场景放机器人后的控制/查询入口） ----
     def robot(self, name: str):

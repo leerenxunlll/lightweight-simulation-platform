@@ -79,7 +79,19 @@ def capture_state(model, data) -> dict:
         name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, a)
         if name:
             ctrls[name] = float(data.ctrl[a])
-    return {"joints": joints, "ctrls": ctrls, "time": float(data.time)}
+    # HW-a V3（CTO 甲案：定长 na 数组按执行器名迁）——OFF 态 na=0 时
+    # acts={}，capture/apply 两侧对空表零行为（G0 逐位等值不受影响）。
+    # actadr=-1（无动态链）跳过；长度=actnum（FILTEREXACT 恒 1，[实测·
+    # 艾备工探针 苏稿 §1.6]）。
+    acts: dict[str, np.ndarray] = {}
+    for a in range(model.nu):
+        name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, a)
+        adr = int(model.actuator_actadr[a])
+        if name and adr >= 0:
+            n = int(model.actuator_actnum[a])
+            acts[name] = np.array(data.act[adr:adr + n])
+    return {"joints": joints, "ctrls": ctrls, "acts": acts,
+            "time": float(data.time)}
 
 
 def apply_state(model, data, captured: dict) -> MigrationReport:
@@ -125,6 +137,29 @@ def apply_state(model, data, captured: dict) -> MigrationReport:
         rep.ctrl_migrated.append(name)
         seen_a.add(name)
     rep.dropped_actuators = sorted(set(old_ctrls) - seen_a)
+
+    # HW-a V3/甲案：act 快照按执行器名迁移（τ 变更**不重置滤波器状态**，
+    # CTO §8②「从当前 act 按新 τ 续演化」= 本段兑现；OFF→ON 首设时旧
+    # captured["acts"]={} 无项可迁，act:=ctrl 预置由后端 _hw_post_compile
+    # 负责——两层职责不混）。
+    # 报告面纪律（CTO §8②终审「八字段 as_dict 勿新造」）：成功迁移**不**
+    # 新增 act_migrated 字段——act 与 ctrl 同执行器名单，ctrl_migrated 已
+    # 隐式覆盖；仅两类异常进现有字段：维度不符 → dim_mismatch 记 "名(act)"
+    # 后缀串；adr<0 属清除档（ON→OFF）预期丢弃，不报错（C7 归零对偶语义）。
+    old_acts = captured.get("acts") or {}   # 兼容旧快照缺键（V1 序列盘）
+    for a in range(model.nu):
+        name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, a)
+        src = old_acts.get(name)
+        if src is None:
+            continue
+        adr = int(model.actuator_actadr[a])
+        if adr < 0:
+            continue                       # 清除档：无链=预期丢弃
+        n = int(model.actuator_actnum[a])
+        if len(src) != n:
+            rep.dim_mismatch.append(f"{name}(act)")
+            continue
+        data.act[adr:adr + n] = src
 
     data.time = float(captured["time"])
     return rep
