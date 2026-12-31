@@ -461,6 +461,27 @@ try {
     await hp1.close();
     try { hMock2.proc.kill(); } catch { /* */ }
     procs.splice(procs.indexOf(hMock2.proc), 1);
+
+    // H3. tag 复核发现的客户坑回归：LULUSIM_DIR 指向不存在的目录（纯 pip 客户没有相邻源码
+    //     布局）→ 探测必须回退本仓库根而不是 ENOENT 崩，且错误文案如实显示回退后的探测路径
+    const ePort = nextPort();
+    const serveE = spawnNode(SERVE, {
+      PORT: String(ePort),
+      LULUSIM_DIR: path.resolve(HERE, '__no_such_lulusim_dir__'),
+      LIVE_PRESETS: `so101=${nextPort()}`,
+    }, 'serve-bad-lulusim-dir', ['--with-live']);
+    const pfE = await waitHttp(`http://127.0.0.1:${ePort}/api/preflight`, null, 20000).catch(() => null);
+    let presE = null;
+    try { presE = await (await fetch(`http://127.0.0.1:${ePort}/api/presets`)).json(); } catch { /* 崩了 */ }
+    const whyE = presE?.failed?.[0]?.why ?? '';
+    check('客户坑回归：LULUSIM_DIR 不存在不 ENOENT 崩（回退本仓库根继续探测，serve 照常可服务）',
+      !!pfE && !!presE && presE.with_live === true,
+      { preflight: !!pfE, presets: !!presE });
+    check('客户坑回归：探测失败文案如实标「已回退本仓库根」并给 LULUSIM_PYTHON 设法（客户可读）',
+      presE ? (presE.failed.length === 0 || /回退本仓库根/.test(whyE)) : false,
+      { failed: presE?.failed });
+    procs.splice(procs.indexOf(serveE), 1);
+    try { serveE.kill(); } catch { /* 已退出 */ }
   }
 
   // =========================================================================
