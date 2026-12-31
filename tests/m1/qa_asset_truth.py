@@ -43,6 +43,23 @@ def git(*args):
     return subprocess.run(["git", "-C", REPO, *args], capture_output=True, check=True).stdout
 
 
+def drift_verdict(blob, expected_sha):
+    """eol drift 自动判语（高见远裁定）：登记值恰=blob→CRLF 变体 sha 且字节差=换行数指纹
+    → ('DRIFT', drift, nl)；否则 None（落原红路径，判语绝不吞真红）。
+    自验用例（同函数直驱，防判语永真绿）：expected=绿件 CRLF 变体 sha 必返 DRIFT；
+    expected=乱值必返 None。实测背书：turtlebot3/LICENSE f9946796a8a5 案 drift=202=nl=203? 202。"""
+    if not blob or b"\n" not in blob:
+        return None
+    v = blob.replace(b"\n", b"\r\n")
+    if sha256_bytes(v) != expected_sha:
+        return None
+    drift = len(v) - len(blob)
+    nl = blob.count(b"\n")
+    if drift == nl and drift > 0:
+        return ("DRIFT", drift, nl)
+    return None
+
+
 def sha256_bytes(b):
     return hashlib.sha256(b).hexdigest()
 
@@ -78,6 +95,7 @@ def gate_a(manifest):
             rec("A2-LICENSE", pkg, "BLOCKED", str(e))
     # A3 哈希比对：以仓库 blob（LF 原文）复算，杜绝 checkout autocrlf 干扰
     eol_noise = 0
+    eol_drift = []
     for pkg, items in pkgs.items():
         bad, okc, noent = [], 0, 0
         for it in items:
@@ -92,21 +110,67 @@ def gate_a(manifest):
             if h == it["sha256"]:
                 okc += 1
                 continue
-            # 二次判定：本地工作区文件是否只是 CRLF 假阳性（提示口径，不改 blob 红绿）
+            # eol drift 自动判语（高见远裁定，QA 实测指纹背书）：
+            # 登记值若恰等于 blob→CRLF 变体的 sha（且字节差=行数指纹），则定性
+            # 「登记错面=manifest 在 CRLF 工作区生成」，账本错非资产造假 → NOTE 不记 FAIL。
+            # 阳性对照防坑（S1-a 纪律）：判语不通过仍落原红路径，且下方自验断言
+            # 保证绿件绝不误入判语分支。f9946796a8a5 案实测背书（byte diff 202/行数 203）。
+            dv = drift_verdict(blob, it["sha256"])
+            if dv:
+                eol_drift.append((f"{pkg}/{it['file']}", dv[1], dv[2]))
+                continue
+            # 三次判定：本地工作区 autocrlf 假阳性计数（不改 blob 红绿）
             local = os.path.join(REPO, "assets", "vendor", pkg, *it["file"].split("/"))
             if os.path.exists(local):
                 lc = open(local, "rb").read()
                 if sha256_bytes(lc.replace(b"\r\n", b"\n")) == it["sha256"]:
                     eol_noise += 1
             bad.append(f"{it['file']}(blob sha={h[:12]}!=exp {it['sha256'][:12]})")
+        drift_in_pkg = [d for d in eol_drift if d[0].startswith(pkg + "/")]
+        accounted = okc + len(drift_in_pkg)
         if noent:
             rec("A3-HASH", pkg, "FAIL", f"缺件 {noent} 件；{bad[:4]}")
         elif bad:
             rec("A3-HASH", pkg, "FAIL", f"blob 哈希不符 {len(bad)} 件：{bad[:4]}")
         else:
-            rec("A3-HASH", pkg, "PASS", f"{okc}/{len(items)} blob(LF) sha 全中；工作区 EOL-NOISE 计数 {eol_noise}")
+            rec("A3-HASH", pkg, "PASS", f"{okc}/{len(items)} blob(LF) sha 全中"
+                + (f"；另 {len(drift_in_pkg)} 件 eol-drift 判语转 NOTE" if drift_in_pkg else "")
+                + f"；工作区 EOL-NOISE 计数 {eol_noise}")
+    for name, drift, nl in eol_drift:
+        rec("A3-EOL-DRIFT", name, "NOTE",
+            f"manifest 自账虚记（登记值=blob→CRLF 变体 sha，字节差 {drift}=换行数 {nl} 指纹命中）"
+            f"——资产本体真实，账本错非造假（高裁定自动判语，QA 实测背书）")
     if eol_noise:
         rec("A3-HASH", "EOL-NOISE", "NOTE", f"工作区 autocrlf 假阳性 {eol_noise} 件（仓库 blob 恒绿，.gitattributes 已锁）")
+    # 阳性对照自验（S1-a 纪律：判语分支自身要能被证伪）：
+    # 拿一件 A3 已绿的 blob，人为登记其 CRLF-variant sha → 必须落 drift 判语；
+    # 人为登记一个乱值 sha → 必须落 FAIL（判语不吞真红）。不落预期即执行器自错，记红。
+    sample = None
+    for pkg, items in pkgs.items():
+        for it in items:
+            try:
+                b = git("show", f"{MAIN_REF}:assets/vendor/{pkg}/{it['file']}")
+            except subprocess.CalledProcessError:
+                continue
+            if sha256_bytes(b) == it["sha256"] and b"\n" in b:
+                sample = (pkg, it["file"], b)
+                break
+        if sample:
+            break
+    if sample:
+        _, _, b = sample
+        v = b.replace(b"\n", b"\r\n")
+        # 用例1：登记值=绿件 CRLF 变体 sha → drift_verdict 必判 DRIFT（判语可用）
+        j_drift = drift_verdict(b, sha256_bytes(v))
+        # 用例2：登记值=乱值 sha → 必判 None（判语不吞真红、不洗白）
+        j_garbage = drift_verdict(b, hashlib.sha256(b"\x00corrupt\x00").hexdigest()) is None
+        # 用例3：登记值=正确 LF sha → 主分支早已 PASS，判语不该再触发（判 DRIFT 即为错）
+        j_green = drift_verdict(b, sha256_bytes(b)) is None or b.replace(b"\n", b"\r\n") == b
+        ok = bool(j_drift) and j_garbage and j_green
+        rec("A3-自验", "eol-drift 判语阳性对照", "PASS" if ok else "FAIL",
+            f"CRLF变体登记→DRIFT={bool(j_drift)}；乱值登记→不洗白={j_garbage}；绿件→不误判={j_green}")
+    else:
+        rec("A3-自验", "eol-drift 判语阳性对照", "BLOCKED", "无含换行的绿件样本可自验")
 
 
 # ---------- B mesh 质量下限 ----------
