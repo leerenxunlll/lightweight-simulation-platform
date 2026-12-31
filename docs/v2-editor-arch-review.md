@@ -61,6 +61,11 @@
 - `ctrl_decl` 是**「能跑不是摆设」的 schema 化落点**：无 ctrl_decl 的组合产物，编辑器给出显式警告（前端校验，不拦保存——诚实边界同 SimpleCore 不做接触一族）。
 - 传感器绑定沿用现 `mount_sensor` 面 + 本轮多赛道新增 `track=` 可选参数。
 
+**[实测] 模板字段对齐探针（本轮补跑，lulu-wt-gao）**：
+- Track 真实字段=`straight_len/radius/line_width/margin/bounds`——**无 `shape` 字段**（我首轮探针臆造 `shape="rounded_rect"` 直接 TypeError，[实测] 现场修正）。模板/场地生成器 UI 的赛道参数面按真实字段渲染，当前内核只有一种几何（圆角矩形）；「直道/弯道/十字/环岛」（FR-23 用语）是**内核未实现的多几何**，编辑器波次 1 不许在 UI 里画出内核没有的赛道形状（摆设陷阱同款，诚实面）。
+- `add_car(params)` 对非 CarParams 字段**静默丢弃**（[实测] backend.py:65 白名单过滤 `__dataclass_fields__`）——编辑器属性面板**必须从字段白名单生成控件**，不许自由键值对，否则用户改了个不存在的参数毫无反馈。此条进 E2 验收。
+- 循迹冒烟锚点（E6 前置实证）[实测]：程序化路径 `sim.command(car,"wheels",wl,wr)`+`read_sensor("gray")` bang-bang 控制 200 步闭环 OK（sim_time 1.0s，qpos 三维正常）——**「拼的车能跑」在 L5 面无缺口**；注意 L5 门面**无** `set_wheels/sensor_value` 便捷法（那是 live 命令面专属名），编辑器 E5 起仿接线走 Sim 门面口径。
+
 ### 2.3 验收判据（写死）
 
 **编辑器拼出的车，通过 T1 循迹测试（AC 口径，product-vision-report 158 行同源）**——不是「看起来像车」。
@@ -114,7 +119,7 @@
 | # | 问题 | 点名 |
 |---|---|---|
 | X1 | B 案「模板展开即丢模板身份」：回编辑时组合件可编辑性靠 template_id 注记 params 回推——是否够，还是 scene 要加 editor_meta 段（会触 schema 升版）？ | 许（产品可见）+ 队 lead |
-| X2 | 编辑态文档模型语言：继续纯 ES 模块（spike 同族，零构建）还是引入打包器？影响 E3 口径 ±1 天 | 钱端方（前端主责候选） |
+| X2 | ~~编辑态文档模型语言~~ **已裁关闭（钱 b23c892 后回）**：纯 ESM 零构建维持——三条理由收下（spike 同形态 45/45 真渲染已证/纯逻辑无编译收益面/验收形态=双击 HTML）；TS 中间态 `tsc --watch` 出 ESM 可、打包器不进波次 1；import 图膨胀预案 import maps+面板懒 import 采纳。E3 口径取**下沿不 +1 天** | 关闭 |
 | X3 | ctrl_decl 警告不拦保存的边界是否被产品接受（「摆设车」能不能存）？ | 许 |
 | X4 | 千件脏区重绘阈值 | 钱 1-B' 数据 |
 | X5 | 撤销/重做深度与 .simrec 无关（纯编辑态内存栈）确认无异议 | 全员 |

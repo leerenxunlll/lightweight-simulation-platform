@@ -44,7 +44,7 @@
     "on_disconnect": "zero"},
    {"id": "yaw_stick", "kind": "joystick", "label": "方向",
     "value": {"x": 0.0, "y": 0.0}, "bounds": {"radius": 1.0},
-    "bind": {"robot": "drone", "ctrl": null, "note": "组合绑定见 bind.kind=group，§2.3"},
+    "bind": {"robot": "drone", "x_ctrl": "yaw_t", "y_ctrl": "pitch_t"},
     "on_disconnect": "zero"},
    {"id": "arm_home", "kind": "button", "label": "回 home",
     "value": false, "bind": {"action": "preset", "args": {"robot": "arm", "key": "home"}},
@@ -61,8 +61,8 @@
 | `label` | str | ≤64 字符 | 展示文案（**非布局字段**，前端可不用） |
 | `value` | 按 kind | 见 §2.3 | **服务端真值**（声明即回显当前态） |
 | `bounds` | obj | 按 kind 必填（slider: min/max/step?；joystick: radius；button/toggle/key: 省略） | 服务端钳制域 |
-| `bind` | obj | `ctrl`（写目标执行器）**或** `action`（预定义动作），互斥二选一 | 事件→仿真的映射白名单 |
-| `on_disconnect` | str | `zero \| hold \| ignore`，默认 `zero`；`bind.action` 类**必须** `ignore` | 归属连接失联时的处置（§5.2） |
+| `bind` | obj | 三形互斥：`ctrl`（单目标执行器，slider/toggle/button/key）\| `x_ctrl`+`y_ctrl`（**双目标，仅 joystick**，R5 裁决见 §2.5）\| `action`（预定义动作）。缺 `y_ctrl` 的 joystick 声明 → `E_ARGS` 拒注册 | 事件→仿真的映射白名单 |
+| `on_disconnect` | str | `zero \| hold \| ignore`；**默认按 kind 分化**：slider/joystick/key → `zero`，**toggle → `hold`**（开关是用户状态位非操控量，失联静默翻回=世界变了，P2 裁决采纳许），`bind.action` 类**必须** `ignore` | 归属连接失联时的处置（§5.2） |
 
 ### 2.3 kind 值类型（白名单核心，schema 按 kind 校验）
 
@@ -74,6 +74,14 @@
 
 *toggle=布尔开关（如「拟真误差 开/关」——老板 V2 拟真开关在 ui 层的现成挂载点，**注册制**：默认值由服务端 profile 决定并回显，页面只是视图）。
 `bind.ctrl` 走 `<robot>/<执行器短名>` 与既有 `set_ctrl` 同一寻址表（同一 `available` 兜底）。
+
+### 2.5 joystick 双目标绑定（R5 裁决：采纳许 P1-a 方向）
+
+`{"x_ctrl": "<执行器>", "y_ctrl": "<执行器>"}`：一次 `ui_set {"x","y"}` → x 写 x_ctrl、y 写 y_ctrl，**各自独立过 set_ctrl 同一钳制域**（API-033 同族），ack `applied` 平铺两目标。语义要点：
+- **摇杆灵魂=一杆同控两轴成立**（油门+偏航/差速左右轮），不降级双滑杆；「半小时拼遥控器」演示口径保住（许 P1 产品判据吸收）。
+- 单轴摇杆（只控偏航）：**仍必须双字段**，另一轴绑 `null` 不允许——要单轴就声明 slider。白名单架构不为之开第三形态（防 kind 与 bind 形态组合爆炸）。
+- 原 §2.2 样例「`ctrl:null` + note 引用未定义 group」为**本稿内部自相矛盾**（许抓到，认账），已改为 x_ctrl/y_ctrl 实例；`bind.group`（一杆写 N≥2 ctrl 的混控，如四电机升降）**仍不做**——x/y 双目标覆盖 V2-a 全部已论证需求，N 路混控留 V2 后批（改裁非维持原案，评审点 R5 关闭）。
+- 失联归零（`zero`）对 joystick = **两轴同时**写确定态 0；hold = 两轴同保留。不存在半轴态。
 `bind.action` 枚举 alpha 冻结为：`preset`（Robot.reset(key)）、`pause`/`resume`/`reset`（等价既有全局态命令，走 §5.1 语义）；**任意 JS/表达式不是 action**，扩集需评审升 version。
 
 ### 2.4 作用域裁决：组件真值 = 服务进程级全局态（§5.1 同族）
@@ -105,7 +113,7 @@ A 拉滑杆 → B 的滑杆按 ack 广播口径跟随（§3.4 回流广播）。
 
 - **合并（ticker 应用侧）**：一个推帧节拍内同 widget 多次 `ui_set`，引擎只应用**最后一个**值（摇杆 50Hz 拖动 → 每物理批 1 次写 ctrl，中间值丢弃无害）。
 - **回执不合并**：N 条 `ui_set` → N 条 ack（不变式 2）。ack 的 `value` 均为「ack 生成时刻的服务端真值」，同批多条可回显相同最终值——合法。
-- **释放（`false`）不合并吞没**：`button`/`key`/`joystick 归零` 是最后写者语义的自然成员——`release` 排最后就是最终态；
+- **释放（`false`）不合并吞没**：`button`/`key` 的 false、`joystick` 的 `{"x":0,"y":0}` **显式归零帧**都是最后写者语义的自然成员（摇杆连发拖动尾随归零 → 归零是终值；服务端**无自动归零**，最后非零值持续为真值直到显式归零或失联处置）——`release` 排最后就是最终态；
   服务端**不得**为「去抖」丢弃 value=false（松手=关键态不是流）。单测锁：连发 200×true 尾随 1×false → 引擎终值必为 false（锚点 U3）。
 - `ui_set` 在 paused 下**照常接受**并写 ctrl（resume 后生效），不报错——与 step「paused 照常」对偶。
 
@@ -213,6 +221,7 @@ A 拉滑杆 → B 的滑杆按 ack 广播口径跟随（§3.4 回流广播）。
 | U8 | cam 参数越界（fps 31 / 641×481 / l8）→ `E_ARGS` 被拒不生效 | ⏳ |
 | U9 | 租约：A drag_start → B 同 key → `E_LOCKED`；A close → B 再 start 成功；reset 清锁 | ⏳ |
 | U10 | **回归红线**：本特性合入后 verify_live 既有 32 项基础不改写全绿 + `test_live_server` 全量绿；新客户端不订阅 ui/cam 时流量与 beta 逐字节一致（`ui`/`ui_sync`/`cam` 仅在声明存在/请求后出现） | ⏳ 准入条件 |
+| U11 | joystick 双目标（§2.5）：x/y **各自独立过钳制域**（一轴超域另一轴正常，钳各自）；ack `applied` 平铺两目标；失联 `zero` 两轴**同时**归零无半轴态；缺 `y_ctrl` 声明 → `E_ARGS` 拒注册（错误面带 available） | ⏳ |
 
 ## 7. 开放评审点（不装完满，逐点求意见）
 
@@ -222,8 +231,9 @@ A 拉滑杆 → B 的滑杆按 ack 广播口径跟随（§3.4 回流广播）。
 | R2 | `bind.action` 枚举是否够 V2-a（现：preset/pause/resume/reset） | 先冻 4 个，缺了评审扩集 | 许清楚（产品形态） |
 | R3 | drag_start/drag_end 命令面（目标选取=body 名 vs 位姿射线拾取）随实现批定还是本稿一并定 | **随实现批**（本稿只冻锁语义，避免拿未验语义冻结协议） | 艾皮安（mocap 参数校准同步） |
 | R4 | `ui_liveness_timeout` 是否进 `/health` 回显（客户端展示「失联宽限」配置） | 进（§5.1 回显纪律同族） | 艾皮安 |
-| R5 | joystick 的「组合绑定」（一杆写多 ctrl，如 t1..t4 混控）：§2.2 样例里我留了 `bind.group` 占位未定形 | **V2-a 明确不做**（杆→两独立 slider 声明可拼），留位不当完成 | 钱端方/许 |
-| R6 | 键盘 `key` kind 是否需要「焦点归属」（页面多面板时按键发给谁） | 前端职责（协议无感），但 PRD 要写「键盘事件仅在具焦面板生效」类用户口径 | 许 |
+| R5 | ~~V2-a 不做组合绑定~~ **已裁关闭（许 P1 评审吸收，§2.5）**：定 `x_ctrl`/`y_ctrl` 双目标（仅 joystick），一杆同控两轴成立；N 路混控仍不做留后批 | 定稿 §2.5 | 钱端方/许 |
+| R6 | 键盘 `key` kind 是否需要「焦点归属」（页面多面板时按键发给谁） | 前端职责（协议无感——`key` 上行就是 boolean `ui_set`，服务端不感知焦点，许 P3 判断**确认成立**）。PRD 用户口径采纳「按键仅在遥控器面板聚焦时生效，打字时键盘属于编辑器」；协议面唯一挂钩：**widget 是否注册由服务端定，聚焦路由纯前端**——QA 判据「编辑器打字期间零位移」不触协议，可挂钱的前端验收组 | 许 |
+| R2b | 无人机「急停」语义（许追问）：`preset(key="estop")` **承载不了**——preset=`Robot.reset(key)` 命名 keyframe **位姿恢复**，急停是「作用力归零」（真机=断电摔）。裁：V2-a **不扩枚举**（四冻维持），产品文案避用「急停」改「暂停」（许已给此退路，取退路）；真急停（ctrl 归零 action）列 V2-b 扩集候选首位——若演示日学生真需要「松手即坠」拟真，届时一条 action 增量半天级 | 不扩，文案绕行 | 许/队 lead 知悉 |
 
 ## 8. 与既有文档的引用关系
 
