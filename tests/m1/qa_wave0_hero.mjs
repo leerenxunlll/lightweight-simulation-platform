@@ -7,10 +7,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const WB_ROOT = path.resolve(HERE, '..', '..', '..'); // WorkBuddy 根（各工作区兄弟目录）
 const PW_CANDS = [
   process.env.HQ_PW,
-  path.resolve(HERE, '../../_gao_main_check/spike/asset-convert/test/node_modules/playwright-core/index.js'),
-  path.resolve(HERE, '../../lulu-wt-qian/spike/asset-convert/test/node_modules/playwright-core/index.js'),
+  path.join(WB_ROOT, '_gao_main_check', 'spike/asset-convert/test/node_modules/playwright-core/index.js'),
+  path.join(WB_ROOT, 'lulu-wt-qian', 'spike/asset-convert/test/node_modules/playwright-core/index.js'),
+  path.join(WB_ROOT, 'qa-48-main', 'spike/asset-convert/test/node_modules/playwright-core/index.js'),
   path.resolve(HERE, '../spike/asset-convert/test/node_modules/playwright-core/index.js'),
 ].filter(Boolean);
 const hit = PW_CANDS.find((p) => fs.existsSync(p));
@@ -40,7 +42,12 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const consoleErrors = [];
-page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+page.on('console', (m) => {
+  if (m.type() === 'error') {
+    const loc = m.location() || {};
+    consoleErrors.push(m.text() + ' @' + (loc.url || ''));
+  }
+});
 page.on('pageerror', (e) => consoleErrors.push('PAGEERROR: ' + String(e).slice(0, 160)));
 
 // ---- W0-1 页面可打开 ----
@@ -62,18 +69,35 @@ if (cards.length >= 1) {
   await page.evaluate((s) => document.querySelector(s)?.focus(), SEL_HERO_CARD);
   const focusOnCard = await page.evaluate((s) => document.activeElement?.matches(s) === true, SEL_HERO_CARD);
   check('W0-2b 键盘 focus 可达（抽查首卡）', focusOnCard, { focusOnCard });
+} else {
+  // S5 通则：选择器失配时不跳过记 PASS——显式 FAIL 逼对准实物旋钮
+  check('W0-2a 点选产生选中态', false, '英雄卡未找到（选择器失配），判据无基础不放行');
+  check('W0-2b 键盘 focus 可达（抽查首卡）', false, '同上');
 }
 
-// ---- W0-3 同一世界实例（不重载跳页）：哨兵法 ----
+// ---- W0-3 同一世界实例（不重载跳页）----
+// 自校准负向发现（bad mock 实测）：①navigate 计数在整页重载后新文档重置为 1，
+// 根本抓不到跳页——换用 performance.timeOrigin（同文档恒定，重载必变）；
+// ②进入失败时「哨兵仍在」是空转真（压根没走）——W0-3a/3b 以 enterOk 为前置门控，
+// 门控不满足判 FAIL 记「无判据基础」，不放行 suspicious-PASS（§0.1 S5）。
+const tOrigin0 = await page.evaluate(() => performance.timeOrigin);
 await page.evaluate((m) => { window.__qa48_marker = m; }, MARKER);
-await page.click(SEL_ENTER).catch((e) => check('W0-3z 进入按钮点击失败', false, String(e)));
+let enterOk = false;
+try { await page.click(SEL_ENTER, { timeout: 8000 }); enterOk = true; }
+catch (e) { check('W0-3z 进入世界点击', false, String(e).slice(0, 120)); }
 await wait(2000);
-const markerAlive = await page.evaluate(() => window.__qa48_marker ?? null);
-const navCount = await page.evaluate(() => performance.getEntriesByType('navigate').length);
-check('W0-3a 进入世界后哨兵仍在（无整页重载）', markerAlive === MARKER, { markerAlive, expect: MARKER });
-check('W0-3b navigate 计数不增（SPA 内切换）', navCount <= 1, { navCount });
 const worldIn = await page.$(SEL_WORLD_MARK);
-check('W0-3c 世界视图元素在场', !!worldIn, SEL_WORLD_MARK);
+check('W0-3c 世界视图元素在场（正断言：真进了世界）', !!worldIn, SEL_WORLD_MARK);
+if (enterOk && worldIn) {
+  const markerAlive = await page.evaluate(() => window.__qa48_marker ?? null);
+  const tOrigin1 = await page.evaluate(() => performance.timeOrigin);
+  check('W0-3a 进入世界后哨兵仍在（无整页重载）', markerAlive === MARKER, { markerAlive, expect: MARKER });
+  check('W0-3b document timeOrigin 未变（同一文档=同一世界实例）',
+    tOrigin0 !== null && tOrigin1 === tOrigin0, { tOrigin0, tOrigin1 });
+} else {
+  check('W0-3a 进入世界后哨兵仍在（无整页重载）', false, '前置未满足：未成功进入世界，判据空转不放行（S5）');
+  check('W0-3b document timeOrigin 未变（同一文档=同一世界实例）', false, '同上，无判据基础记 FAIL 不记 PASS');
+}
 
 // ---- W0-4 换英雄不丢场地占位（A→世界→回→B→世界 两次快照比对）----
 const snap = async () => page.$$eval(SEL_PLACEBACK, (els) => els.map((e) => e.dataset.qaPlaceholder || e.className).sort());
@@ -92,7 +116,11 @@ if (backHero.length >= 2) {
 }
 
 // ---- 负向：console 洁净 ----
-check('W0-N0 全程 0 console error / pageerror', consoleErrors.length === 0, consoleErrors.slice(0, 3));
+// favicon 噪音过滤须按 **资源 URL** 判定而非报错文本（自校准实证：playwright console.text()
+// 只有 "Failed to load resource: … 404"，不含文件名；按 /favicon/ 匹配 text 会漏过滤，
+// 反之过宽匹配会把真应用错误抹掉——双刃，故收紧到 location.url 且只放行 favicon.ico）。
+const appErrors = consoleErrors.filter((e) => !/\/favicon\.ico(\?|$)/i.test(e));
+check('W0-N0 全程 0 应用级 console error / pageerror（favicon.ico 噪音除外）', appErrors.length === 0, appErrors.slice(0, 3));
 
 console.log(`\n===== ${checks.filter((c) => c.pass).length}/${checks.length} PASS =====`);
 await browser.close();

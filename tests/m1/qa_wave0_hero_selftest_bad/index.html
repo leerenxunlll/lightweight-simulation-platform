@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- QA-W0-HERO 负向校准 mock 首页：故意「location.href 跳页进世界」——执行器必须抓到
+     （W0-3a 哨兵死 / W0-3b window.name 导航计数>1）。非交付物，自校准专用。 -->
+<meta charset="utf-8"><title>跳页版首页（坏实现）</title>
+<style>
+  .hero-card{display:inline-block;width:120px;height:80px;border:2px solid #888;cursor:pointer}
+  .hero-card.selected{border-color:#0a0}
+</style>
+<div class="hero-card" data-hero="so101">SO-101</div>
+<div class="hero-card" data-hero="xarm7">xArm7</div>
+<div class="hero-card" data-hero="quad">Quad</div>
+<button id="btnEnterWorld">进入世界（坏实现：整页导航）</button>
+<script>
+  const cards = [...document.querySelectorAll('.hero-card')];
+  const btn = document.getElementById('btnEnterWorld');
+  let chosen = null;
+  for (const c of cards) c.addEventListener('click', () => {
+    cards.forEach(x => x.classList.toggle('selected', x === c));
+    chosen = c.dataset.hero;
+  });
+  // 坏实现：整页导航进「世界」——哨兵必死、跨重载导航计数必增
+  btn.addEventListener('click', () => { location.href = 'world/'; });
+</script>

@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- QA-W0-HERO 执行器自校准 mock（D-01 工具自验收：证明脚本断言在「合格实现」上全绿、
+     不是永真。非交付物，不入判定证据链，仅 tests/m1/qa_wave0_hero_selftest.html） -->
+<meta charset="utf-8"><title>选英雄首页（自校准 mock）</title>
+<style>
+  .hero-card{display:inline-block;width:120px;height:80px;border:2px solid #888;cursor:pointer}
+  .hero-card.selected{border-color:#0a0;box-shadow:0 0 0 2px #0a0}
+  #world,#heroHome{display:none}
+  #world.on,#heroHome.on{display:block}
+</style>
+<div id="heroHome" class="on">
+  <div class="hero-card" data-hero="so101" tabindex="0">SO-101</div>
+  <div class="hero-card" data-hero="xarm7" tabindex="0">xArm7</div>
+  <div class="hero-card" data-hero="quad" tabindex="0">Quad</div>
+  <button id="btnEnterWorld" disabled>进入世界</button>
+</div>
+<div id="world">
+  <div id="liveRoot">
+    <span data-qa-placeholder="table"></span>
+    <span data-qa-placeholder="cube"></span>
+    <span data-qa-placeholder="track-line"></span>
+  </div>
+</div>
+<script>
+  const cards = [...document.querySelectorAll('.hero-card')];
+  const btn = document.getElementById('btnEnterWorld');
+  let chosen = null;
+  for (const c of cards) {
+    c.addEventListener('click', () => pick(c));
+    c.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(c); });
+  }
+  function pick(c) {
+    cards.forEach(x => { x.classList.toggle('selected', x === c); x.setAttribute('aria-pressed', String(x === c)); });
+    chosen = c.dataset.hero;
+    btn.disabled = false;
+  }
+  btn.addEventListener('click', () => {
+    if (!chosen) return;
+    // 同一世界实例：SPA 内切换，不重载（哨兵必须存活）
+    history.pushState({ view: 'world' }, '', '#world');
+    document.getElementById('heroHome').classList.remove('on');
+    document.getElementById('world').classList.add('on');
+  });
+  window.addEventListener('popstate', () => {
+    document.getElementById('world').classList.remove('on');
+    document.getElementById('heroHome').classList.add('on');
+  });
+</script>
