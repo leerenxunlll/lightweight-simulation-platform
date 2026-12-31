@@ -36,7 +36,7 @@
     {
       "name": "D1.doc quickstart 载明「读回生效值对账」客户口径（30ab325）",
       "pass": true,
-      "detail": "matched=26"
+      "detail": "matched=28"
     }
   ],
   "facts": {
@@ -101,7 +101,7 @@
     },
     "mixed_n_events": 0,
     "mixed_event_kinds": [],
-    "md_files_with_clamp": 18,
+    "md_files_with_clamp": 19,
     "reconciliation_lines": [
       "assets/reports/scene_api_report.md:72:  → L2 `robot.set_ctrl(q)` 应封装寻址与限位 clamp。",
       "docs/RELEASE-NOTES-v0.1.0.md:28:| 四旋翼真动力学（MuJoCo 路线） | `Scene.add_quad(name,pos)` + `lulusim.tasks.QuadController` 悬停/航点闭环 helper + 直控 `set_",
@@ -110,9 +110,9 @@
       "docs/l5-api-draft.md:175:| `set_ctrl(dict)` / `get_ctrl()` | G6：语义名寻址 + ctrlrange 自动 clamp；未知名 → NameNotFoundError 带可用名；**API-033 终裁①（显式例外）*"
     ]
   },
-  "elapsed_s": 0.416,
-  "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
-  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "elapsed_s": 0.37,
+  "commit_sha": "45050b399c12e6dc945bb5b0c6e5f164c30ca8d4",
+  "tested_commit": "4ab04bd42a6b2d129b59a46676aab8fe4e0ce343",
   "env": {
     "python": "3.13.14",
     "mujoco": "4.2.0",

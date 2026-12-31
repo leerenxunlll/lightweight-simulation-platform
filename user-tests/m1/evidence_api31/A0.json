@@ -28,9 +28,9 @@
     ],
     "verdict_note": "裁决单原稿措辞 robot_robot/scene_scene，落码与 l5 文档统一为 robot/scene —— 属文档对齐落码，非缺陷；对外口径以 l5 为准"
   },
-  "elapsed_s": 0.192,
-  "commit_sha": "2aea80d8ebe5538cec2c71d74960314a6aa2a58e",
-  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "elapsed_s": 0.206,
+  "commit_sha": "45050b399c12e6dc945bb5b0c6e5f164c30ca8d4",
+  "tested_commit": "4ab04bd42a6b2d129b59a46676aab8fe4e0ce343",
   "env": {
     "python": "3.13.14",
     "mujoco": "4.2.0",

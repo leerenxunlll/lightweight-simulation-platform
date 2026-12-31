@@ -45,7 +45,9 @@
     ],
     "api034_evidence": "user-tests/m1/evidence_api31/API-034/API-034.json",
     "full_run_log_note": ".gitignore 排除 *.log，原件另存 .txt 同内容入册",
-    "api034_options": "user-tests/m1/evidence_api31/API-034/API-034-options.json"
+    "api034_options": "user-tests/m1/evidence_api31/API-034/API-034-options.json",
+    "confirm_run_tag_tip": "user-tests/m1/evidence_api31/confirm_run_4ab04bd_result_json.json",
+    "confirm_run_log": "user-tests/m1/evidence_api31/confirm_run_4ab04bd.txt"
   },
   "defects": {
     "closed_verified": [
@@ -68,7 +70,9 @@
     "result_json.json": "f0f5cda2d14202d8",
     "API-034/API-034.json": "eda3a01b146d4f5e",
     "retest_full_run.txt": "b61295cc423f7c11",
-    "API-034/API-034-options.json": "537b3fd224b3ce48"
+    "API-034/API-034-options.json": "537b3fd224b3ce48",
+    "confirm_run_4ab04bd_result_json.json": "3164f15e2d9daf7f",
+    "confirm_run_4ab04bd.txt": "d85d33f1ba33b5f6"
   },
   "independent_verification": {
     "by": "yan-guoguan-2",
@@ -78,5 +82,12 @@
     "audit": "证据包抽检通过；sha256_16 独立重算 3/3 吻合；retest_full_run.txt 11,523B 核过；suspicious-PASS 零",
     "verdict": "API-031/032 验收通过",
     "discipline": "归因隔离类判据通则采纳为 v1.8 §0.1 S5（674936f）"
+  },
+  "double_baseline": {
+    "acceptance_baseline": "tested_commit=af83bbf（tag lulusim-v0.1.0-beta 落点，与 yan-guoguan-2 5e6af10 互证同态）",
+    "tag_tip_confirm": "tested_commit=4ab04bd（tag 后 main tip，v1-release-plan docs-only 合并 e565611）",
+    "confirm_result": "11/11 PASS，逐条 verdict/facts 键集与基准跑完全一致",
+    "only_diff": "D1.md_files_with_clamp 18→19（e565611 新增含 clamp 的 md 计数，文档面非判据值）",
+    "meaning": "代码面零变更由数据自证；基准证据集未覆盖，确认跑另存单列（防 tag 后误读我的凭证 SHA）"
   }
 }
