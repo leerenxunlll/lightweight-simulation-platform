@@ -51,21 +51,22 @@
 - `python -m lulusim.live --preset so101|track|quad --port 8675`：WS 推帧（scene/state）+ 8 条控制上行命令（pause/resume/step/reset/set_rate/set_ctrl/set_wheels/status），每条命令必回 `ack`。
 - 安全红线已过测试线复核：**只绑 127.0.0.1（非回环启动即拒）+ WS 握手 Origin 白名单（403 E_ORIGIN）**（93d72ad，QA 实测）；`/health` 可探活；端口占用友好报错（280a696）。
 - 浏览器 3D 页面（three.js 直渲）：`node spike/demo/serve.mjs --with-live` **一条命令起页面+自动拉起仿真服务（主体 c9f4ad6；三选缺省 so101=8675/track=8676/quad=8677 已合入 main 6d743e7）**。preset 自动发现（/health 带 presets 注册表，c7f25fb）；已在跑的后端标 external 直接复用；track 场景当前无 3D 几何体（占位提示+灰度面板，设计行为），quad 全 primitive 渲染零 GLB 依赖；页面上**关节/轮速/无人机推力指令按钮 V1 不做**，控制走 Python API；**paused/rate 为服务进程级全局态（契约 ARCH-RT-001 v0.1.3 §5.1 裁决，d44a4a2 已入 main；reset 不清 paused/rate），页面按服务端真值校准**。
-- 前端实测参考（2026-12-30）：真流页面 60 FPS、下行 ~59–60Hz、RTT 1–2ms（verify_live 三选全量 **36/36 PASS**，凭证 `spike/demo/results/live_report.json`，c56a4d3/42688c7；此前两选 31/31；外部隔离环境交叉复跑一致：so101 open→scene 3ms/state 15ms、track 7/8ms）。首帧 scene/state：so101 3/19ms、track 2/20ms、quad 4/14ms（quad 冷进程首跑 open→state 两轮分别观测 194ms / 158ms，进程热后 14ms——一次性冷编译，单列监控项）。口径：**视口为示意渲染，物理以引擎为准**。
+- 前端实测参考（2026-12-30）：真流页面 60 FPS、下行 ~59–60Hz、RTT 1–2ms（verify_live 三选全量 **36/36 PASS**，凭证 `spike/demo/results/live_report.json`，c56a4d3/42688c7；此前两选 31/31；外部隔离环境交叉复跑一致：so101 open→scene 3ms/state 15ms、track 7/8ms）。首帧 scene/state（13:09Z 终验轮，main 入库凭证 `spike/demo/results/live_report.json`）：so101 2/16ms、track 1/3ms、quad 3/158ms（该值即冷进程一次性冷编译，热后 14ms；冷读数两轮 194/158ms，单列监控项）。口径：**视口为示意渲染，物理以引擎为准**。
 
 ### 1.6 性能（引用制，产品部不加工）
 
-- 主口径：**实时交互 1.0× 倍速稳定可跑**（60Hz 推帧，实测帧率 so101 59.4 / track 59.7 fps，达成倍速均 1.0×）。
-- 原始数字统一引自研发线 `output/v1-perf-numbers.md`（**V1-REL-PERF-001 v0.1**，苏算子，采集 2026-12-30；重算脚本 `spike/perf-baseline/v1_release_numbers.py`，main 8c37dd7/0c9aa6d）。下表**逐字照引其「对外引用值」**（含口径⑧反择优规则：跨轮取各轮最低值）：
+- 主口径：**实时交互 1.0× 倍速稳定达成**（60Hz 推帧；终采轮实测 fps 58.4 / 59.7 / 59.5，达成倍速 so101 0.998×、track 1.0×、quad 1.0×——「1.0× 稳定达成」为苏算子 release.json 官方口径，so101 原值如实列注）。
+- 原始数字统一引自研发线 `output/v1-perf-numbers.md` + `output/v1-perf-numbers.release.json`（**V1-REL-PERF-001 v0.1 终采轮**，苏算子，采集 2026-12-31T03:41:30Z；凭证 `output/credentials/v1_numbers_20261231T034722Z.json`，commit 锚点 `dev/su-suanzi@16ff528`（19 文件含 md/json/credentials 全量已 push，**待合 main**）；重算命令见该文件页首）。按 CTO v1-plan §7 新判据，**每个引用值带凭证 run_id + 采集 main SHA**（run `034722Z` / 采集时 main `4ab04bd`）。下表**逐字照引其「对外引用值」**（吞吐类=口径⑧跨轮取低；冷启动=延迟类取高，双峰区间已披露）：
 
-  | 项 | so101 (mujoco) | track (simplecore) | quad |
+  | 项 | so101 (mujoco) | track (simplecore) | quad (mujoco) |
   |---|---|---|---|
-  | RTF median（离线，对外引用值） | 59.5× | 577.4× | **待补测**（quad 合入 main 后由苏算子补测重出凭证） |
-  | engine_tick_ms p50 / p95 | 0.0675 / 0.165 ms | 0.0109 / 0.0266 ms | 待补测 |
-  | 冷启动到 /health（median） | 2.078 s | 1.565 s | 待补测 |
+  | RTF median（离线，对外引用值） | 65.7× | 567.4× | 32.9× |
+  | engine_tick_ms p50 / p95 | 0.0572 / 0.1172 ms | 0.0114 / 0.0356 ms | 0.0369 / 0.0801 ms |
+  | 冷启动到 /health（对外值=取高档） | 2.59 s（区间 2.08–2.59） | 2.07 s（区间 1.56–2.07） | 2.08 s（区间 2.07–2.08） |
   | wheel 体积 | **19.19 MiB（=20.13 MB）**，含资产；纯代码层约 0.09 MiB 非现成交付档 | 同左（同一 wheel） | 同左 |
 
-- **免责与语义边界（必须随数字带出）**：参考机型为本项目开发机（Ryzen 7 8745HS / 无独显 / Win11 / Py3.13 / mujoco 4.2.0），**低配设备会低于此值，NFR-02 低配补测完成前不对外承诺低配可达**；采集环境为并发开发机（`idle_condition_met=false`，带负载实测）。RTF 对外建议表述为「离线跑 10 秒仿真只需 X 秒墙钟」，大数字留技术附录。`engine_tick_ms` = 单物理步积分耗时，**不含**同批其余步/序列化/WS 发送，不得当作「一帧总耗时」（前端体验看帧到达间隔，实测 p50 so101 17.7ms / track 19.5ms）。
+  > **前版数字作废说明（诚实条款）**：本文件初稿所引 RTF 59.5×/577.4× 与旧 tick/冷启动行，凭证经苏算子自纠判定**受自并发污染作废**（8d9f25a；CTO v1-plan §7 处置：tag 不动、随重测替换）；本表即重测替换值。作废清单 7 张凭证见其报告 §6.1。（过程注：回填曾先引 133349Z 夜采中间轮，苏算子随后于 16ff528 夜间门控补采出 034722Z 终采轮——对外 RTF 引用值两轮一致（65.7×/567.4×/32.9×），tick/fps 行以本表终采轮为准；凭证 commit 锚 `dev/su-suanzi@16ff528` 合 main 前，本表引用路径按分支锚可核验。）
+- **免责与语义边界（必须随数字带出）**：参考机型为本项目开发机（Ryzen 7 8745HS / 无独显 / Win11 / Py3.13 / mujoco 4.2.0），**低配设备会低于此值，NFR-02 低配补测完成前不对外承诺低配可达**；采集为并发开发机带负载实测（`idle_condition_met=false`）。RTF 对外建议表述为「离线跑 10 秒仿真只需 X 秒墙钟」，大数字留技术附录。`engine_tick_ms` = 单物理步积分耗时，**不含**同批其余步/序列化/WS 发送，不得当作「一帧总耗时」（前端体验看帧到达间隔 p50：so101 15.616ms / track 15.657ms / quad 15.601ms，p95 30.7/27.5/31.2ms）。quad 样本量注已撤：终采轮跨轮核对 quad 有效轮 3/3（此前「有效轮 <3 只作数量级参照」的 ⚠ 消除），引用值维持 32.9×。
 - 单位口径（防打架）：MiB=1024²、MB=10⁶——同一个 wheel 既写「19.19 MiB」也写「20.13 MB」均正确；产品部文档固定以 MiB 为主、括号注 MB。
 - wheel 体积自证（产品部 main 复跑 2026-12-30，切号前 dev0 态构建）：`python scripts/build_wheel.py` → `lulusim-0.1.0.dev0-py3-none-any.whl`（切号后同名规则产物为 `lulusim-0.1.0b0-…`）20,126,456 字节（含 `lulusim/assets/quad_platform.xml` 与 `lulusim/tasks/quad.py`，即 quad 随包装备分发）。与苏算子凭证 20,126,425 的 31 字节差异属 zip 容器元数据（构建时间戳/条目顺序），不影响体积口径——内容一致性判据以解包逐文件比对为准，跨时刻重建的对外口径统一引用凭证值。
 
@@ -84,7 +85,7 @@
 
 ## 3. 已知限制（诚实列表，汇总各线报告）
 
-1. **无人机 V1 边界（能力已合入 main 13adaa2，以下为限制面）**：① `add_quad(pos=…)` 是**放置点（脚底）非机体中心**（资产内置 +0.06m 抬升，静置实测裸地面 ≈0.05 / 坪顶 ≈0.054）——高度以 `get_pose()["pos"][2]` 现值为准，放置点推算需 +0.06；② quad 后端 `preset_scene` 冷编译一次性开销，冷进程首跑 open→state 两轮分别观测 194ms / 158ms（进程热后 14ms，已单列监控项非缺陷）；③ 页面 V1 无推力指令按钮（同关节/轮速，控制走 Python API）；④ 性能凭证 quad 行待苏算子补测（§1.6 留位，不猜数）；⑤ 简化模型口径：室内低速、无风扰、桨盘示意，不承诺与真机气动一致。实测锚点（main 复跑）：悬停 5s 最大偏差 2.42cm（AC-H1 ±5cm 内）、矩形三航点 0.50/0.42/0.50cm、solver_warning 0、test_quad 12 例全绿。
+1. **无人机 V1 边界（能力已合入 main 13adaa2，以下为限制面）**：① `add_quad(pos=…)` 是**放置点（脚底）非机体中心**（资产内置 +0.06m 抬升，静置实测裸地面 ≈0.05 / 坪顶 ≈0.054）——高度以 `get_pose()["pos"][2]` 现值为准，放置点推算需 +0.06；② quad 后端 `preset_scene` 冷编译一次性开销，冷进程首跑 open→state 两轮分别观测 194ms / 158ms（进程热后 14ms，已单列监控项非缺陷）；③ 页面 V1 无推力指令按钮（同关节/轮速，控制走 Python API）；④ 性能凭证 quad 行**已终采收口**（RTF 32.9×，终采轮 034722Z 跨轮有效 3/3，原「样本量不足 ⚠」注已撤，见 §1.6）；⑤ 简化模型口径：室内低速、无风扰、桨盘示意，不承诺与真机气动一致。实测锚点（main 复跑）：悬停 5s 最大偏差 2.42cm（AC-H1 ±5cm 内）、矩形三航点 0.50/0.42/0.50cm、solver_warning 0、test_quad 12 例全绿。
 2. **硬件非理想参数包（FR-27）未交付**：噪声注入点已预留（`noise_hook`，默认 None，与基线比特级一致），参数包本体在 b9/b10（M1b/M1c）。
 3. **圈数/完赛判定 API 未落地**（B3）：需按弧长自解缠绕，参考 `spike/simplecore/demo_line_follow.py` 圈数逻辑。
 4. **B14 运行时场景编辑不完整**：backend 层 `edit_scene` 已起步，Sim 门面与 set_option 在 b6（进行中）；GUI 拖拽依赖它。
@@ -107,4 +108,4 @@
 
 ---
 
-*维护：产品与项目部。更新触发：§1.6 quad 性能行（待苏算子补测重出凭证）、M1 出口发布。（#37 quad 已合入 main 13adaa2、#42 一条命令已定稿 c9f4ad6、三选缺省已定稿 6d743e7——本文件与 README/quickstart 于 2026-12-30 全部按 main 复跑实测收口，文档面封账）*
+*维护：产品与项目部。更新触发：§1.6 凭证合 main 后引用锚升级、M1 出口发布。（#37 quad 已合入 main 13adaa2、#42 一条命令已定稿 c9f4ad6、三选缺省已定稿 6d743e7——本文件与 README/quickstart 于 2026-12-30 全部按 main 复跑实测收口，文档面封账；2026-12-31 §1.6 按 CTO §7 判据回填终采轮 034722Z（锚 dev/su-suanzi@16ff528）+作废注记，quad 样本量 ⚠ 消除）*
