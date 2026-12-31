@@ -67,7 +67,7 @@ const D0 = () => page.evaluate(() => {
     worldUuid: d.worldLayerUuid, linkUrl: d.link?.url ?? null };
 });
 // 术语扫描（v1.1 多态并集姿势沿用：状态转换点复扫，堵条件动态串时序盲区）
-const scanTerm = () => page.evaluate(() => {
+const scanTerm = (pg = page) => pg.evaluate(() => { // 载体参数化（页集全载体扩面，钱端方 index/i18n 发现+team-lead 令）
   const BAN = String.fromCharCode(0x82F1) + String.fromCharCode(0x96C4); // 老称拆码构造（码点=页内实测校准，38598 系「集」为错码已修）
   const hits = [];
   const where = (el) => (el.id ? '#' + el.id : el.tagName.toLowerCase());
@@ -126,7 +126,21 @@ const selfTestScan = async (frag) => {
 };
 const termAll = [];
 const keyOf = (h) => (h.kind + '@' + h.where + (h.text || '')).slice(0, 120);
-const mergeScan = async (tag) => { for (const h of await scanTerm()) if (!termAll.some((x) => keyOf(x) === keyOf(h))) termAll.push({ ...h, seen_at: tag }); };
+const mergeScan = async (tag, pg) => { for (const h of await scanTerm(pg)) if (!termAll.some((x) => keyOf(x) === keyOf(h))) termAll.push({ ...h, seen_at: tag }); };
+// 页集全载体扩扫（判据侧真缺口整改：index.html/live.html 运行态，导航共用面）
+const scanOtherPages = async () => {
+  const found = {};
+  for (const p of ['index.html', 'live.html']) {
+    const pg = await browser.newPage();
+    try {
+      await pg.goto(HERO_URL.replace(/hero\.html.*$/, p), { waitUntil: 'domcontentloaded' });
+      await wait(800);
+      found[p] = await scanTerm(pg);
+    } catch (e) { found[p] = [{ kind: 'nav-error', where: p, text: String(e.message).slice(0, 60) }]; }
+    await pg.close();
+  }
+  return found;
+};
 
 // ---- W0-1 打开即环境（主状态=已装起步机器人，空环境作废）----
 let ok = false; let html = '';
@@ -271,6 +285,9 @@ if (MODE === 'live') {
 
 // ---- N4 术语门禁（v1.1 多态并集）----
 await mergeScan('final');
+// 页集全载体扩扫并入 termAll（seen_at 标页名，N4 门禁自然覆盖 index/live 运行态）
+const otherPages = await scanOtherPages();
+for (const [p, hits] of Object.entries(otherPages)) for (const h of hits) if (!termAll.some((x) => keyOf(x) === keyOf(h))) termAll.push({ ...h, seen_at: 'page:' + p });
 const termScan = termAll;
 const requireClean = process.env.HQ_REQUIRE_TERM_CLEAN === '1';
 if (requireClean) {
@@ -279,7 +296,7 @@ if (requireClean) {
   const ps = getProbeSample();
   const st = ps.frag ? await selfTestScan(ps.frag) : false;
   check('W0-N4s 扫描自证（阳性对照·独立样本源：洗前件真实禁词行必被抓；预期计数交叉+语义校）', st, { probe_line: ps.line ?? null, src_count: ps.srcCount ?? null, err: ps.err ?? null });
-  checkB('W0-N4 界面 0 禁字（DOM 文本+aria/title/placeholder+title，全路径并集）', termScan.length === 0, !st, { gate: st ? '对照绿' : 'BLOCKED：N4s 对照未过，负向不记 PASS', hits: termScan.slice(0, 6) });
+  checkB('W0-N4 界面 0 禁字（页集全载体=hero 多态并集+index/live 运行态；DOM+aria/title+title）', termScan.length === 0, !st, { gate: st ? '对照绿' : 'BLOCKED：N4s 对照未过，负向不记 PASS', pages: Object.fromEntries(Object.entries(otherPages).map(([p, h]) => [p, h.length])), hits: termScan.slice(0, 6) });
   // N4b 双向钉（许清楚对接单 22:0x 建议采纳）：清洗不能靠「抹掉文案」过负向——
   // 正向锚=产品语言（机器人/资产）必须在场，负向=禁字 0，两向同绿才算真清洗。
   const pos = await page.evaluate(() => {
