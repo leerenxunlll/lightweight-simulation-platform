@@ -117,6 +117,8 @@ try {
       status: D.status?.state, statusLog: D.statusLog, acks: D.acks.slice(-8), cmdErrors: D.cmdErrors,
       hasScene: !!D.scene, bodies: D.scene?.bodies?.length ?? null, rev: D.scene?.revision ?? null,
       connText: T('#connText'), connClass: document.querySelector('#connBadge')?.className,
+      pauseShown: document.querySelector('#pauseMask')?.classList.contains('show') ?? null,
+      pauseTxt: T('#pauseResume'),
       rtt: T('#stRtt'), hz: T('#stHz'), tick: T('#stTick'), seq: T('#stSeq'), seqStep: T('#stSeqStep'),
       slow: T('#stSlow'), slowBar: document.querySelector('#slowBar')?.classList.contains('show'),
       dropBar: document.querySelector('#dropBar')?.classList.contains('show'),
@@ -187,6 +189,9 @@ try {
       p1.acks.some((a) => a.cmd === 'pause' && a.ok === true && a.paused === true)
       && /继续/.test(p1.btnPlay.txt) && p2.states === nPaused,
       { pausedAck: p1.acks.find((a) => a.cmd === 'pause'), btnTxt: p1.btnPlay.txt, states: [nPaused, p2.states] });
+    check('⏸ 暂停：视口浮层「▶ 已暂停，点击继续」出现（全局暂停残留防呆，老板演示踩坑实证）',
+      p1.pauseShown === true && /已暂停/.test(p1.pauseTxt || ''),
+      { pauseShown: p1.pauseShown, pauseTxt: p1.pauseTxt });
 
     // ---------- C2. 单步 ----------
     await page.click('#btnStep');
@@ -207,6 +212,7 @@ try {
       r1.acks.some((a) => a.cmd === 'resume' && a.ok === true && a.paused === false)
       && r1.states > st1.states && /暂停/.test(r1.btnPlay.txt),
       { resumeAck: r1.acks.find((a) => a.cmd === 'resume'), btnTxt: r1.btnPlay.txt, states: [st1.states, r1.states] });
+    check('▶ 继续：浮层收起（paused=false 后不再挡视口）', r1.pauseShown === false, { pauseShown: r1.pauseShown });
 
     // ---------- C4. 倍速 2× ----------
     await page.selectOption('#rate', '2');
@@ -401,6 +407,60 @@ try {
       orphan.length === 0, { ports, orphan });
     procs.splice(procs.indexOf(serveLive), 1);
     try { serveLive.kill(); } catch { /* 已退出 */ }
+  }
+
+  // =========================================================================
+  // H. paused 防呆（老板演示踩坑实证，契约 v0.1.3 §5.1）：起服清暂停 + 页面浮层
+  //    纯 mock，不依赖 REAL_WS —— MOCK_INIT_PAUSED=1 复刻「上一会话留下的暂停现场」
+  // =========================================================================
+  {
+    // H1. 起服清暂停：serve --with-live 复用一个「初始即暂停」的 external 后端，
+    //     起服须显式 resume 把它清成运行态（external 复用也清，开箱即动）
+    const hMock = await startMock({ MOCK_INIT_PAUSED: '1' });
+    check('前置：paused-mock 初始即暂停（/health.paused=true，模拟残留现场）',
+      hMock.health.paused === true, { paused: hMock.health.paused });
+    const hPort = nextPort();
+    const serveH = spawnNode(SERVE, { PORT: String(hPort), LIVE_PRESETS: `so101=${hMock.port}` },
+      'serve-bootresume', ['--with-live']);
+    await waitHttp(`http://127.0.0.1:${hPort}/api/preflight`, null, 15000).catch(() => {});
+    let presH = null;
+    try { presH = await (await fetch(`http://127.0.0.1:${hPort}/api/presets`)).json(); } catch { /* 起失败 */ }
+    const rec = presH?.resumed?.find((r) => r.port === hMock.port);
+    check('起服清暂停：serve --with-live 对 external 在跑端口显式发 resume（/api/presets.resumed.ok=true）',
+      presH?.with_live === true && rec?.ok === true,
+      { resumed: presH?.resumed, by: presH?.presets?.find((p) => p.port === hMock.port)?.by });
+    const hAfter = await fetch(`http://127.0.0.1:${hMock.port}/health`).then((r) => r.json()).catch(() => ({}));
+    check('起服清暂停：后端被清成运行态（/health.paused true→false，§5.1 显式 resume 非服务端隐式）',
+      hAfter.paused === false, { before: true, after: hAfter.paused });
+    procs.splice(procs.indexOf(serveH), 1);
+    try { serveH.kill(); } catch { /* 已退出 */ }
+    try { hMock.proc.kill(); } catch { /* */ }
+    procs.splice(procs.indexOf(hMock.proc), 1);
+
+    // H2. 页面浮层：直连暂停态 mock（模拟老板新开会话撞残留暂停），OPEN 后靠心跳 status ack
+    //     校准出 paused=true → 浮层弹出 → 点浮层发 resume → 收起 + 复流（服务端真值，非本地推断）
+    const hMock2 = await startMock({ MOCK_INIT_PAUSED: '1' });
+    const { page: hp1 } = await openPage(hMock2.url);
+    await waitOpen(hp1);
+    await hp1.waitForFunction(() => document.querySelector('#pauseMask')?.classList.contains('show'),
+      null, { timeout: 6000 }).catch(() => {});
+    const hp = await snap(hp1);
+    check('页面浮层：连暂停态服务，OPEN 后靠心跳校准弹出「▶ 已暂停，点击继续」（不假定已连接=在跑）',
+      hp.pauseShown === true && /已暂停/.test(hp.pauseTxt || '') && /继续/.test(hp.btnPlay.txt),
+      { pauseShown: hp.pauseShown, pauseTxt: hp.pauseTxt, btnPlay: hp.btnPlay.txt });
+    await hp1.screenshot({ path: path.join(SHOTS, 'live-09-paused-overlay.png') });
+    const baseStates = hp.states;
+    await hp1.click('#pauseResume');
+    await hp1.waitForFunction(() => window.__live.acks.some((a) => a.cmd === 'resume' && a.ok === true),
+      null, { timeout: 5000 }).catch(() => {});
+    await wait(700);
+    const hr = await snap(hp1);
+    check('页面浮层：点「继续」发 resume，ack 回来浮层收起 + 推帧恢复（服务端真值驱动）',
+      hr.pauseShown === false && hr.acks.some((a) => a.cmd === 'resume' && a.ok === true) && hr.states > baseStates,
+      { pauseShown: hr.pauseShown, states: [baseStates, hr.states] });
+    await hp1.close();
+    try { hMock2.proc.kill(); } catch { /* */ }
+    procs.splice(procs.indexOf(hMock2.proc), 1);
   }
 
   // =========================================================================

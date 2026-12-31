@@ -49,6 +49,10 @@ const LIVE_PRESETS = (process.env.LIVE_PRESETS || 'so101=8675,track=8676,quad=86
 // lulusim 包所在目录（艾皮安 worktree 根；也可指到任何 pip install -e 后的仓库根）
 const LULUSIM_DIR = path.resolve(process.env.LULUSIM_DIR
   || path.resolve(REPO, '..', 'lulu-wt-ai'));
+// 探测/spawn 的实际 cwd：目录不存在时回退本仓库根（tag 复核发现的客户坑：纯 pip 装包
+// 没有源码 clone 时 LULUSIM_DIR 默认值不存在，Windows 上 spawnSync 对坏 cwd 直接 ENOENT，
+// 明明解释器能 import lulusim 也报「未检测到」。回退后解释器走 site-packages 即可命中）
+const PROBE_DIR = fs.existsSync(LULUSIM_DIR) ? LULUSIM_DIR : REPO;
 
 // vendor：three 0.170.0（MIT）+ GLTFLoader/BufferGeometryUtils。不入库（仓库第三方 vendor 纪律），
 // 缺失时自动取；sha256 与仓库内已有副本一致（spike/snap-adapter/web/ 实测同值）
@@ -132,7 +136,7 @@ checkGlb();
 // ============================================================================
 // --with-live：探测 / 拉起 lulusim.live（每 preset 一进程一端口，官方 alpha 姿势）
 // ============================================================================
-const live = { enabled: WITH_LIVE, spawned: [], already: [], failed: [], py: null };
+const live = { enabled: WITH_LIVE, spawned: [], already: [], failed: [], py: null, resumed: [] };
 
 /** 候选解释器探测：LULUSIM_PYTHON → python → py -3；要在 LULUSIM_DIR 下能 import lulusim.live */
 function findPython() {
@@ -143,7 +147,7 @@ function findPython() {
   for (const c of cands) {
     try {
       const r = spawnSync(c.exe, [...c.args, '-c', 'import lulusim.live'], {
-        cwd: LULUSIM_DIR, encoding: 'utf8', timeout: 20000, windowsHide: true,
+        cwd: PROBE_DIR, encoding: 'utf8', timeout: 20000, windowsHide: true,
       });
       if (r.status === 0) return { ...c, version: (r.stdout || '').trim() };
     } catch { /* 这个候选不行，试下一个 */ }
@@ -169,19 +173,54 @@ async function waitHealth(port, ms = 20000) {
   }
 }
 
+/** 起服清暂停（演示防呆）：以 WS 脚本客户端对端口显式发 resume。
+ *  契约 v0.1.3 §5.1：paused 是进程级全局态、跨连接保留、reset 也不清——上一会话留下的
+ *  「暂停现场」会让新观众以为画面坏了。显式 resume ≠ 服务端隐式行为（条款禁的是那个），
+ *  等价于人手点「▶ 继续」；live.py 对无 Origin 头的脚本客户端放行（CLI 同款姿势）。
+ *  3s 内拿不到 ack 就放弃（不阻塞起服），页面浮层 + 心跳校准仍兜底。 */
+function sendResume(port, ms = 3000) {
+  return new Promise((resolve) => {
+    let ws = null;
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; clearTimeout(timer); try { ws?.close(); } catch { /* ignore */ } resolve(v); } };
+    const timer = setTimeout(() => finish(false), ms);
+    try {
+      ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+      ws.onopen = () => ws.send(JSON.stringify({ type: 'cmd', cmd: 'resume', id: 'serve-boot' }));
+      ws.onmessage = (e) => {
+        try {
+          const m = JSON.parse(e.data);
+          if (m.type === 'ack' && m.id === 'serve-boot' && m.ok) finish(m.paused === false);
+        } catch { /* 非 JSON 帧忽略 */ }
+      };
+      ws.onerror = () => finish(false);
+    } catch { finish(false); }
+  });
+}
+
+async function resumeRunning(tag) {
+  for (const { preset, port } of LIVE_PRESETS) {
+    if (live.failed.some((f) => f.port === port)) continue;
+    if (!(await healthOk(port))) continue;
+    const ok = await sendResume(port);
+    live.resumed.push({ preset, port, ok });
+    console.log(`    ${ok ? '✔' : '·'} ${preset}:${port} → ${tag}${ok ? '（已继续）' : '（未确认，页面上仍可手动继续）'}`);
+  }
+}
+
 if (WITH_LIVE) {
   live.py = findPython();
   for (const { preset, port } of LIVE_PRESETS) {
     if (await healthOk(port)) { live.already.push({ preset, port }); continue; }
     if (!live.py) {
       live.failed.push({ preset, port, why: NO_SPAWN ? '未运行且 --no-spawn（请手动起）'
-        : `未检测到能 import lulusim 的 python（探测目录=${LULUSIM_DIR}；候选解释器 python / py -3 / LULUSIM_PYTHON。`
-        + '可设 LULUSIM_DIR=<lulusim 仓库根> 或 LULUSIM_PYTHON=<解释器路径> 覆盖，或手动起 python -m lulusim.live）' });
+        : `未检测到能 import lulusim 的 python（探测目录=${PROBE_DIR}${PROBE_DIR !== LULUSIM_DIR ? '（LULUSIM_DIR 不存在，已回退本仓库根）' : ''}；候选解释器 python / py -3 / LULUSIM_PYTHON。`
+        + '装了 lulusim 的客户直接设 LULUSIM_PYTHON=<解释器路径> 即可；或设 LULUSIM_DIR=<lulusim 仓库根>，或手动起 python -m lulusim.live）' });
       continue;
     }
     if (NO_SPAWN) { live.failed.push({ preset, port, why: '未运行且 --no-spawn' }); continue; }
     const proc = spawn(live.py.exe, [...live.py.args, '-m', 'lulusim.live', '--preset', preset, '--port', String(port)], {
-      cwd: LULUSIM_DIR, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      cwd: PROBE_DIR, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
     });
     proc._out = '';
     proc.stdout.on('data', (d) => { proc._out += d.toString(); });
@@ -192,6 +231,8 @@ if (WITH_LIVE) {
       try { proc.kill(); } catch { /* 已退出 */ }
     }
   }
+  // 起服清暂停：对每个在跑端口（含 external 复用的）显式 resume，老板开箱即动
+  await resumeRunning('起服清暂停');
 }
 
 // 退出时带走自己 spawn 的子进程（不留孤儿占端口）——SIGINT/SIGTERM/正常退出都盖
@@ -236,6 +277,7 @@ http.createServer((req, res) => {
         with_live: WITH_LIVE, python: live.py ? live.py.exe : null,
         lulusim_dir: LULUSIM_DIR, presets: withH, failed: live.failed,
         server_presets: anyServer,   // 后端注册表原样（发现新 preset 用；旧后端无此字段则 null）
+        resumed: live.resumed,       // 起服清暂停记录 [{preset,port,ok}]（契约 §5.1 显式 resume，非服务端隐式）
       });
     });
     return;
@@ -282,7 +324,8 @@ http.createServer((req, res) => {
   if (preflight.glb.error) console.log('  ' + preflight.glb.error);
   if (!preflight.glb.ok) {
     console.log('  ⚠ 缺 GLB：机械臂会显示不全。补法：在 spike/asset-convert 下运行');
-    console.log('      python -m mjcf_convert C:/Users/XUN/WorkBuddy/lulu-wt-ai/assets/vendor/robotstudio_so101 ./out_so101 --asset-id so101');
+    // 用本仓库自身的 vendor 资产（客户 clone 里就有；早先硬编码过开发机的相邻 worktree 路径）
+    console.log(`      python -m mjcf_convert ${path.join(REPO, 'assets', 'vendor', 'robotstudio_so101')} ./out_so101 --asset-id so101`);
     console.log('    或设 DEMO_GLB_DIR 指向已有 glb 目录（如 spike/asset-convert/out_so101_g4/glb）');
   }
   if (bad.length) {
