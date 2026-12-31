@@ -46,6 +46,7 @@
 2. **分支 hash 引用重锚规范**（艾提醒入册）：引用未合 main 的 dev 笔时写「首发=<分支 hash>，合入态以 merge hash 为准」——merge 重排 ancestry，三个月后对着分支 hash 找 main 一线叙事会落空；merge hash 出来后补录重锚（追加笔，不改原笔）。
 
 **规范裁定入册（team-lead 已批，随 5634594 批合生效）**：物理签名取数面唯一取数口=`scripts/ac_h1_anchor.py : physics_signature()`（首发=5634594，合入态锚以 merge hash 为准待补录）——1/6 换脸批/资产验收/HW 链签名一律引用此口，禁各写各的。两条 schema 级实测坑（CTO 裸 MJCF 双体+plane 最小模型复测 [实测]：`body_mass`=[0,0.8,0.1] 逐体 vs `body_subtreemass`=[0.9,0.9,0.1] 含子体，worldbody 行 mass=0/subtreemass=全场景——机体质量必取 subtreemass[目标body]；属性名 `actuator_ctrlrange` 非裸 `ctrlrange`）——写错取数面时甩此最小对照例。
+> **重锚补录（2026-12-31 夜尾，CTO fetch 实核 [实测]）**：5634594 合入 merge hash=**0aa9faf**（parents 含 5634594，ci 19:08:49，team-lead 批合 message 点名「physics_signature 唯一取数口随批生效」）；`git ls-tree origin/main scripts/` 见 ac_h1_anchor.py blob=56ae8f02。**取数件面两栏终态**：TB3 资产入库面=de95cc2（已锚）；取数件首发=5634594→合入态=**0aa9faf**（IN-MAIN，main 面原地可跑 `python scripts/ac_h1_anchor.py`，过渡期「dev 头拷入」标注作废）。
 
 **条四追补·两轮加固终态（同夜，CTO fetch 实核 [实测]）**：严 e5d2783（parent=6398a6c，ci 18:28:57）双保险 v2 落地并被 QA 册 v1.8.2 S1-a 收编——①独立样本探针=运行时 `git show fc635d9:spike/demo/hero.html` 提取真实禁词行注入（我侧验证该 rev 该文件「英雄」出现 31 次/29 行，与严 srcCount=31 计数锚一致 [实测]）；②预期计数交叉=Node 侧统计 needle 于洗前源码出现次数（错码 needle 计数 0 当场红、探针不落 DOM）。加固版首验 bfa0727/094e390 双 25/25+K 段 18/18。我方「自证循环」警告→严当场核出自身 L89 确系 `'QA'+BAN+'PROBE'` 自构并修——警告经被警告人复核证实中招，为本条最硬执行证据。另录钱端方 G0 对照（样本源仍 needle 自构 `探针${word}对照`）属**半成品阳性对照**，两案并存互验，升级口径统一按双保险。
 
@@ -75,6 +76,23 @@ doc = '英雄选择卡…'                   # 真实违规残留页
 needle_buggy not in doc              # True → 假绿 PASS，未测到残留
 ```
 关键补充：**阳性对照的探针样本必须来自独立证据**（洗前原件片段/已知含目标词的真实样本），**不得用 needle 字符串自身构造**——同一错位 needle 自构探针必中，属自证循环，机制层验证成立但语义层（needle=目标词吗）仍然漏防。严案的真正破点是「应扫 10+ 出 0」的数量预期交叉，W0-N4s 落地时探针源请选独立样本，否则同类错位 needle 仍可骗过对照本身。
+
+---
+
+## 条五候选：锚点引用三查（CTO 部内规范已生效，待队首批升全队）
+
+**正文**：凡引用代码锚点（结对启单/评审稿/判据单的 文件:行号），落笔前**三查**：
+1. **查身位**——被引 commit 是否真在你声称的分支态：`git merge-base --is-ancestor <sha> <ref>`（本件条二验身三要素同款）。
+2. **查在场**——被引文件在该 ref 面是否存在：`git ls-tree <ref> <path>`（防空窗引用，如 5634594 未合时的 ac_h1_anchor.py）。
+3. **查全路径**——一律写**可定位全路径（含中间目录）**：`lulusim/backends/simplecore/sensor.py:31`；禁裸文件名**也禁半截路径**——实测反例 [实测 ls-tree main]：`backend.py`×2（mujoco/simplecore 两包）、`sensor.py`×2（lulusim/backends/simplecore/ 与 spike/simplecore/simplecore/ 套娃旧版），「simplecore/sensor.py」半截写法两候选皆中=仍歧义（CTO 4275602 修档即犯此，3733c24 补全）；行号随码贴 grep 原文行，不手抄。**终极形态（艾定稿/苏「引用即实测」）**：引用写成可复制命令（`git show <ref>:<全路径> | sed -n 'Np'`），不写成文件:行裸引。**推论（第三形态「复制体吞锚」，定名=苏 v0.8@8fe9571/发现=艾/复核=高，见判例账）**：原文锚对复制体是否失效**取决于复制程度，属不可依赖属性**——car.py 整文件恒等（`git diff --no-index` 空输出 exit=0 [实测]）双锚全灭，sensor.py 同文异位（生产 :31/spike :26 [实测 grep -n]）行号仍可分。故为**三手段各管一维**：空间维→全路径；时间维→原文锚+grep 重定位；分支态→is-ancestor；**裸引一律违规无论带不带原文**。spike/ 等历史拷贝区文件引用须显式标注「非生产面」使其不进候选集。
+
+**当夜五例三型实录（引用面失真家族，当事人全熟人，艾定稿账目 [实测]）**：
+- **型① stale 分支态×2**：高 is-ancestor 踩未刷新 main（被队首纠，68b442c 自我应用实录）；苏把 dev 头 d285a9b 写成「main@…之后线」（艾当场钉，苏 fetch 复现 NOT-in-main 认账——同型复发）。
+- **型② 文件级空窗×1**：5634594 未合时取数口引用扑空（艾预警→ca5ad00 两栏重锚闭环，现作正面教材）。
+- **型③ 同名路径歧义×2 + 第三形态「复制体吞锚」×1**：苏引 simplecore/backend.py:12 艾拿 mujoco 侧对出错判「旧版行距」（艾 DM 自纠为准，初条不引——自纠链完整）；高 4275602 修档用半截路径「simplecore/sensor.py」两候选皆中未彻底，艾五例账击中→3733c24 补全（**修档者自犯修档病，当夜第二例**）。**第三形态（发现=艾窗口案 / 证据升级+定名=苏 v0.8@8fe9571 / 双链复核=高+艾）**：car.py×2 生产件与 spike 套娃旧拷贝系**整文件恒等**（`git diff --no-index` 空输出 exit=0，高复现 [实测]；艾初报「±10 行窗口全同」为其前级证据）——行号+原文双锚全灭；对照组 sensor.py×2 **同文异位**（门控行生产 :31/spike :26 [实测 grep]），行号仍可分。两型并立钉死结论：**原文锚是否被复制体击穿取决于复制程度，不可依赖**→第 3 查升级为三手段各管一维+裸引一律违规。我方同形态自查：评审稿 line 179 裸「car.py」同中招（高第三例），已随 303b9b0 补全路径+复制体注记。
+判据源注：我方评审稿 line 167「backend.py:12/18」裸引混两包为型③病灶起点，已修。
+
+**结对启单标准件姿势**（艾建议采纳）：锚点包交付时引用一律三查后落笔，行号旁贴 grep 原文串，接收方免复核歧义。
 
 ---
 
