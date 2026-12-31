@@ -8,7 +8,7 @@
   - `scene_io.py`：schema_version=1 JSON 真源已实现，save/load 往返无损（本轮 track 探针实测），未知键显式 raise 不猜字段；
   - `Sim(scene)` 冷编译起仿即现路径；`live.py` serve 现成；
   - spike 前端：`live-link.js`（连接状态机/心跳/重连）+ `orbit.js` + snap viewport 层，纯 ES 模块无框架绑定；
-  - `add_car(params)` / `add_track(**params)` params 透传已开洞（types.py:360/385），场景 schema 加字段零阻力。
+  - `add_car(params)` / `add_track(**params)` params 透传已开洞（core/types.py:360/385），场景 schema 加字段零阻力。
 
 ---
 
@@ -41,7 +41,7 @@
 
 | 方案 | 形态 | 判定 |
 |---|---|---|
-| A. 新实体 kind="composition" | entities 数组加新 kind | ❌ 引擎侧 kind 未映射即 raise（simplecore backend.py:86「未知实体 kind」），老引擎文件新 schema 直接不兼容 |
+| A. 新实体 kind="composition" | entities 数组加新 kind | ❌ 引擎侧 kind 未映射即 raise（simplecore/backend.py:86「未知实体 kind」），老引擎文件新 schema 直接不兼容 |
 | B. 底盘=现有 kind 模板展开 | 模板是**生成器**：编辑器把模板+用户改动**展开成既有实体**（car/robot + geom 件 + sensor）写入 JSON | ✅ **推荐**：JSON 真源里永远是引擎已认识的实体集合，schema_version 不动；「组合件」是编辑态概念不是文件格式概念 |
 | C. entities 加 params 扩展段 | 每个组合件挂 parent 引用 | ⏳ 仅当正式评审发现 B 不够表达再议 |
 
@@ -64,7 +64,7 @@
 
 **[实测] 模板字段对齐探针（本轮补跑，lulu-wt-gao）**：
 - Track 真实字段=`straight_len/radius/line_width/margin/bounds`——**无 `shape` 字段**（我首轮探针臆造 `shape="rounded_rect"` 直接 TypeError，[实测] 现场修正）。模板/场地生成器 UI 的赛道参数面按真实字段渲染，当前内核只有一种几何（圆角矩形）；「直道/弯道/十字/环岛」（FR-23 用语）是**内核未实现的多几何**，编辑器波次 1 不许在 UI 里画出内核没有的赛道形状（摆设陷阱同款，诚实面）。
-- `add_car(params)` 对非 CarParams 字段**静默丢弃**（[实测] backend.py:65 白名单过滤 `__dataclass_fields__`）——编辑器属性面板**必须从字段白名单生成控件**，不许自由键值对，否则用户改了个不存在的参数毫无反馈。此条进 E2 验收。
+- `add_car(params)` 对非 CarParams 字段**静默丢弃**（[实测] simplecore/backend.py:65 白名单过滤 `__dataclass_fields__`）——编辑器属性面板**必须从字段白名单生成控件**，不许自由键值对，否则用户改了个不存在的参数毫无反馈。此条进 E2 验收。
 - 循迹冒烟锚点（E6 前置实证）[实测]：程序化路径 `sim.command(car,"wheels",wl,wr)`+`read_sensor("gray")` bang-bang 控制 200 步闭环 OK（sim_time 1.0s，qpos 三维正常）——**「拼的车能跑」在 L5 面无缺口**；注意 L5 门面**无** `set_wheels/sensor_value` 便捷法（那是 live 命令面专属名），编辑器 E5 起仿接线走 Sim 门面口径。
 
 ### 2.3 验收判据（写死）
@@ -85,7 +85,7 @@
 
 ## 3. 多赛道（按已回签口径进稿）
 
-- 现状 [实测]：Scene/JSON 层天然多实例；**唯一门**=simplecore `backend.py:50-51` 显式单赛道 raise；scene_message bodies **无 track**（track 非刚体被 skip）——**编辑器渲染赛道一律从 scene JSON entities 段取，不走 scene_message**（修正许预勘一处，已 DM）。
+- 现状 [实测]：Scene/JSON 层天然多实例；**唯一门**=`simplecore/backend.py:50-51` 显式单赛道 raise；scene_message bodies **无 track**（track 非刚体被 skip）——**编辑器渲染赛道一律从 scene JSON entities 段取，不走 scene_message**（修正许预勘一处，已 DM）。
 - 配对语义（已签许）：car params 显式 `track="t1"`；未绑定取场景唯一 track（旧文件兼容，拍板⑤）。
 - 1-D 量级回签 **1~1.5 天**（删门+配对 / 每车 GraySensorArray 改绑 / reset 基准 `initial_state["track"]` 同步 / 测试例），进波次 1。
 - 编辑器侧：多赛道=JSON 里多条 kind="track" 实体渲染，无协议增量。
@@ -164,7 +164,7 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 **② filter 通道口径：确认成立，一处边界钉死**。delay 之外的 filter = **noise（C1 `noise_std_rad`）/ 量化（C3 `encoder_bits`）/ 偏置（C4 `zero_offset_rad`）/ 齿隙（C5 `backlash_rad`）/ 死区（C6 `deadzone_rad`）** 五通道；delay（C2 `delay_steps`）独立在外 = spec §1 六通道全表，无遗漏无多余。**边界钉死**：`encoder_mount`（joint/motor）**不是第七通道**，是 C4 偏置的**装位变体维度**（mount=motor 才有稳态残差≈b 可测面，yan 草案 C4 行已按此写——确认无需改）。苏注入参数面草案按此对齐即可，两线同表。
 
 **③ G0/C7 ⇄ X6 成对（照令写成一对了）**：
-> **X6（实现承诺）**：`hw_errors=None` 路径走**代码短路**——不进 delay 采样/噪声/量化/偏置/齿隙/死区任何计算（noise_hook 注释先例原文「None 路径不做任何额外」[实测 backend.py:12/18]）；禁「乘 0/加 0」浮点旁路。
+> **X6（实现承诺）**：`hw_errors=None` 路径走**代码短路**——不进 delay 采样/噪声/量化/偏置/齿隙/死区任何计算（noise_hook 注释先例原文「None 路径不做任何额外」[实测 simplecore/backend.py:12 / mujoco/backend.py:18，两包各有 backend.py 故注包名——见纪律归档件锚点三查]）；禁「乘 0/加 0」浮点旁路。
 > **G0（验收对偶·关态）**：三 preset OFF 哈希/末态 qpos/qvel/事件序列与 V1 基线**逐位全等**——G0 红 = X6 未兑现（浮点旁路末位泄漏正是 G0 要抓的形态）。
 > **C7（验收对偶·往返）**：开→关→重跑回基线哈希——多封一类 X6 单条管不住的泄漏：**状态残留**（RNG 子流被 ON 消耗后未复位 / profile 对象引用未清）。G0+C7 合起来才把「关=与今天发布版完全一致」钉死。
 > 配套提醒（实现细节归苏）：ON 态噪声/delay 采样走**独立 RNG 子流**勿占平台公共随机序——C1「双跑噪声序列逐位同」的可复现性依赖此。
@@ -173,7 +173,7 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 
 ## 8. 苏通道表（V2-FILTER-PARAMS-001 v0.2@5474941）三裁 + track 报备核准
 
-- **X5 RNG owner：公共随机的权威种子 owner = Sim 门面**（非 backend）。[实测] `Sim(seed=…)` 现成（sim.py:34-37，DEFAULT_SEED=0，「开箱即确定性」注释原文）；**不存在共享 Generator 对象**——注入链各消费者按 `sim.seed ⊕ 通道名派生私有子流`（spawn/stream 分档），灰度先例即此范式（[实测] sensor.py:21 私有 `default_rng(seed)` + :24-25 reset 重播种）。此裁令「公共流只读不调」自动成立（无可调共享对象），艾建流/严断言两侧同源不各建各。reset 语义随灰度先例：子流回初始播种。
+- **X5 RNG owner：公共随机的权威种子 owner = Sim 门面**（非 backend）。[实测] `Sim(seed=…)` 现成（sim.py:34-37，DEFAULT_SEED=0，「开箱即确定性」注释原文）；**不存在共享 Generator 对象**——注入链各消费者按 `sim.seed ⊕ 通道名派生私有子流`（spawn/stream 分档），灰度先例即此范式（[实测] simplecore/sensor.py:21 私有 `default_rng(seed)` + :24-25 reset 重播种）。此裁令「公共流只读不调」自动成立（无可调共享对象），艾建流/严断言两侧同源不各建各。reset 语义随灰度先例：子流回初始播种。
 - **X1 首建 act：裁 (a) `act:=ctrl` 预置，限定 ON 态注入链内**。OFF 态执行器无 dyntype 即无 act 状态变量，G0 基线零影响（这条边界写死防误读「预置破关态哈希」）。(a) 与 G4 贴面消沉降坑同族：初始态=静止平衡，用户不见「首 tick 滑入」bug 相。运行改 τ 不重置 act（他 §1.5 已自拆）维持——两决定异曲同工：状态跳变只能来自显式语义。
 - **X4 delay 键名：不锁，维持 R1 误配即 raise**。锁名=granularity 未定期的接口提前承诺（delay_s 连续 vs 传感器 delay_steps 离散未收敛）；V2-b 定稿时一并裁。
 - **track tau=0.08 报备：核准**。car.py 内建指数滞后是模型参数非注入，「关=保留 0.08」的 G0 语义解释成立（其 R3 校验+告警照收）；**补一条**：ON 态 `filter_tau_s` 对 track = **显式覆盖内建值**，覆盖后生效值走 `sim.hw_errors` 回显面（可查可调纪律，学生查到的必须是终值非模板默认）。「三档一个数」产品物料前提（跨引擎同型 FILTEREXACT）认可。
@@ -186,14 +186,14 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 
 措辞原则三条：① **两 surface 两命名不合并**（CarParams.tau=资产物理属性归 .simrec 模型段 / filter_tau_s=平台行为叠加归 hw_errors 段；不改任何现名——改名炸旧文件兼容，拍板⑤禁区）；② **优先级写死**：注入面 > 模型面，仅 ON 态生效；③ **同族自查归苏**：传感器侧 `noise_std_rad` vs 灰度内建 `noise_std`（sensor.py 现成参数）是同一覆盖形态，照 track R3 句式补齐——防艾实现时两通道两种语义。
 
-**③ 的 scope 终裁（苏 v0.4@05700e0 报备跟进）**：语义层同族成立、**域层不成立**（灰度值域 [0,1] 归一化光强，rad 键无承接域）——裁：**`noise_std_rad` 仅适用 rad 域编码器类通道；灰度 `noise_std` 本批维持纯模型面参数不接入 hw_errors**。附由=域诚实（B11 反着打：不给错单位）/本批单档纪律自洽/V2-a 无「运行时改灰度噪声」真需求。路径保留：V2-b 若出灵敏度曲线需求开 **`noise_std_norm` 新键**（[0,1] 域自解释），**绝不复用 `_rad` 扩域**（键名即契约）。附带收编一条平台内 X6 合规先例：灰度 OFF 门控 `sensor.py:31` 在 rng 求值**之前**、0 值零消耗——比乘0旁路干净，艾落码引用面=noise_hook + gray 门控**双先例**。
+**③ 的 scope 终裁（苏 v0.4@05700e0 报备跟进）**：语义层同族成立、**域层不成立**（灰度值域 [0,1] 归一化光强，rad 键无承接域）——裁：**`noise_std_rad` 仅适用 rad 域编码器类通道；灰度 `noise_std` 本批维持纯模型面参数不接入 hw_errors**。附由=域诚实（B11 反着打：不给错单位）/本批单档纪律自洽/V2-a 无「运行时改灰度噪声」真需求。路径保留：V2-b 若出灵敏度曲线需求开 **`noise_std_norm` 新键**（[0,1] 域自解释），**绝不复用 `_rad` 扩域**（键名即契约）。附带收编一条平台内 X6 合规先例：灰度 OFF 门控 `simplecore/sensor.py:31` 在 rng 求值**之前**、0 值零消耗——比乘0旁路干净，艾落码引用面=noise_hook + gray 门控**双先例**。
 
 **FILTEREXACT [来源] CTO 复核（苏 v0.5@dd97313 唯一挂账，当日办结）**：复核源从二手镜像升**一手**——mujoco **4.2.0** 发行包头文件 `include/mujoco/mjtype.h` mjtDyn 注释原文（本机实读 [实测]）：`mjDYN_FILTER // linear filter: da/dt = (u-a)/tau` / `mjDYN_FILTEREXACT // 同式 with exact integration`。结论：两者同一连续 ODE，FILTEREXACT=精确积分；**注（随苏 v0.6 证据分层收紧）**：解析解 `a'=u+(a-u)·exp(-dt/τ)` 与 τ<dt 离散失真属**推导层**（数学推导非官方注释原文），引用强度以此分层为准。苏 §3 选型判据与官方语义对位成立；引用规格建议已 DM 苏（版本钉死 4.2.0，镜像 URL 备查）。
 
 **§8.2 艾落码批口径确认随记 + dyntype 开关=recompile 缺口补裁（艾 DM 反馈）**：
 - 艾三条确认收讫（X2 直贴/G0 顺序闸/范围一行）。其技术备注抓到 §7 真缺口，补两条纪律：
   1. **OFF 态 act 键「整段缺席」为协议措辞**（非 null 非常驻零值），断言写 `"act" not in msg` 禁宽松等价比较——U10 逐字节一致在 act 段的实现形态。
-  2. **`set_hw_errors` 分层修正**：运行时**首设/清除** `filter_tau_s` = dyntype 从无到有/从有到无 = **编译期属性变化 → recompile+按名迁移唯一路径**（backend.py:126，set_gravcomp 同路）；act 无历史可迁，迁移初值=X1 已裁「首建 act:=ctrl 预置」（两裁定咬合点）；纯改值（0.1→0.2）才是「下一 tick 起效」热更。§7 原「下一 tick 生效」措辞对 recompile 类不准确，以此条为准。快照哈希在开关瞬间变化**属预期**（改的是模型非数值），yan C7 断言面拆两条：开→关回 OFF 编译态基线 + recompile 往返迁移报告（act 计数/applied path）可查。
+  2. **`set_hw_errors` 分层修正**：运行时**首设/清除** `filter_tau_s` = dyntype 从无到有/从有到无 = **编译期属性变化 → recompile+按名迁移唯一路径**（mujoco/backend.py:126，set_gravcomp 同路）；act 无历史可迁，迁移初值=X1 已裁「首建 act:=ctrl 预置」（两裁定咬合点）；纯改值（0.1→0.2）才是「下一 tick 起效」热更。§7 原「下一 tick 生效」措辞对 recompile 类不准确，以此条为准。快照哈希在开关瞬间变化**属预期**（改的是模型非数值），yan C7 断言面拆两条：开→关回 OFF 编译态基线 + recompile 往返迁移报告（act 计数/applied path）可查。
 - HW-a 拆单行更新：内核缝三件=①构造期 dyntype 注入+X6 双先例门控 ②set_hw_errors 分层（热改值 vs recompile 开关）③capture/restore act 环+缺席断言。2~2.5 人日不变。
 
 ---
@@ -211,7 +211,7 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 三者共用：①同一展开引擎（编辑态概念，落盘永远是引擎已认识的 plain entities——[实测] 未知 kind 引擎 raise，独立 kind=兼容性地雷，B 案同判）；②同一 params 注记三元组（template_id/slot/part_id）回编辑反构；③艾的 registry fetcher 同一收录管线。**答问题 2：是同源**——PRD 可点破「官方场景包/第三方场景包」复用收录+许可复审流水线，技术上零新机制。
 
 **三处差异必须在拆单写死（否则将来炸）**：
-1. **重名防护**：`_register` 重名必 raise [实测 types.py:255]——同模组重复插入/与既有实体撞名是**常态不是异常**。裁：编辑器插入时按实例前缀 `{instance}_{entity}` 重命名，且**重命名由编辑器唯一执行**（展开时同步修引用面：car.params.track、sensor.owner、gray 绑定链——引用串不改必断）；人手写的 scene JSON 保持原名不动（schema 语义不变）。
+1. **重名防护**：`_register` 重名必 raise [实测 core/types.py:255]——同模组重复插入/与既有实体撞名是**常态不是异常**。裁：编辑器插入时按实例前缀 `{instance}_{entity}` 重命名，且**重命名由编辑器唯一执行**（展开时同步修引用面：car.params.track、sensor.owner、gray 绑定链——引用串不改必断）；人手写的 scene JSON 保持原名不动（schema 语义不变）。
 2. **字段集不同**：module.json 无 base/ctrl_decl，仅 entry/parts/元信息——与 template.json 共 schema 族不同 schema 实例，别硬塞一个文件格式。
 3. **许可面叠加**：场景模组=资产束（内嵌 mesh 逐件许可+模组自身许可），第三方场景包审查负担高于单机器人——收录流水线的复审项要按「束」展开，这是给艾管线的预告非新件。
 
