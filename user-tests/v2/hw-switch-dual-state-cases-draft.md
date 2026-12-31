@@ -159,7 +159,15 @@ D 族同样每条带 OFF 对照 + 同 seed 双跑一致；τ 取两档验证**�
    落码脚本按「G0 段先出数、C/D 段遇 `TypeError: unexpected keyword 'hw_errors'`
    即记 BLOCKED-NOT-IMPLEMENTED 并留原始 traceback」写，不许静默跳过。
 
-## 4. 落地形态（正式化时）
-- 脚本：`user-tests/v2/hw_switch_dual_state.py`（本稿先设计，落码待开关 API 定稿）
-- 证据：`evidence_hwswitch/`，四键 + 每通道逐条 json + 双态差异表 csv
-- 复用：G0 关态基线脚本可并入 `api31_32_33_retest` 同款 Ev 框架（双 SHA 键）
+## 4. 落地形态（进度同步）
+- ~~本稿先设计，落码待开关 API 定稿~~ → 定稿已落（§7①），**落码进行中**：
+- ✅ `user-tests/v2/hw_g0_baseline.py`（G0 三 preset 关态基线首轮 + H0 契约探测 +
+  H1 护栏未建锚）——证据 `user-tests/v2/evidence_hwswitch/`（四键 result_json +
+  manifest + 逐 preset json）；**G0 三链哈希已产出且三次独立进程重跑 ALL-MATCH**，
+  `tested_commit=main tip 2a716a9`，包内容等值锚 `af83bbf..tip` lulusim/ 零差异
+  → **本组哈希即 V1 冻结基线候选，待严国关复核签名冻结**。
+- ⏳ `user-tests/v2/hw_switch_dual_state.py`（C/D/A 族）——代码面 `hw_errors` 三形
+  尚未实现（H0 实测 TypeError），阻塞在实现合入；脚本骨架已按「G0 段先出数、
+  C/D 段未实现记 BLOCKED-NOT-IMPLEMENTED 留 traceback」设计，合入即跑。
+- 证据口径：四键 + 每通道逐条 json + 双态差异表 csv；复用 `api31_32_33_retest`
+  同款 Chk/Ev 框架（双 SHA 键）。
