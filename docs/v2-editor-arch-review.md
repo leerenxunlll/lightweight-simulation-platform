@@ -188,7 +188,7 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 
 **③ 的 scope 终裁（苏 v0.4@05700e0 报备跟进）**：语义层同族成立、**域层不成立**（灰度值域 [0,1] 归一化光强，rad 键无承接域）——裁：**`noise_std_rad` 仅适用 rad 域编码器类通道；灰度 `noise_std` 本批维持纯模型面参数不接入 hw_errors**。附由=域诚实（B11 反着打：不给错单位）/本批单档纪律自洽/V2-a 无「运行时改灰度噪声」真需求。路径保留：V2-b 若出灵敏度曲线需求开 **`noise_std_norm` 新键**（[0,1] 域自解释），**绝不复用 `_rad` 扩域**（键名即契约）。附带收编一条平台内 X6 合规先例：灰度 OFF 门控 `sensor.py:31` 在 rng 求值**之前**、0 值零消耗——比乘0旁路干净，艾落码引用面=noise_hook + gray 门控**双先例**。
 
-**FILTEREXACT [来源] CTO 复核（苏 v0.5@dd97313 唯一挂账，当日办结）**：复核源从二手镜像升**一手**——mujoco **4.2.0** 发行包头文件 `include/mujoco/mjtype.h` mjtDyn 注释原文（本机实读 [实测]）：`mjDYN_FILTER // linear filter: da/dt = (u-a)/tau` / `mjDYN_FILTEREXACT // 同式 with exact integration`。结论：两者同一连续 ODE，FILTEREXACT=精确积分（分段常值 ctrl 解析解 `a'=u+(a-u)·exp(-dt/τ)`），苏 §3 选型判据与官方语义对位成立；引用规格建议已 DM 苏（版本钉死 4.2.0，镜像 URL 备查）。
+**FILTEREXACT [来源] CTO 复核（苏 v0.5@dd97313 唯一挂账，当日办结）**：复核源从二手镜像升**一手**——mujoco **4.2.0** 发行包头文件 `include/mujoco/mjtype.h` mjtDyn 注释原文（本机实读 [实测]）：`mjDYN_FILTER // linear filter: da/dt = (u-a)/tau` / `mjDYN_FILTEREXACT // 同式 with exact integration`。结论：两者同一连续 ODE，FILTEREXACT=精确积分；**注（随苏 v0.6 证据分层收紧）**：解析解 `a'=u+(a-u)·exp(-dt/τ)` 与 τ<dt 离散失真属**推导层**（数学推导非官方注释原文），引用强度以此分层为准。苏 §3 选型判据与官方语义对位成立；引用规格建议已 DM 苏（版本钉死 4.2.0，镜像 URL 备查）。
 
 ---
 
