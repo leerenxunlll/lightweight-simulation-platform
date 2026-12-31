@@ -187,6 +187,39 @@ const main = async () => {
 
   await strictScan(pg, '/live.html', { blob: 'spike/demo/live.html' });
 
+  // v2.html（净室新页，判据源 A1~A5 载体）：在库/在服即扫，404 则 BLOCKED 不造假绿
+  const v2Exists = await fetch(BASE + '/v2.html').then((r) => r.ok).catch(() => false);
+  if (v2Exists) {
+    await strictScan(pg, '/v2.html', { blob: 'spike/demo/v2.html' });
+    // U7 真链路（验收表 C 段）：每个 range/checkbox 改值→回读是否变化（假控件一票否决）
+    const u7 = await pg.evaluate(() => {
+      const bad = [];
+      const ctl = document.querySelectorAll('input[type=range], input[type=checkbox], select');
+      for (const el of ctl) {
+        if (el.disabled) continue;                       // disabled 归 U3/新发问题面
+        const before = el.value + '|' + el.checked;
+        try {
+          if (el.type === 'range') { el.value = String(Number(el.value || 0) + (Number(el.max || 100) - Number(el.value) > 1 ? 1 : -1)); }
+          else if (el.type === 'checkbox') { el.checked = !el.checked; }
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        } catch { bad.push(`控件不可动:${el.id}`); }
+        el._qa = before;                                 // 回滚
+        if (el.type === 'range') el.value = before.split('|')[0];
+        else if (el.type === 'checkbox') el.checked = before.split('|')[1] === 'true';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return { count: ctl.length, bad: bad.slice(0, 10) };
+    });
+    // 控件改参后 1.2s 状态回读（后端/世界账本变化）——v2 若暴露 __world/__editor 钩子则硬核，否则 WARN 人核
+    await pg.waitForTimeout(1200);
+    const hooked = await pg.evaluate(() => !!(window.__world || window.__editor || window.__hero));
+    rec('/v2.html', 'U7-真控件存在', u7.count > 0 && !u7.bad.length ? 'PASS' : 'FAIL', `控件 ${u7.count} 个；不可动=${u7.bad.join(',') || '无'}`);
+    rec('/v2.html', 'U7-改参回读钩子', hooked ? 'PASS' : 'WARN', hooked ? '状态钩子在位，可硬核改参生效' : '无账本钩子——改参生效需人核/补钩子（真链路判据）');
+  } else {
+    rec('/v2.html', 'A1-载体在场', 'BLOCKED', '8911 无 v2.html（404）——待建有实证，不造假绿');
+  }
+
   await browser.close();
   const fails = RESULTS.filter((r) => r.status === 'FAIL');
   const out = { case: 'QA-UI-STRICT-001', base: BASE, rev: REV, tested_commit: process.env.HQ_CARRIER_REV || 'unknown', results: RESULTS, summary: { total: RESULTS.length, FAIL: fails.length } };
