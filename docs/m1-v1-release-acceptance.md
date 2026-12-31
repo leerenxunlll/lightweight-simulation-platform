@@ -231,3 +231,11 @@ quad 合入 main 后按字面跑 quickstart 块3，报错性质从占位期 Attr
 证据：`tests/m1/evidence_qa/F01-wheel/`（result_json.json 7 checks + run.log，断言落头）；执行器 `tests/m1/qa_f01_wheel_runner.py` 收编可复跑。与钱端方 tag 后对表凭证互认归档（两条线各证各的：他 §1/§2/§3 逐字对表+我五段判据全核）。
 
 **门禁联动**：F-01 通过 → V1 已知限制清单无新增；tag 后质量闭环剩 D-04 夜采翻转与 v1.8 落笔两项，均不挡已发布形态。
+
+## §14.1 与钱端方 tag 后复核互认归档（2026-12-31，QA-F01-CROSSCHECK-001）
+
+钱端方按「tag 后互不等待」协议回传其客户视角复核原始数据（其侧 stdout 未入库，按 §0.1 S1 记口头凭证+我方独立重合实证）。我方独立核验三点（`tests/m1/evidence_qa/F01-wheel/CROSSCHECK_QDF.json`）：
+
+1. **包内容核数逐项吻合**：我方 tag clone 构建 wheel 独立复测 20,128,410B / 226 members / **examples 条目 0** / quad_platform.xml+tasks/quad.py 在包内——与其报数全中；重合面另含 §3 块2 逐字（pos 1.004/err 0.42cm）与装包断言（site-packages/0.1.0b0）。其遮蔽活案例自证（clone 内 quad_hover `__file__` 落源码树→作废重跑中立目录版）即 F-01 加严判据的实战首用，判据有效性获第三方印证。
+2. **载体态纠偏两条（S4 执行）**：其提及的 161cc5e（examples 加注裁定 a）实测在 **origin/dev/xu-qingchu**、H3 ENOENT 修复+回归断言（180e736）实测仅在 **origin/dev/qian-duanfang**，**均未合 main**——本报告与 runner 暂不引用，待合 main 后由 #48（tag 后客户视角正式复核）直接引用；「REAL_WS 45/45 开发态 vs wheel 客户态」两条线分账声明合规。
+3. **互认结论**：F-01 wheel 面**双线互认成立**（两独立检出、两独立 venv、两条执行链，客户工作流与包核数逐位一致）。ENOENT 坑（纯 pip 客户起服姿势）属 V1.1 观察项不追改 V1 tag。
