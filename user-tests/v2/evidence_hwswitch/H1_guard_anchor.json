@@ -1,0 +1,15 @@
+{
+  "tested_commit": "2a716a9d1accff815564f30ddafd6def828c5a57",
+  "facts": {
+    "unknown_key": "TypeError (hw_errors kw 本身不存在): Sim.__init__() got an unexpected keyword argument 'hw_errors'",
+    "track_tau_probe": {
+      "note": "car.py 内建一阶 tau（V2-FILTER-PARAMS-001 §1.2 track 陷阱）",
+      "qpos_after20": [
+        0.001144,
+        -2e-06,
+        -0.004086
+      ]
+    }
+  },
+  "purpose": "V2 实现合入后复跑，R1/R3/V4 应翻转为显式 raise/告警"
+}

@@ -1,6 +1,6 @@
 {
-  "commit_sha": "ed2f83d93a983e19dee9c2d7c6dd58ff431e39d5",
-  "tested_commit": "65aad799622b8197702a9dfa52f4b52941fe8265",
+  "commit_sha": "8f93aea1a06d12e43d189968e228040671b8bcd7",
+  "tested_commit": "2a716a9d1accff815564f30ddafd6def828c5a57",
   "env": {
     "python": "3.13.14",
     "mujoco": "4.2.0",

@@ -2,8 +2,8 @@
   "evidence_set": "QA-V2-HWSWITCH-G0-001",
   "created": "2026-12-31",
   "author": "yan-api（外部参赛学生身份，用户侧脚本）",
-  "commit_sha": "ed2f83d93a983e19dee9c2d7c6dd58ff431e39d5",
-  "tested_commit": "65aad799622b8197702a9dfa52f4b52941fe8265",
+  "commit_sha": "8f93aea1a06d12e43d189968e228040671b8bcd7",
+  "tested_commit": "2a716a9d1accff815564f30ddafd6def828c5a57",
   "env": {
     "python": "3.13.14",
     "mujoco": "4.2.0",
@@ -11,7 +11,7 @@
     "lulusim_root": "C:/Users/XUN/WorkBuddy/2026-12-29-18-08-13"
   },
   "criteria": "QA-M1-LIB-001 M1L-G-03 + ARCH-V2-REVIEW cbe900f §7①③（hw_errors 三形 / G0⇄X6 对偶）",
-  "anchor_note": "tested_commit=65aad79(main tip)。lulusim/ 包代码经 git diff 核实与 tag lulusim-v0.1.0-beta(af83bbf) 起至 tip 零差异 → 本 G0 哈希同时即 V1 冻结基线，后续 tag 若动 lulusim/ 需另立锚",
+  "anchor_note": "tested_commit=main tip 2a716a9（三次独立进程重跑 hash_chain 不变）。git diff lulusim-v0.1.0-beta(af83bbf)..tip -- lulusim/ 为空 → 本 G0 三链哈希同时即 V1 冻结基线（包内容等值锚，非提交等值锚）；后续任何动 lulusim/ 的合入使本锚失效，需另立。",
   "g0_hashes": {
     "G0-so101": {
       "hash_chain": "d67b1fdba7b01b44577644da34f056d562625eed9206ae8d8a49f2d52adc2985",
@@ -73,6 +73,8 @@
     "G0_so101.json": "8e002e3d3fa5d0d8218dd11032ee4842d8bd91c1a222e0bf7760ba6b4d0de492",
     "G0_track.json": "a78f47aa9a39c3775b883179e30d6bb6e10fcd20d9aebb5be2f480d2180fda69",
     "H0_contract.json": "321392de110fc5829e283da881830187bf05d90854c6e8ea5b728601f229eae0",
-    "result_json.json": "f757a328f27557e46f36a396ed28709f435a654ae766bfd8c3a2d804e0f4eaa6"
-  }
+    "H1_guard_anchor.json": "bba015163d972ed366cab45d579c9f58d823de63055f848db441db0388fa261e",
+    "result_json.json": "c29b293426e7cc1099ab6f6db9aa3b1cd39f3d45e58384fd19ac58ead44ce490"
+  },
+  "h1_guard_anchor": "H1_guard_anchor.json（unknown_key 现仅 TypeError kw 不存在；V2 落地后应翻转为 NameNotFoundError 带 available——苏 §4 R1）"
 }
