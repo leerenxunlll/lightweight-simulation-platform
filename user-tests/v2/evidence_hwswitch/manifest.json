@@ -76,5 +76,7 @@
     "H1_guard_anchor.json": "bba015163d972ed366cab45d579c9f58d823de63055f848db441db0388fa261e",
     "result_json.json": "c29b293426e7cc1099ab6f6db9aa3b1cd39f3d45e58384fd19ac58ead44ce490"
   },
-  "h1_guard_anchor": "H1_guard_anchor.json（unknown_key 现仅 TypeError kw 不存在；V2 落地后应翻转为 NameNotFoundError 带 available——苏 §4 R1）"
+  "h1_guard_anchor": "H1_guard_anchor.json（unknown_key 现仅 TypeError kw 不存在；V2 落地后应翻转为 NameNotFoundError 带 available——苏 §4 R1）",
+  "baseline_registration": "team-lead 16:26 批核（本消息链）：本组三 preset 链式哈希正式登记为 V1 冻结基线候选；复核签名挂 yan-guoguan-2（已转单）。锚口径：tested_commit=2a716a9，af83bbf..tip lulusim/ 零差异（包内容等值）。",
+  "next_trigger": "唯一硬阻塞=hw_errors 三形实现合入 main（苏参数面 5474941 已定稿、艾内核落地单待出）；合入即跑 C/D/A 族 hw_switch_dual_state.py，并复跑 H1 对照翻转"
 }
