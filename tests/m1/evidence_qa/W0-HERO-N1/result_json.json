@@ -1,0 +1,63 @@
+{
+ "id": "QA-W0-HERO-001-N1",
+ "plan": "N1 专件 v1.0（许清楚改写裁定，main@8a1dd05 入册；原「未选进入」无宿主改测不可用态兜底）",
+ "tested_commit": "fc635d9 (dev 态交付件已合 main@b8d…，本轮跑 qa-w0-hero 检出树；S4：以 main 合入态为准见 runner_note)",
+ "runner_note": "场景=serve@8913 无 --with-live + LIVE_PRESETS 死端口(9701-9703)→注册表全灭；页面资产=fc635d9 检出树；pw=C:\\Users\\XUN\\WorkBuddy\\_gao_main_check\\spike\\asset-convert\\test\\node_modules\\playwright-core\\index.js",
+ "env": {
+  "url": "http://127.0.0.1:8913/hero.html",
+  "node": "v22.23.4",
+  "headless": "Edge d3d11/swiftshader"
+ },
+ "total": 8,
+ "pass": 8,
+ "fail": 0,
+ "verdict": "PASS（N1 改写判据全过：不可用态兜住）",
+ "checks": [
+  {
+   "name": "N1-0a 场景构造成立：注册表三 preset 全 running=false",
+   "pass": true,
+   "detail": "[{\"preset\":\"so101\",\"running\":false},{\"preset\":\"track\",\"running\":false},{\"preset\":\"quad\",\"running\":false}]"
+  },
+  {
+   "name": "N1-0b 五卡渲染且占位卡带「演示待接入」类角标",
+   "pass": true,
+   "detail": "{\"n\":5,\"badge\":\"资产收录中\"}"
+  },
+  {
+   "name": "N1-1a 占位卡点后进可交互世界（state=world, mode=offline, seq>0）",
+   "pass": true,
+   "detail": "{\"mode\":\"offline\",\"state\":\"world\",\"selected\":\"rebot\",\"seq\":51,\"errors\":[],\"frames\":248,\"rebuilds\":1,\"hudMode\":\"离线结构演示（英雄待接入）\",\"errLine\":\"\"}"
+  },
+  {
+   "name": "N1-1b 非白屏（视口有渲染帧）且 HUD 如实标注离线",
+   "pass": true,
+   "detail": "{\"frames\":248,\"hudMode\":\"离线结构演示（英雄待接入）\"}"
+  },
+  {
+   "name": "N1-1c 无报错面（errors=0、errLine 空、0 pageerror）",
+   "pass": true,
+   "detail": "{\"errors\":[],\"errLine\":\"\",\"pageErrors\":[]}"
+  },
+  {
+   "name": "N1-2a live 卡在后端未起时降级离线合成（mode=offline, seq>0, errors=0）",
+   "pass": true,
+   "detail": "{\"mode\":\"offline\",\"state\":\"world\",\"selected\":\"so101\",\"seq\":109,\"errors\":[],\"frames\":488,\"rebuilds\":2,\"hudMode\":\"离线结构（live 未起，后端在就能真流）\",\"errLine\":\"\"}"
+  },
+  {
+   "name": "N1-2b 降级态仍可交互（换装按钮回大厅生效，非死屏冻结）",
+   "pass": true,
+   "detail": "{\"swapOk\":true,\"state\":\"lobby\"}"
+  },
+  {
+   "name": "N1-3 离线合成态场地层同在场（锚名查回 uuid==钩子记录值，双模同世界结构）",
+   "pass": true,
+   "detail": "{\"found\":true,\"uuid\":\"ed263f3f-b9e3-4ede-9144-5a6a4c8ff0b6\",\"hookUuid\":\"ed263f3f-b9e3-4ede-9144-5a6a4c8ff0b6\",\"children\":8}"
+  }
+ ],
+ "pageerrors_raw": [],
+ "term_note": {
+  "hit": true,
+  "hud_text": "离线结构演示（英雄待接入）",
+  "finding": "占位卡离线态 HUD 含禁字（hero.html L465 Rebot 分支条件动态串）=清洗清单第 11 处；主案 N4 基线扫描在流程末尾、该态早已离开 → 时序盲区实证。对策：N4 门禁扫描须挂状态转换点（每次进世界后复扫），改样批执行器升级 v1.1 落实。"
+ }
+}

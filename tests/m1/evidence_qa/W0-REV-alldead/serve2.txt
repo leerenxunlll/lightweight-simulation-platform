@@ -1,0 +1,2 @@
+演示服务：http://127.0.0.1:8915/
+  GLB 目录：C:\Users\XUN\WorkBuddy\_gao_main_check\spike\asset-convert\out_so101\glb  → OK（17 个）
