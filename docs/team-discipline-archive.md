@@ -84,9 +84,13 @@ needle_buggy not in doc              # True → 假绿 PASS，未测到残留
 **正文**：凡引用代码锚点（结对启单/评审稿/判据单的 文件:行号），落笔前**三查**：
 1. **查身位**——被引 commit 是否真在你声称的分支态：`git merge-base --is-ancestor <sha> <ref>`（本件条二验身三要素同款）。
 2. **查在场**——被引文件在该 ref 面是否存在：`git ls-tree <ref> <path>`（防空窗引用，如 5634594 未合时的 ac_h1_anchor.py）。
-3. **查全路径**——一律写 `包名/文件.py:行`，禁裸文件名（本项目 mujoco/simplecore 两包各有 backend.py，同名歧义实坑）；行号随码贴 grep 原文行，不手抄。
+3. **查全路径**——一律写**可定位全路径（含中间目录）**：`lulusim/backends/simplecore/sensor.py:31`；禁裸文件名**也禁半截路径**——实测反例 [实测 ls-tree main]：`backend.py`×2（mujoco/simplecore 两包）、`sensor.py`×2（lulusim/backends/simplecore/ 与 spike/simplecore/simplecore/ 套娃旧版），「simplecore/sensor.py」半截写法两候选皆中=仍歧义（CTO 4275602 修档即犯此，3733c24 补全）；行号随码贴 grep 原文行，不手抄。**终极形态（艾定稿/苏「引用即实测」）**：引用写成可复制命令（`git show <ref>:<全路径> | sed -n 'Np'`），不写成文件:行裸引。
 
-**当夜四例三型实录（引用面失真家族，2026-12-31）**：stale 分支态×2（高 is-ancestor 踩未刷新 main；苏 d285a9b NOT-in-main 写作 main 线——同型复发）｜文件级空窗×1（取数口首发引用，已按两栏+重锚规范修）｜**同名文件路径歧义×1**（艾核苏 noise_hook「:12 偏」误归因 stale，实为 simplecore/backend.py:12 逐字命中、锚点包未写包名——艾 DM 面即时自纠，其认账时我方已 grep 背书 [实测]）。病灶方含我方：评审稿 167 行「backend.py:12/18」裸引混两包，4275602 全量补包名 11 处（兑现「随下次动笔补全」自诺）。
+**当夜五例三型实录（引用面失真家族，当事人全熟人，艾定稿账目 [实测]）**：
+- **型① stale 分支态×2**：高 is-ancestor 踩未刷新 main（被队首纠，68b442c 自我应用实录）；苏把 dev 头 d285a9b 写成「main@…之后线」（艾当场钉，苏 fetch 复现 NOT-in-main 认账——同型复发）。
+- **型② 文件级空窗×1**：5634594 未合时取数口引用扑空（艾预警→ca5ad00 两栏重锚闭环，现作正面教材）。
+- **型③ 同名路径歧义×2**：苏引 simplecore/backend.py:12 艾拿 mujoco 侧对出错判「旧版行距」（艾 DM 自纠为准，初条不引——自纠链完整）；高 4275602 修档用半截路径「simplecore/sensor.py」两候选皆中未彻底，艾五例账击中→3733c24 补全（**修档者自犯修档病，当夜第二例**）。
+判据源注：我方评审稿 line 167「backend.py:12/18」裸引混两包为型③病灶起点，已修。
 
 **结对启单标准件姿势**（艾建议采纳）：锚点包交付时引用一律三查后落笔，行号旁贴 grep 原文串，接收方免复核歧义。
 
