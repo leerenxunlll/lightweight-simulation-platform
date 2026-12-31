@@ -1,17 +1,15 @@
 # V2-a 电机动态注入（filter 单档）参数面设计草案
 
-- 编号：V2-FILTER-PARAMS-001 **v0.7** · 编制：苏算子（算法优化）· 2026-12-31
-  （v0.7 变更：**引用规格归一化，裁定语义零改动**——①全部裸引用改「包全路径:行」
-  （同名文件跨包陷阱：main 面实测 backend.py×2、sensor.py×3、car.py×2，spike
-  套娃副本行号相近——艾皮安「引用即实测」纪律落地）；②**自纠一处引用错**：
-  R4 原引 `types.py:119` 系行号漂移（现文该行为 size 校验 raise 段），灰度排
-  params 文档行实测 `lulusim/core/types.py:160`、`mount_sensor` 定义 :411；
-  ③新增 §1.6「引用即实测」纪律 + 艾备工探针实测对位（X6 双先例可观测字段面、
-  MjSpec 无 from_model → OFF→ON 首设必 recompile，反证 X6 必然性）。
-  v0.6：§3 来源升级一手（mjtype.h 4.2.0 三方实证）；v0.5：R4 scope 定稿
-  （CTO 准倾向，rad 键不扩灰度）；v0.4：X2 契约措辞引注 + X3 同族自查落 R4；
-  v0.3：CTO §8 三裁 ebe3794 全落。v0.2~v0.6 均已合 main（tip 79d517f 线，
-  is-ancestor 实测））
+- 编号：V2-FILTER-PARAMS-001 **v0.8** · 编制：苏算子（算法优化）· 2026-12-31
+  （v0.8 变更：**§1.6 判例补硬——「复制体吞锚」**，艾皮安指出 car.py 原文锚可被
+  复制体击穿，我实证后**升格**：两份 car.py 是 `git diff --no-index` **全文件
+  逐字节恒等**（不止窗口相同），而 sensor.py 两份同文不同行号（生产 :31 vs
+  spike :26）——两文件失效形态不同 ⇒ 原文锚是否失效取决于复制程度、**不可依赖**，
+  普适手段只有全路径先行；新增 spike 套娃区引用标注纪律。裁定语义零改动。
+  v0.7：引用规格归一化（全路径:行+原文锚）+自纠 types/sim 两处漂移+§1.6 初立；
+  v0.6：§3 来源升级一手（mjtype.h 4.2.0 三方实证）；v0.5：R4 scope 定稿；
+  v0.4：X2 契约措辞引注+R4；v0.3：CTO §8 三裁落稿。v0.2~v0.6 已 IN-MAIN
+  （is-ancestor 实测）；v0.7/v0.8 在 dev 待合）
 - 依据：小王 16:25 开工令（拟真一链，出口 1/9）；CTO 裁定 48be7c4 / 819c619
   （**本批只做 filter 单档**，delay 变长历史缓冲拆 V2-b 单评）与 **§7 三裁
   cbe900f（已合 main 00ba5b0）**、**§8 三裁 ebe3794（评审稿，dev/gao-jianyuan
@@ -154,20 +152,33 @@ C1 照样绿但语义分叉」被**结构本身**封死。约束据此收敛为�
   **lulusim/backends/simplecore/sensor.py:31** `if noise_std > 0.0` 门控在 rng 求值
   **之前**，0 值时子流一次都不消耗，比「乘 0 旁路」干净一档，艾落码可直接引用。
 
-### 1.6 引用即实测（v0.7 新增，结对线「名字/最新≠落点」判例落地）
+### 1.6 引用即实测（v0.7 初立、v0.8 判例补硬，结对线「名字/最新≠落点」判例落地）
 
-本稿引用面经艾皮安/苏算子双向踩坑后归一为两条硬规则，后续 HW-a 对账引用同口径：
-1. **文件引用必带包全路径**——main 面实测同名文件：`backend.py`×2
-   （lulusim/backends/{mujoco,simplecore}/）、`sensor.py`×3（另
-   spike/simplecore/simplecore/ 套娃旧版）、`car.py`×2（**spike 副本 :66-67
-   与生产件行号完全相同**，裸引 `car.py:67` 两份都能命中——纯巧合型暗雷）。
+本稿引用面经艾皮安/苏算子双向踩坑后归一为三条硬规则，后续 HW-a 对账引用同口径：
+1. **文件引用必带包全路径，且全路径是唯一普适手段**——main 面实测同名文件：
+   `backend.py`×2（lulusim/backends/{mujoco,simplecore}/）、`sensor.py`×3（另
+   spike/simplecore/simplecore/ 套娃旧版）、`car.py`×2。两对 car.py 经
+   [实测·v0.8] `git diff --no-index --stat` 空输出 = **整文件逐字节恒等**；
+   sensor.py 两份则同文不同行（`if self.noise_std > 0.0:` 生产件命中 :31、
+   spike 命中 :26）。
 2. **分支态引用必过 is-ancestor**——本链实例：我曾把 dev 头 d285a9b 当
    main 线写进开工基线（艾拍桩认账），v0.2~v0.6 合入状态也以
    `git merge-base --is-ancestor` 实测为准非账面记忆。
+3. **原文锚有已知失效形态——复制体吞锚（v0.8，艾发现+我实证升格）**：
+   「被引原文」治行号漂移的前提是**仓库内无逐字复制体**；car.py 整文件恒等 ⇒
+   行号+原文**双双命中两份**，锚彻底失效。而 sensor.py 形态（同文不同行）下
+   「行号+原文」组合仍可区分——即**原文锚是否被击穿取决于复制程度，属不可
+   依赖属性**。结论修正：三手段各管一维、不可互相替代——**空间歧义（多份同名）
+   只有全路径能治；时间漂移（文件改版）靠原文锚+grep 重定位；分支态伪装靠
+   is-ancestor**。裸引一律违规，无论带不带原文。
+**spike 套娃区标注纪律（v0.8 新增，采艾姿势并加严）**：引用 `spike/` 下旧版
+副本一律标注 `[spike-旧版副本，非生产面]`，从源头不入候选集；本稿生产面引用
+（car.py/sensor.py/backend.py 等）已全量带 lulusim/ 全路径。
 **自纠记录（引用者本人也会漂）**：v0.4 写 R4 时 `types.py:119`（params 段）与
 v0.3 写 §7 X5 时 `sim.py:34-37` 均为落稿时点行号，现文实测分别漂至 :160 与
-:21/:37——**行号是易腐品，原文字符串才是不腐锚**：引用时同时带行号+被引原文，
-复核人 grep 原文重定位，行号失效不致语义失效。
+:21/:37——**行号是易腐品，原文字符串是不腐锚（限定见第 3 条：锚有失效形态，
+全路径先行）**：引用时同时带行号+被引原文，复核人 grep 原文重定位，
+行号失效不致语义失效。
 **艾备工探针实测对位（随码 [实测]，本稿判据获字段级可观测量）**：
 ①OFF 态裸 model `na=0`、`actuator_actadr` 全 −1、dyntype 全 0——「注入链整段
 不存在」在 model 面直接可检（V5 dump 三段取数口即此）；②ON 态
@@ -184,7 +195,7 @@ OFF→ON 首设必走 recompile（构建期 OFF 链不存在、无「预编译�
 |---|---|---|---|---|
 | 臂 so101 | mujoco / 0.005 | 6×`position sts3215`（shoulder_pan…gripper，xml:259-264） | `_build_spec` 遍历 actuator：`a.dyntype=FILTEREXACT; a.dynprm[0]=τ`（与 quad t1..t4 同缝，艾 A.2 探针 E2 全链路已通） | 6 |
 | 机 quad | mujoco / 0.002 | 4×`motor t1..t4`，ctrlrange 0..6 N（xml:71-74） | 同上。clip 顺序：QuadController 写侧限幅在前、引擎 filter 在后（原生行为，本稿不重定义） | 4 |
-| 车 track | simplecore / 0.005 | 差速轮对 `wl/wr`，**内建一阶项 `a=1−exp(−dt/tau)`，tau 默认 0.08**（lulusim/backends/simplecore/car.py:22,66-67；⚠ spike/simplecore/simplecore/car.py:66-67 同名副本行号相同，勿混引，§1.6） | 注入语义=**override 内建 tau**（hw_errors 值**显式覆盖** `CarParams.tau`，非叠加；None 保留 0.08；生效终值走 `sim.hw_errors` 回显，§8④）。不做二阶级联：级联改变物理阶次、且「卖多大滞后」本就该是一个数 | —（无 na 概念） |
+| 车 track | simplecore / 0.005 | 差速轮对 `wl/wr`，**内建一阶项 `a=1−exp(−dt/tau)`，tau 默认 0.08**（lulusim/backends/simplecore/car.py:22,66-67；⚠ spike/simplecore/simplecore/car.py 为**整文件逐字节恒等的旧版副本**[spike-旧版副本，非生产面]（v0.8 实测 `git diff --no-index` 空），裸引行号+原文双命中，全路径先行，§1.6） | 注入语义=**override 内建 tau**（hw_errors 值**显式覆盖** `CarParams.tau`，非叠加；None 保留 0.08；生效终值走 `sim.hw_errors` 回显，§8④）。不做二阶级联：级联改变物理阶次、且「卖多大滞后」本就该是一个数 | —（无 na 概念） |
 
 track 取 override 而非级联的补充理由 [推断]：内建 0.08 与注入值级联后系统等效
 双极点，「τ 是几」变成不可读，profile 物料没法给单一承诺数；override 保持
