@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -23,6 +24,25 @@ fs.mkdirSync(OUT, { recursive: true });
 // 运行态扫描的违禁词：拆拼构造，脚本自身不被静态 grep 误判为残留
 const BAD_WORD = '英' + '雄';
 
+// G0 双保险（严过关 N4s v2 同构，升级 d73aec2 单层探针）——破「needle 自构探针必中」
+// 自证循环，三层各自能独立红：
+// ①词形层 G0a：needle 以 git 独立源（洗前一期 hero.html@daed02d，IN-MAIN）计数交叉，
+//   0 即词形错当场红（基线=31，与严 e5d2783 同值实测吻合）；
+// ②样本层 G0b：探针注入文本 = 独立源**真实含词行**（运行时读取，不进本脚本源码——零
+//   老称字面纪律冲突），断言样本===该 git 行本身；
+// ③活性层 G0：探针走与页面完全相同的扫描路径，命中=通道活着。**词形错→独立源取不到
+//   行→探针文本空→不命中→G0 也红**（证伪注入实测：'英极' 让三层齐红，非摆设）。
+// git 不可用（脚本单拷运行）→ 降级回自构样本，G0a 如实打 NOTE 缺位，活性层仍保。
+let cleanSrc = null, wordLine = '', wordCount = -1;
+try {
+  cleanSrc = execSync('git show daed02d:spike/demo/hero.html',
+    { cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'),
+      encoding: 'utf8', maxBuffer: 16 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
+  wordCount = cleanSrc.split(BAD_WORD).length - 1;
+  wordLine = (cleanSrc.split(/\r?\n/).find((l) => l.includes(BAD_WORD)) || '').trim();
+} catch { /* 无 git 环境：below 走降级 */ }
+const probeSample = cleanSrc === null ? `探针${BAD_WORD}对照(自构降级)` : wordLine;
+
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => {
   if (cond) { pass++; console.log(`  ✔ ${name}`); }
@@ -32,12 +52,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 严过关 W0-N4 门禁同款扫描：运行态 DOM（文本节点 + aria-label/title/placeholder +
 // document.title），SCRIPT/STYLE 排除——静态 grep 会漏动态 textContent 写入（#wcEnt 一族）。
-// 阳性对照（严过关 0-A' 批加固建议 W0-N4s）：扫前先注入一个含违禁词的隐藏探针，
-// 本轮结果 ≥1 才承认 needle 有效——堵死「匹配串本身错→负向断言永真」的假绿族。
-const scanDom = (pg) => pg.evaluate(async (word) => {
+// 探针文本=外部注入的**独立源含词行**（probeSample 默认，非 ${word} 自构）：扫描通道死
+// 则不命中；词形错则样本行取空（见上方三层构造）——「扫描器活性+词形正确」双保险。
+const scanDom = (pg, sample) => pg.evaluate(async ({ word, probeText }) => {
   const probe = document.createElement('div');
   probe.id = '__needle_probe__'; probe.style.display = 'none';
-  probe.textContent = `探针${word}对照`;
+  probe.textContent = probeText;
   document.body.appendChild(probe);
   const bad = [];
   const scan = (label, txt) => { if (txt && String(txt).includes(word)) bad.push(`${label}: ${String(txt).slice(0, 40)}`); };
@@ -49,7 +69,7 @@ const scanDom = (pg) => pg.evaluate(async (word) => {
   }
   probe.remove();
   return { bad, probeHit: bad.some((b) => b.includes('__needle_probe__')) };
-}, BAD_WORD);
+}, { word: BAD_WORD, probeText: sample ?? probeSample });
 
 const browser = await chromium.launch({
   executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -194,8 +214,16 @@ ok('F3 无协议错误', F.errors.length === 0, JSON.stringify(F.errors));
 await page.screenshot({ path: path.join(OUT, 'hero-05-quad-keyboard.png') });
 
 console.log(`== G. 运行态 DOM 零「${BAD_WORD}」残留（严过关 10 处口径：文本节点+aria/title/placeholder+title）==`);
+// 三层自证（严 N4s v2 同构，各层可独立红；证伪注入 '英极' 实测三层齐红）：
+// G0a 词形层 → G0b 样本层 → G0 活性层，全过之后 G1 的「=0」才不是永真。
+ok('G0a 词形交叉：独立源（git daed02d 洗前 hero.html）needle 计数>0（非自构自证）',
+  wordCount > 0 || cleanSrc === null,
+  cleanSrc === null ? 'NOTE: git 不可用，词形层缺位（已降级自构样本）' : `count=${wordCount}（基线 31）`);
+ok('G0b 探针样本非自构：注入文本===独立源真实含词行',
+  cleanSrc === null ? true : (probeSample.length > 0 && probeSample === wordLine && probeSample.includes(BAD_WORD)),
+  `样本=${JSON.stringify(probeSample.slice(0, 26))}`);
 const gScan = await scanDom(page);
-ok('G0 阳性对照：探针命中（needle 有效，负向断言不是永真）', gScan.probeHit === true);
+ok('G0 活性交叉：探针经同款扫描路径命中（扫描通道活着，负向断言不是永真）', gScan.probeHit === true);
 const gDirty = gScan.bad.filter((b) => !b.includes('__needle_probe__'));
 ok('G1 主页面运行态 DOM 违禁词=0（探针除外）', gDirty.length === 0, gDirty.slice(0, 4).join(' ⏎ '));
 const gDom = await page.evaluate(() => ({
