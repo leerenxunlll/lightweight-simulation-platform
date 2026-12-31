@@ -1,13 +1,17 @@
 # V2-a 电机动态注入（filter 单档）参数面设计草案
 
-- 编号：V2-FILTER-PARAMS-001 **v0.6** · 编制：苏算子（算法优化）· 2026-12-31
-  （v0.6 变更：**§3 [来源] 升级二手镜像→一手**——CTO 复核+本机实证：MuJoCo
-  **4.2.0 发行头文件 mjtype.h:270-271** mjtDyn 枚举官方注释（一手，装机包实读，
-  路径 site-packages/mujoco/include/mujoco/mjtype.h），FILTEREXACT=同式精确积分、
-  FILTER 为离散近似（τ<dt 边界失真）——§3 选型判据获一手源背书，本稿**零挂账**。
-  v0.5：R4 scope 定稿（CTO 准倾向，rad 键不扩灰度）；v0.4：X2 契约措辞引注
-  + X3 同族自查落 R4；v0.3：CTO §8 三裁 ebe3794 全落。v0.2/v0.3 已合 main
-  （54d173b / d25b5ce））
+- 编号：V2-FILTER-PARAMS-001 **v0.7** · 编制：苏算子（算法优化）· 2026-12-31
+  （v0.7 变更：**引用规格归一化，裁定语义零改动**——①全部裸引用改「包全路径:行」
+  （同名文件跨包陷阱：main 面实测 backend.py×2、sensor.py×3、car.py×2，spike
+  套娃副本行号相近——艾皮安「引用即实测」纪律落地）；②**自纠一处引用错**：
+  R4 原引 `types.py:119` 系行号漂移（现文该行为 size 校验 raise 段），灰度排
+  params 文档行实测 `lulusim/core/types.py:160`、`mount_sensor` 定义 :411；
+  ③新增 §1.6「引用即实测」纪律 + 艾备工探针实测对位（X6 双先例可观测字段面、
+  MjSpec 无 from_model → OFF→ON 首设必 recompile，反证 X6 必然性）。
+  v0.6：§3 来源升级一手（mjtype.h 4.2.0 三方实证）；v0.5：R4 scope 定稿
+  （CTO 准倾向，rad 键不扩灰度）；v0.4：X2 契约措辞引注 + X3 同族自查落 R4；
+  v0.3：CTO §8 三裁 ebe3794 全落。v0.2~v0.6 均已合 main（tip 79d517f 线，
+  is-ancestor 实测））
 - 依据：小王 16:25 开工令（拟真一链，出口 1/9）；CTO 裁定 48be7c4 / 819c619
   （**本批只做 filter 单档**，delay 变长历史缓冲拆 V2-b 单评）与 **§7 三裁
   cbe900f（已合 main 00ba5b0）**、**§8 三裁 ebe3794（评审稿，dev/gao-jianyuan
@@ -26,7 +30,8 @@
 filter 单档在 MuJoCo 类（臂/机）走 **MjSpec 编译期 `dyntype=FILTEREXACT`**，
 在 SimpleCore 类（车）**复用其既有一阶项**——三类共用一个用户参数
 `filter_tau_s`（秒，0=无滞后档，缺省=关）。两个必须写进验收的语义陷阱：
-①track 的 V1 基线**本身含 tau=0.08 电机滞后** [实测 car.py:22]，
+①track 的 V1 基线**本身含 tau=0.08 电机滞后**
+[实测 lulusim/backends/simplecore/car.py:22]，
 「关=比特级一致」对 track 的含义是**保留 0.08**，τ=0 不是关闭档而是「理想电机」档；
 ②MuJoCo 选 FILTER 还是 FILTEREXACT 不是风格问题——τ<dt 时前者数值过冲，
 且 FILTEREXACT 与 SimpleCore 内建项**同公式**，是跨引擎 profile 可比的前提（§3）。
@@ -69,7 +74,9 @@ hw_errors = {
 `if tau: …` 之后仍走 exp() 求值再丢弃这类"数值上恒等但位面上可能不等"的旁路。
 理由：G0 判据是**末位比特级**相等，`x*0.0` 在 `x=inf/nan` 时变 `nan`、
 `x+0.0` 在 `-0.0` 上翻符号，浮点恒等不保证位恒等。范式照 `noise_hook`
-既有注释（backend.py:12「None 路径不做任何额外」）：
+既有注释（**[实测 lulusim/backends/simplecore/backend.py:12]「None 路径不做任何
+额外」**；注意同名文件陷阱：mujoco 侧另有一份预留面在
+lulusim/backends/mujoco/backend.py:18，两处皆合规——引用必带包全路径，§1.6）：
 关态在**构建期就不设 dyntype/delay**（na 恒 0）、track 不覆盖 `CarParams.tau`，
 注入链整段不存在，而非存在但乘零。严艳萍 G0 是这条的机器检。
 
@@ -78,8 +85,9 @@ hw_errors = {
 `hw_errors` 面，而 ON 态的 noise/量化走 rng——**平台公共随机序一旦被注入
 通道消耗，严艳萍的 C1（双跑噪声序列逐位同）与 C7（开→关→重跑回基线哈希）
 会两头炸**。CTO §8① 裁定 **权威种子在 Sim 门面**，且 [实测] 平台本就
-**无共享 Generator 对象**（各消费者私有播种，灰度先例 sensor.py:21
-`default_rng(seed)` + reset 重播种 :24-25）——于是我原先担心的「两侧各建各的流、
+**无共享 Generator 对象**（各消费者私有播种，灰度先例
+**lulusim/backends/simplecore/sensor.py:21** `default_rng(seed)` +
+reset 重播种 :24-25）——于是我原先担心的「两侧各建各的流、
 C1 照样绿但语义分叉」被**结构本身**封死。约束据此收敛为一条派生规则：
 1. 注入通道子流一律 `sim.seed ⊕ 通道名` 派生（艾建流、严断言同一派生式即
    不同源不分裂）；**通道顺序变动不得改变各子流取值**（用通道名不用序号），
@@ -87,7 +95,8 @@ C1 照样绿但语义分叉」被**结构本身**封死。约束据此收敛为�
 2. 公共随机序（场景/物理侧）由平台独占，注入链**只读不调**——在无共享对象
    的现状结构下此条自动成立（无可调共享对象），写进文档防将来有人引入全局 rng；
 3. 子流消耗量与 τ 无关（τ 改值不改变序列长度），保证「同 seed 同通道 ⇒ 同噪声」。
-4. **reset 语义随灰度先例**（CTO §8①）：子流回初始播种，与 `sensor.py:24-25` 同法。
+4. **reset 语义随灰度先例**（CTO §8①）：子流回初始播种，与
+   `lulusim/backends/simplecore/sensor.py:24-25` 同法。
 
 **set_hw_errors 的时间语义（与 filter 的交互要写明）**
 运行改 τ 属**下一 tick 起效、不回改已产出状态**（CTO 原话）。对 filter 的具体含义：
@@ -112,9 +121,12 @@ C1 照样绿但语义分叉」被**结构本身**封死。约束据此收敛为�
   `hw_errors` 查询面据此返回**展开后的生效值**（含 track 终值、`by_actuator`
   展开结果），不是原始入参回显。
 - R4（X3 同族自查，CTO 点名，照 R3 句式）**传感器侧同形态覆盖关系**：
-  [实测] SimpleCore 灰度阵构造参数 `noise_std`（sensor.py:15/19，读侧门控
+  [实测] SimpleCore 灰度阵构造参数 `noise_std`（
+  **lulusim/backends/simplecore/sensor.py:15/19**，读侧门控
   `if noise_std > 0.0` :31）与既有场景规格 `mount_sensor(..., noise_std=...)`
-  （types.py:119 params 段、backend.py:95 透传）是**模型面内建值**；
+  （**lulusim/core/types.py:160** params 文档行、定义 :411；
+  **lulusim/backends/simplecore/backend.py:95** 透传）是**模型面内建值**；
+  <!-- v0.7 自纠：原引 types.py:119 系行号漂移，现文该行为 size 校验 raise 段 -->
   HW-NONIDEAL-SPEC-001 的注入通道 `noise_std_rad`（`q' += N(0,σ)`，rad 域）
   是**注入面叠加值**——与 track `CarParams.tau` vs `filter_tau_s` 是同一个
   覆盖关系形态，据 X2 已裁原则对齐：
@@ -138,8 +150,33 @@ C1 照样绿但语义分叉」被**结构本身**封死。约束据此收敛为�
   （单位即语义、[0,1] 域自解释），**绝不复用 `noise_std_rad` 扩域**——键名带
   rad 即 rad 域契约，破例一次后面全是例外。届时我补字典行+校验，属 V2 扩档。
   **X6 平台内现成先例（CTO 将补进艾红线③引用面，与 noise_hook 并列）**：
-  灰度侧 OFF 态天然合规——sensor.py:31 `if noise_std > 0.0` 门控在 rng 求值
+  灰度侧 OFF 态天然合规——
+  **lulusim/backends/simplecore/sensor.py:31** `if noise_std > 0.0` 门控在 rng 求值
   **之前**，0 值时子流一次都不消耗，比「乘 0 旁路」干净一档，艾落码可直接引用。
+
+### 1.6 引用即实测（v0.7 新增，结对线「名字/最新≠落点」判例落地）
+
+本稿引用面经艾皮安/苏算子双向踩坑后归一为两条硬规则，后续 HW-a 对账引用同口径：
+1. **文件引用必带包全路径**——main 面实测同名文件：`backend.py`×2
+   （lulusim/backends/{mujoco,simplecore}/）、`sensor.py`×3（另
+   spike/simplecore/simplecore/ 套娃旧版）、`car.py`×2（**spike 副本 :66-67
+   与生产件行号完全相同**，裸引 `car.py:67` 两份都能命中——纯巧合型暗雷）。
+2. **分支态引用必过 is-ancestor**——本链实例：我曾把 dev 头 d285a9b 当
+   main 线写进开工基线（艾拍桩认账），v0.2~v0.6 合入状态也以
+   `git merge-base --is-ancestor` 实测为准非账面记忆。
+**自纠记录（引用者本人也会漂）**：v0.4 写 R4 时 `types.py:119`（params 段）与
+v0.3 写 §7 X5 时 `sim.py:34-37` 均为落稿时点行号，现文实测分别漂至 :160 与
+:21/:37——**行号是易腐品，原文字符串才是不腐锚**：引用时同时带行号+被引原文，
+复核人 grep 原文重定位，行号失效不致语义失效。
+**艾备工探针实测对位（随码 [实测]，本稿判据获字段级可观测量）**：
+①OFF 态裸 model `na=0`、`actuator_actadr` 全 −1、dyntype 全 0——「注入链整段
+不存在」在 model 面直接可检（V5 dump 三段取数口即此）；②ON 态
+dyntype=FILTEREXACT+dynprm[0]=τ → `na=2`、`actadr=[0,1]`、`data.act.shape=(2,)`
+——每执行器 1 状态量、索引连续，甲案（act 按执行器名对齐 actadr 搬运）可行；
+③MjSpec 无 `from_model`（4.2.0 亲测）→ 挂点在 `_build_spec` 构建期直改 spec，
+OFF→ON 首设必走 recompile（构建期 OFF 链不存在、无「预编译再关」捷径）——
+**这反向证明 X6 短路设计不是可选项而是必然项**：关态链不存在 ⇒ 开态首设
+只能是重编事件。分层口径不变。
 
 ## 2. 三类适用性与挂点（读码核对，非纸面推演）
 
@@ -147,7 +184,7 @@ C1 照样绿但语义分叉」被**结构本身**封死。约束据此收敛为�
 |---|---|---|---|---|
 | 臂 so101 | mujoco / 0.005 | 6×`position sts3215`（shoulder_pan…gripper，xml:259-264） | `_build_spec` 遍历 actuator：`a.dyntype=FILTEREXACT; a.dynprm[0]=τ`（与 quad t1..t4 同缝，艾 A.2 探针 E2 全链路已通） | 6 |
 | 机 quad | mujoco / 0.002 | 4×`motor t1..t4`，ctrlrange 0..6 N（xml:71-74） | 同上。clip 顺序：QuadController 写侧限幅在前、引擎 filter 在后（原生行为，本稿不重定义） | 4 |
-| 车 track | simplecore / 0.005 | 差速轮对 `wl/wr`，**内建一阶项 `a=1−exp(−dt/tau)`，tau 默认 0.08**（car.py:22,67-69） | 注入语义=**override 内建 tau**（hw_errors 值**显式覆盖** `CarParams.tau`，非叠加；None 保留 0.08；生效终值走 `sim.hw_errors` 回显，§8④）。不做二阶级联：级联改变物理阶次、且「卖多大滞后」本就该是一个数 | —（无 na 概念） |
+| 车 track | simplecore / 0.005 | 差速轮对 `wl/wr`，**内建一阶项 `a=1−exp(−dt/tau)`，tau 默认 0.08**（lulusim/backends/simplecore/car.py:22,66-67；⚠ spike/simplecore/simplecore/car.py:66-67 同名副本行号相同，勿混引，§1.6） | 注入语义=**override 内建 tau**（hw_errors 值**显式覆盖** `CarParams.tau`，非叠加；None 保留 0.08；生效终值走 `sim.hw_errors` 回显，§8④）。不做二阶级联：级联改变物理阶次、且「卖多大滞后」本就该是一个数 | —（无 na 概念） |
 
 track 取 override 而非级联的补充理由 [推断]：内建 0.08 与注入值级联后系统等效
 双极点，「τ 是几」变成不可读，profile 物料没法给单一承诺数；override 保持
@@ -166,7 +203,8 @@ mjDYN_FILTEREXACT,   // linear filter: da/dt = (u-a) / tau, with exact integrati
 
 **一手源钉住的部分**：两者是同一条连续 ODE `da/dt=(u−a)/τ`，FILTEREXACT 对其做
 **精确积分**——分段常值 ctrl 下解析解即 `a' = u + (a−u)·e^{−dt/τ}`（本稿所称
-「精确指数式」，与 car.py:67 同型的判断随之确认）。**官方头文件未写出离散更新式**，
+「精确指数式」，与 lulusim/backends/simplecore/car.py:67 同型的判断随之确认）。
+**官方头文件未写出离散更新式**，
 故以下具体离散式与数值后果属**推导层** [镜像备查 mujoco.readthedocs.io XML
 Reference dyntype 节]：
 - `FILTER`（近似积分，取前向欧拉）`act += (dt/τ)·(ctrl−act)` → **τ<dt 时系数>1，
@@ -177,7 +215,7 @@ Reference dyntype 节]：
    发散/振荡，FILTEREXACT 行为正常。校验上限拦不住所有误配（用户可给 track
    τ=0.001，dt=0.005），公式无条件稳定才是根子；**τ<dt 边界失真的方向现获一手源
    语义支撑**（官方注释区分近似/精确积分，边界处二者差异即数值差异）；
-2. **跨引擎同型**：SimpleCore car.py:67 就是精确指数式；PX4 辨识惯例
+2. **跨引擎同型**：SimpleCore lulusim/backends/simplecore/car.py:67 就是精确指数式；PX4 辨识惯例
    `α=e^{−Δt/T_m}` [来源 humpbacklab.com/tutorials/2.3 System Identification]
    同式。**同一个 τ 数在臂/车/机三档物理语义一致**，否则 profile 物料里
    0.05s 对三类是三个不同的东西；
@@ -201,7 +239,7 @@ Reference dyntype 节]：
 |---|---|---|
 | 臂 so101（sts3215） | **0.05 s** | [实测·艾 A.1 台架响应曲线所用值]；真实 ST-S3215 手册数值**未联网核到**，标 [推断待厂商表]——产品侧若要写进 Dynamixel 式 profile 物料，须以厂商 datasheet 回填 |
 | 机 quad（小四轴无刷+桨） | **0.03 s**（带 0.02–0.04） | [来源] Quanser QDrone 官方硬件指南 Cobra 2100Kv 电机时间常数 40 ms（meil.pw.edu.pl Propulsion System Quanser.pdf）；[来源] PX4 辨识惯例同式；取带内偏保守中值 |
-| 车 track | **0.08 s（=V1 内建，不注入）** | [实测 car.py:22]。开态示例档可给 0.15（"老化电机"叙事）——数值最终由许清楚的 profile 拍 |
+| 车 track | **0.08 s（=V1 内建，不注入）** | [实测 lulusim/backends/simplecore/car.py:22]。开态示例档可给 0.15（"老化电机"叙事）——数值最终由许清楚的 profile 拍 |
 
 ## 6. 验收对偶（并入严艳萍 G0/C 系列，不另起炉灶）
 
@@ -253,8 +291,10 @@ Reference dyntype 节]：
   裁语：锁名=粒度未定期的接口提前承诺（`delay_s` 连续 vs 传感器 `delay_steps`
   离散未收敛）；V2-b 定稿时**连粒度带键名一并裁**。本稿 R1 校验不动。
 - ~~X5 独立 RNG 子流派生与公共流 owner~~ **已裁（§8①）：权威种子 owner = Sim 门面**。
-  [实测] `Sim(seed=…)` 现成（sim.py:34-37，DEFAULT_SEED=0）、平台**无共享
-  Generator 对象**（各消费者私有播种，灰度先例 sensor.py:21/:24-25）——
+  [实测] `Sim(seed=…)` 现成（**lulusim/sim.py:21** DEFAULT_SEED=0、**:37**
+  seed 落成员）、平台**无共享
+  Generator 对象**（各消费者私有播种，灰度先例
+  lulusim/backends/simplecore/sensor.py:21/:24-25）——
   「两侧各建各的流」被结构本身封死，"公共流只读不调"自动成立。派生式收敛为
   `sim.seed ⊕ 通道名`（名字非序号，防通道增删串改既有噪声序列），reset 随
   灰度先例回初始播种。§1.5 约束块已按此重写，落码归艾、断言归严（同一派生式）。
