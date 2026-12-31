@@ -1,0 +1,2243 @@
+{
+  "index": {
+    "textBlocks": [
+      {
+        "t": "噜噜仿真平台",
+        "x": 14,
+        "y": 13,
+        "w": 238,
+        "clipped": false,
+        "fsz": "14px"
+      },
+      {
+        "t": "·",
+        "x": 105,
+        "y": 13,
+        "w": 3,
+        "clipped": false,
+        "fsz": "14px"
+      },
+      {
+        "t": "so101 机械臂抓取回放",
+        "x": 14,
+        "y": 13,
+        "w": 238,
+        "clipped": false,
+        "fsz": "14px"
+      },
+      {
+        "t": "MuJoCoCore 4.2.0 · 真实物理仿真录制",
+        "x": 262,
+        "y": 10,
+        "w": 235,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "回放（录制件）",
+        "x": 1103,
+        "y": 9,
+        "w": 106,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "实时（WS 流）",
+        "x": 1213,
+        "y": 9,
+        "w": 103,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "数据来源 ▾",
+        "x": 1335,
+        "y": 8,
+        "w": 91,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "数据",
+        "x": 14,
+        "y": 52,
+        "w": 246,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "grasp.simrec（MuJoCo 真实物理录制）",
+        "x": 40,
+        "y": 53,
+        "w": 220,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "逐帧回放",
+        "x": 276,
+        "y": 52,
+        "w": 330,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "1080 帧 / 5.400 s @ 200 Hz · 不做插值/关键帧",
+        "x": 325,
+        "y": 53,
+        "w": 281,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "刚体",
+        "x": 622,
+        "y": 52,
+        "w": 40,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "11",
+        "x": 648,
+        "y": 53,
+        "w": 13,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "xfrc",
+        "x": 678,
+        "y": 52,
+        "w": 82,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "77 = 7×11",
+        "x": 699,
+        "y": 53,
+        "w": 61,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "seq",
+        "x": 776,
+        "y": 52,
+        "w": 91,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "1→1080 连续",
+        "x": 796,
+        "y": 53,
+        "w": 70,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "world 槽",
+        "x": 883,
+        "y": 52,
+        "w": 69,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "恒等",
+        "x": 929,
+        "y": 53,
+        "w": 23,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "告警",
+        "x": 968,
+        "y": 52,
+        "w": 33,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "0",
+        "x": 994,
+        "y": 53,
+        "w": 7,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "协议校验",
+        "x": 1017,
+        "y": 52,
+        "w": 86,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "0 错误",
+        "x": 1066,
+        "y": 53,
+        "w": 36,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "左键拖拽旋转 · 滚轮缩放 · 右键 / Shift+拖 平移 · 双击复位 · 单击零件选中",
+        "x": 14,
+        "y": 734,
+        "w": 385,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "默认",
+        "x": 1184,
+        "y": 86,
+        "w": 44,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "正面",
+        "x": 1234,
+        "y": 86,
+        "w": 44,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "侧面",
+        "x": 1284,
+        "y": 86,
+        "w": 44,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "俯视",
+        "x": 1334,
+        "y": 86,
+        "w": 44,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "复位",
+        "x": 1384,
+        "y": 86,
+        "w": 44,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "方块 / 夹爪 高度（m）· 每帧 xfrc 槽位 z 分量",
+        "x": 1113,
+        "y": 646,
+        "w": 304,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "方块 z",
+        "x": 1113,
+        "y": 735,
+        "w": 304,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "夹爪 z",
+        "x": 1113,
+        "y": 735,
+        "w": 304,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "1080 帧原始数据",
+        "x": 1335,
+        "y": 735,
+        "w": 82,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "静置",
+        "x": 15,
+        "y": 803,
+        "w": 43,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "张开夹爪",
+        "x": 58,
+        "y": 803,
+        "w": 119,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "闭合抓取",
+        "x": 177,
+        "y": 803,
+        "w": 195,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "抬起",
+        "x": 373,
+        "y": 803,
+        "w": 234,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "搬运转向",
+        "x": 606,
+        "y": 803,
+        "w": 234,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "下放",
+        "x": 840,
+        "y": 803,
+        "w": 234,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "松开",
+        "x": 1073,
+        "y": 803,
+        "w": 157,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "抬起离开",
+        "x": 1231,
+        "y": 803,
+        "w": 194,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "⏮",
+        "x": 14,
+        "y": 837,
+        "w": 35,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "◀ 帧",
+        "x": 57,
+        "y": 837,
+        "w": 52,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "⏸ 暂停",
+        "x": 116,
+        "y": 837,
+        "w": 67,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "帧 ▶",
+        "x": 191,
+        "y": 837,
+        "w": 52,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "倍速",
+        "x": 264,
+        "y": 836,
+        "w": 100,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "3.560",
+        "x": 385,
+        "y": 844,
+        "w": 38,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "/",
+        "x": 423,
+        "y": 845,
+        "w": 70,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "5.400",
+        "x": 444,
+        "y": 845,
+        "w": 35,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "s",
+        "x": 423,
+        "y": 845,
+        "w": 70,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "阶段",
+        "x": 501,
+        "y": 841,
+        "w": 73,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "712",
+        "x": 36,
+        "y": 881,
+        "w": 20,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "1080",
+        "x": 68,
+        "y": 881,
+        "w": 27,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "sim_time",
+        "x": 116,
+        "y": 880,
+        "w": 45,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "body",
+        "x": 229,
+        "y": 880,
+        "w": 26,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "gaps",
+        "x": 293,
+        "y": 880,
+        "w": 24,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "warnings",
+        "x": 349,
+        "y": 880,
+        "w": 46,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "revision",
+        "x": 427,
+        "y": 880,
+        "w": 39,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "1",
+        "x": 470,
+        "y": 881,
+        "w": 7,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "FPS",
+        "x": 498,
+        "y": 880,
+        "w": 18,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "60",
+        "x": 520,
+        "y": 881,
+        "w": 13,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "视角距",
+        "x": 554,
+        "y": 880,
+        "w": 35,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "0.62",
+        "x": 593,
+        "y": 881,
+        "w": 27,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "m",
+        "x": 624,
+        "y": 880,
+        "w": 10,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "cube 槽位 xfrc",
+        "x": 655,
+        "y": 880,
+        "w": 72,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "[0.195538, -0.072898, 0.418585]",
+        "x": 731,
+        "y": 881,
+        "w": 209,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "quat",
+        "x": 961,
+        "y": 880,
+        "w": 23,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "[0.9593, 0.0714, -0.0153, -0.2727]",
+        "x": 988,
+        "y": 881,
+        "w": 229,
+        "clipped": false,
+        "fsz": "11.5px"
+      }
+    ],
+    "buttons": [
+      {
+        "tag": "A",
+        "label": "回放（录制件）",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1103,
+          9,
+          106,
+          26
+        ]
+      },
+      {
+        "tag": "A",
+        "label": "实时（WS 流）",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1213,
+          9,
+          103,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "数据来源 ▾",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1335,
+          8,
+          91,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "默认",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1184,
+          86,
+          44,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "正面",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1234,
+          86,
+          44,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "侧面",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1284,
+          86,
+          44,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "俯视",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1334,
+          86,
+          44,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "复位",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1384,
+          86,
+          44,
+          26
+        ]
+      },
+      {
+        "tag": "INPUT",
+        "label": "seek",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          16,
+          779,
+          1412,
+          20
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "静置",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          15,
+          803,
+          43,
+          20
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "张开夹爪",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          58,
+          803,
+          119,
+          20
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "闭合抓取",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          177,
+          803,
+          195,
+          20
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "抬起",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          373,
+          803,
+          234,
+          20
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "搬运转向",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          606,
+          803,
+          234,
+          20
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "下放",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          840,
+          803,
+          234,
+          20
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "松开",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1073,
+          803,
+          157,
+          20
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "抬起离开",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1231,
+          803,
+          194,
+          20
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "⏮",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          14,
+          837,
+          35,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "◀ 帧",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          57,
+          837,
+          52,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "⏸ 暂停",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          116,
+          837,
+          67,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "帧 ▶",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          191,
+          837,
+          52,
+          29
+        ]
+      },
+      {
+        "tag": "SELECT",
+        "label": "0.25×\n0.5×\n1×\n2×\n4×",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          293,
+          836,
+          71,
+          31
+        ]
+      }
+    ],
+    "overlaps": [],
+    "overflowX": [],
+    "tinyFont": [],
+    "brokenImgs": [],
+    "inputs": [
+      {
+        "type": "range",
+        "id": "seek",
+        "min": "0",
+        "max": "1000",
+        "value": "659"
+      }
+    ],
+    "hiddenNav": [],
+    "canvas": {
+      "css": [
+        1440,
+        695
+      ],
+      "buf": [
+        1440,
+        695
+      ]
+    },
+    "title": "噜噜仿真平台 · so101 抓取回放（真实物理仿真录制）",
+    "navLinks": [
+      "index.html",
+      "live.html"
+    ]
+  },
+  "live": {
+    "textBlocks": [
+      {
+        "t": "噜噜仿真平台",
+        "x": 14,
+        "y": 13,
+        "w": 236,
+        "clipped": false,
+        "fsz": "14px"
+      },
+      {
+        "t": "·",
+        "x": 105,
+        "y": 13,
+        "w": 3,
+        "clipped": false,
+        "fsz": "14px"
+      },
+      {
+        "t": "so101 实时交互 alpha",
+        "x": 14,
+        "y": 13,
+        "w": 236,
+        "clipped": false,
+        "fsz": "14px"
+      },
+      {
+        "t": "WS 实时流（不是回放）",
+        "x": 260,
+        "y": 12,
+        "w": 138,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "已连接（实时）",
+        "x": 434,
+        "y": 14,
+        "w": 84,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "ws://127.0.0.1:8675/ws（preset: so101）",
+        "x": 540,
+        "y": 10,
+        "w": 277,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "preset",
+        "x": 1029,
+        "y": 8,
+        "w": 104,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "重连",
+        "x": 1143,
+        "y": 8,
+        "w": 50,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "回放（录制件）",
+        "x": 1213,
+        "y": 9,
+        "w": 106,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "实时（WS 流）",
+        "x": 1323,
+        "y": 9,
+        "w": 103,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "左键拖拽旋转 · 滚轮缩放 · 右键 / Shift+拖 平移 · 双击复位 · 单击零件选中",
+        "x": 14,
+        "y": 793,
+        "w": 385,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "默认",
+        "x": 1184,
+        "y": 58,
+        "w": 44,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "正面",
+        "x": 1234,
+        "y": 58,
+        "w": 44,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "侧面",
+        "x": 1284,
+        "y": 58,
+        "w": 44,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "俯视",
+        "x": 1334,
+        "y": 58,
+        "w": 44,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "复位",
+        "x": 1384,
+        "y": 58,
+        "w": 44,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "⏸ 暂停",
+        "x": 14,
+        "y": 837,
+        "w": 67,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "单步 ▶",
+        "x": 89,
+        "y": 837,
+        "w": 65,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "⏮ 重置",
+        "x": 161,
+        "y": 837,
+        "w": 64,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "倍速",
+        "x": 247,
+        "y": 836,
+        "w": 100,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "238.105",
+        "x": 380,
+        "y": 844,
+        "w": 53,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "s · sim_time",
+        "x": 433,
+        "y": 845,
+        "w": 91,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "控制命令经 WS 发给仿真端（上行 cmd）",
+        "x": 1217,
+        "y": 844,
+        "w": 209,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "conn",
+        "x": 14,
+        "y": 880,
+        "w": 25,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "open",
+        "x": 43,
+        "y": 881,
+        "w": 27,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "RTT",
+        "x": 91,
+        "y": 880,
+        "w": 19,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "2",
+        "x": 114,
+        "y": 881,
+        "w": 7,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "ms",
+        "x": 124,
+        "y": 880,
+        "w": 15,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "下行",
+        "x": 160,
+        "y": 880,
+        "w": 23,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "57.8",
+        "x": 187,
+        "y": 881,
+        "w": 27,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "Hz",
+        "x": 218,
+        "y": 880,
+        "w": 13,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "tick",
+        "x": 253,
+        "y": 880,
+        "w": 18,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "0.1",
+        "x": 274,
+        "y": 881,
+        "w": 20,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "seq",
+        "x": 334,
+        "y": 880,
+        "w": 18,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "47621",
+        "x": 356,
+        "y": 881,
+        "w": 34,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "seq 步长",
+        "x": 411,
+        "y": 880,
+        "w": 44,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "3",
+        "x": 458,
+        "y": 881,
+        "w": 7,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "慢于实时",
+        "x": 486,
+        "y": 880,
+        "w": 46,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "否",
+        "x": 536,
+        "y": 881,
+        "w": 12,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "body",
+        "x": 569,
+        "y": 880,
+        "w": 26,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "11",
+        "x": 599,
+        "y": 881,
+        "w": 13,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "revision",
+        "x": 633,
+        "y": 880,
+        "w": 39,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "1",
+        "x": 676,
+        "y": 881,
+        "w": 7,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "0",
+        "x": 731,
+        "y": 881,
+        "w": 7,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "次",
+        "x": 742,
+        "y": 880,
+        "w": 12,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "FPS",
+        "x": 774,
+        "y": 880,
+        "w": 18,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "59",
+        "x": 796,
+        "y": 881,
+        "w": 13,
+        "clipped": false,
+        "fsz": "11.5px"
+      }
+    ],
+    "buttons": [
+      {
+        "tag": "SELECT",
+        "label": "so101\ntrack\nquad",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1067,
+          8,
+          66,
+          28
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "重连",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1143,
+          8,
+          50,
+          29
+        ]
+      },
+      {
+        "tag": "A",
+        "label": "回放（录制件）",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1213,
+          9,
+          106,
+          26
+        ]
+      },
+      {
+        "tag": "A",
+        "label": "实时（WS 流）",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1323,
+          9,
+          103,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "立即重连",
+        "vis": false,
+        "disabled": false,
+        "rect": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "▶ 已暂停，点击继续服务端 paused 是全局态（契约 v0.1.3 §5.1",
+        "vis": false,
+        "disabled": false,
+        "rect": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "默认",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1184,
+          58,
+          44,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "正面",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1234,
+          58,
+          44,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "侧面",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1284,
+          58,
+          44,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "俯视",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1334,
+          58,
+          44,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "复位",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1384,
+          58,
+          44,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "⏸ 暂停",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          14,
+          837,
+          67,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "单步 ▶",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          89,
+          837,
+          65,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "⏮ 重置",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          161,
+          837,
+          64,
+          29
+        ]
+      },
+      {
+        "tag": "SELECT",
+        "label": "0.25×\n0.5×\n1×\n2×\n4×",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          276,
+          836,
+          71,
+          31
+        ]
+      }
+    ],
+    "overlaps": [],
+    "overflowX": [],
+    "tinyFont": [],
+    "brokenImgs": [],
+    "inputs": [],
+    "hiddenNav": [],
+    "canvas": {
+      "css": [
+        1440,
+        782
+      ],
+      "buf": [
+        1440,
+        782
+      ]
+    },
+    "title": "噜噜仿真平台 · so101 实时交互 alpha（WS 实时流）",
+    "navLinks": [
+      "index.html",
+      "live.html"
+    ]
+  },
+  "hero": {
+    "textBlocks": [
+      {
+        "t": "噜噜仿真 ·",
+        "x": 14,
+        "y": 13,
+        "w": 163,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "环境编辑器",
+        "x": 80,
+        "y": 13,
+        "w": 67,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "样稿",
+        "x": 14,
+        "y": 13,
+        "w": 163,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "环境",
+        "x": 187,
+        "y": 10,
+        "w": 207,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "训练场 A",
+        "x": 232,
+        "y": 14,
+        "w": 48,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "· 机器人 循迹小车",
+        "x": 288,
+        "y": 14,
+        "w": 93,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "右坞（默认）",
+        "x": 405,
+        "y": 10,
+        "w": 92,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "底坞（演示）",
+        "x": 497,
+        "y": 10,
+        "w": 92,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "回放",
+        "x": 1296,
+        "y": 10,
+        "w": 42,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "实时",
+        "x": 1340,
+        "y": 10,
+        "w": 42,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "资产 · 添加到环境",
+        "x": 1214,
+        "y": 109,
+        "w": 98,
+        "clipped": false,
+        "fsz": "12.5px"
+      },
+      {
+        "t": "官方机器人 ∥ 自导入模型 ∥ 场景模组（同一入口，并列）",
+        "x": 1214,
+        "y": 127,
+        "w": 200,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "🏎️",
+        "x": 1218,
+        "y": 182,
+        "w": 44,
+        "clipped": false,
+        "fsz": "26px"
+      },
+      {
+        "t": "循迹小车",
+        "x": 1270,
+        "y": 181,
+        "w": 140,
+        "clipped": false,
+        "fsz": "12.5px"
+      },
+      {
+        "t": "官方 · 起步默认",
+        "x": 1270,
+        "y": 198,
+        "w": 140,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "沿赛道循迹跑圈，5 通道传感器读数",
+        "x": 1270,
+        "y": 213,
+        "w": 140,
+        "clipped": true,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "🦾",
+        "x": 1218,
+        "y": 250,
+        "w": 44,
+        "clipped": false,
+        "fsz": "26px"
+      },
+      {
+        "t": "SO-101",
+        "x": 1270,
+        "y": 249,
+        "w": 137,
+        "clipped": false,
+        "fsz": "12.5px"
+      },
+      {
+        "t": "官方 · 机械臂",
+        "x": 1270,
+        "y": 266,
+        "w": 137,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "桌面六轴臂，抓取真资产场景",
+        "x": 1270,
+        "y": 281,
+        "w": 137,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "🛸",
+        "x": 1218,
+        "y": 318,
+        "w": 44,
+        "clipped": false,
+        "fsz": "26px"
+      },
+      {
+        "t": "无人机",
+        "x": 1270,
+        "y": 317,
+        "w": 140,
+        "clipped": false,
+        "fsz": "12.5px"
+      },
+      {
+        "t": "官方 · 四旋翼",
+        "x": 1270,
+        "y": 334,
+        "w": 140,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "真动力学悬停，13 基本体零 GLB",
+        "x": 1270,
+        "y": 349,
+        "w": 140,
+        "clipped": true,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "🤖",
+        "x": 1218,
+        "y": 386,
+        "w": 44,
+        "clipped": false,
+        "fsz": "26px"
+      },
+      {
+        "t": "Rebot DevArm",
+        "x": 1270,
+        "y": 385,
+        "w": 121,
+        "clipped": false,
+        "fsz": "12.5px"
+      },
+      {
+        "t": "官方 · 收录中",
+        "x": 1270,
+        "y": 402,
+        "w": 121,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "0-B 定案款，live 通道待扩",
+        "x": 1270,
+        "y": 417,
+        "w": 121,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "⚙️",
+        "x": 1218,
+        "y": 454,
+        "w": 44,
+        "clipped": false,
+        "fsz": "26px"
+      },
+      {
+        "t": "myCobot",
+        "x": 1270,
+        "y": 453,
+        "w": 107,
+        "clipped": false,
+        "fsz": "12.5px"
+      },
+      {
+        "t": "预研候选 · 收录中",
+        "x": 1270,
+        "y": 470,
+        "w": 107,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "myCobot 260 预研候选",
+        "x": 1270,
+        "y": 485,
+        "w": 107,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "📥",
+        "x": 1210,
+        "y": 532,
+        "w": 26,
+        "clipped": false,
+        "fsz": "16px"
+      },
+      {
+        "t": "导入",
+        "x": 1375,
+        "y": 522,
+        "w": 43,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "📦",
+        "x": 1210,
+        "y": 582,
+        "w": 26,
+        "clipped": false,
+        "fsz": "16px"
+      },
+      {
+        "t": "场景模组：官方/第三方场景包（场地、赛道）——方向已定，资产收录中",
+        "x": 1242,
+        "y": 574,
+        "w": 176,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "环境内",
+        "x": 12,
+        "y": 56,
+        "w": 131,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "🏎️ 循迹小车",
+        "x": 63,
+        "y": 60,
+        "w": 68,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "真流 live · track",
+        "x": 151,
+        "y": 56,
+        "w": 104,
+        "clipped": false,
+        "fsz": "12px"
+      },
+      {
+        "t": "复位视角",
+        "x": 263,
+        "y": 54,
+        "w": 76,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "前",
+        "x": 343,
+        "y": 54,
+        "w": 37,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "侧",
+        "x": 384,
+        "y": 54,
+        "w": 37,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "俯",
+        "x": 425,
+        "y": 54,
+        "w": 37,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "☰ 资产",
+        "x": 470,
+        "y": 54,
+        "w": 65,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "⏸ 暂停",
+        "x": 573,
+        "y": 851,
+        "w": 67,
+        "clipped": false,
+        "fsz": "13px"
+      },
+      {
+        "t": "live · seq 49960 · 61 Hz · RTT 1ms",
+        "x": 648,
+        "y": 859,
+        "w": 219,
+        "clipped": false,
+        "fsz": "11px"
+      },
+      {
+        "t": "拖放落位＝编辑演示",
+        "x": 24,
+        "y": 827,
+        "w": 104,
+        "clipped": false,
+        "fsz": "11.5px"
+      },
+      {
+        "t": "，物理与实时仿真随后续版本接入",
+        "x": 12,
+        "y": 821,
+        "w": 307,
+        "clipped": false,
+        "fsz": "11.5px"
+      }
+    ],
+    "buttons": [
+      {
+        "tag": "BUTTON",
+        "label": "右坞（默认）",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          405,
+          10,
+          92,
+          24
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "底坞（演示）",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          497,
+          10,
+          92,
+          24
+        ]
+      },
+      {
+        "tag": "A",
+        "label": "回放",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1296,
+          10,
+          42,
+          24
+        ]
+      },
+      {
+        "tag": "A",
+        "label": "实时",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1340,
+          10,
+          42,
+          24
+        ]
+      },
+      {
+        "tag": "A",
+        "label": "环境",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1384,
+          10,
+          42,
+          24
+        ]
+      },
+      {
+        "tag": "INPUT",
+        "label": "impName",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          1242,
+          532,
+          127,
+          26
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "导入",
+        "vis": true,
+        "disabled": true,
+        "rect": [
+          1375,
+          522,
+          43,
+          46
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "复位视角",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          263,
+          54,
+          76,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "前",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          343,
+          54,
+          37,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "侧",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          384,
+          54,
+          37,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "俯",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          425,
+          54,
+          37,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "☰ 资产",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          470,
+          54,
+          65,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "⏸ 暂停",
+        "vis": true,
+        "disabled": false,
+        "rect": [
+          573,
+          851,
+          67,
+          29
+        ]
+      },
+      {
+        "tag": "BUTTON",
+        "label": "▶ 已暂停，点击继续",
+        "vis": false,
+        "disabled": false,
+        "rect": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "overlaps": [],
+    "overflowX": [],
+    "tinyFont": [
+      {
+        "t": "官方机器人 ∥ 自导入模型 ∥ 场景模组（同一入口，并列）",
+        "x": 1214,
+        "y": 127,
+        "w": 200,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "官方 · 起步默认",
+        "x": 1270,
+        "y": 198,
+        "w": 140,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "沿赛道循迹跑圈，5 通道传感器读数",
+        "x": 1270,
+        "y": 213,
+        "w": 140,
+        "clipped": true,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "官方 · 机械臂",
+        "x": 1270,
+        "y": 266,
+        "w": 137,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "桌面六轴臂，抓取真资产场景",
+        "x": 1270,
+        "y": 281,
+        "w": 137,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "官方 · 四旋翼",
+        "x": 1270,
+        "y": 334,
+        "w": 140,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "真动力学悬停，13 基本体零 GLB",
+        "x": 1270,
+        "y": 349,
+        "w": 140,
+        "clipped": true,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "官方 · 收录中",
+        "x": 1270,
+        "y": 402,
+        "w": 121,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "0-B 定案款，live 通道待扩",
+        "x": 1270,
+        "y": 417,
+        "w": 121,
+        "clipped": false,
+        "fsz": "10.5px"
+      },
+      {
+        "t": "预研候选 · 收录中",
+        "x": 1270,
+        "y": 470,
+        "w": 107,
+        "clipped": false,
+        "fsz": "10.5px"
+      }
+    ],
+    "brokenImgs": [],
+    "inputs": [
+      {
+        "type": "text",
+        "id": "impName",
+        "min": "",
+        "max": "",
+        "value": ""
+      }
+    ],
+    "hiddenNav": [],
+    "canvas": {
+      "css": [
+        1440,
+        856
+      ],
+      "buf": [
+        1440,
+        856
+      ]
+    },
+    "title": "噜噜仿真平台 · 环境编辑器（V2 0-A 改样样稿）",
+    "navLinks": [
+      "index.html",
+      "live.html",
+      "hero.html"
+    ]
+  },
+  "ws_assets": [
+    {
+      "assets": [
+        {
+          "asset_id": "so101",
+          "license": "Apache-2.0",
+          "meshes": [
+            [
+              "arm/base_motor_holder_so101_v1",
+              "glb/base_motor_holder_so101_v1.glb",
+              37540
+            ],
+            [
+              "arm/base_so101_v2",
+              "glb/base_so101_v2.glb",
+              9430
+            ],
+            [
+              "arm/sts3215_03a_v1",
+              "glb/sts3215_03a_v1.glb",
+              19080
+            ],
+            [
+              "arm/waveshare_mounting_plate_so101_v2",
+              "glb/waveshare_mounting_plate_so101_v2.glb",
+              1254
+            ],
+            [
+              "arm/motor_holder_so101_base_v1",
+              "glb/motor_holder_so101_base_v1.glb",
+              22586
+            ],
+            [
+              "arm/rotation_pitch_so101_v1",
+              "glb/rotation_pitch_so101_v1.glb",
+              17672
+            ],
+            [
+              "arm/upper_arm_so101_v1",
+              "glb/upper_arm_so101_v1.glb",
+              26068
+            ],
+            [
+              "arm/under_arm_so101_v1",
+              "glb/under_arm_so101_v1.glb",
+              39516
+            ],
+            [
+              "arm/motor_holder_so101_wrist_v1",
+              "glb/motor_holder_so101_wrist_v1.glb",
+              21042
+            ],
+            [
+              "arm/sts3215_03a_no_horn_v1",
+              "glb/sts3215_03a_no_horn_v1.glb",
+              17316
+            ],
+            [
+              "arm/wrist_roll_pitch_so101_v2",
+              "glb/wrist_roll_pitch_so101_v2.glb",
+              53994
+            ],
+            [
+              "arm/wrist_roll_follower_so101_v1",
+              "glb/wrist_roll_follower_so101_v1.glb",
+              28796
+            ],
+            [
+              "arm/wrist_roll_follower_so101_gripper_part0_v1",
+              "glb/wrist_roll_follower_so101_gripper_part0_v1.glb",
+              1474
+            ],
+            [
+              "arm/wrist_roll_follower_so101_camera_mount",
+              "glb/wrist_roll_follower_so101_camera_mount.glb",
+              2456
+            ],
+            [
+              "arm/moving_jaw_so101_v1",
+              "glb/moving_jaw_so101_v1.glb",
+              28270
+            ],
+            [
+              "arm/moving_jaw_so101_gripper_part0_v1",
+              "glb/moving_jaw_so101_gripper_part0_v1.glb",
+              1012
+            ],
+            [
+              "arm/moving_jaw_so101_gripper_part1_v1",
+              "glb/moving_jaw_so101_gripper_part1_v1.glb",
+              6852
+            ]
+          ]
+        }
+      ],
+      "bodies": [
+        {
+          "name": "world",
+          "geom": null
+        },
+        {
+          "name": "table",
+          "geom": null
+        },
+        {
+          "name": "arm/base",
+          "geom": null
+        },
+        {
+          "name": "arm/shoulder",
+          "geom": null
+        },
+        {
+          "name": "arm/upper_arm",
+          "geom": null
+        },
+        {
+          "name": "arm/lower_arm",
+          "geom": null
+        },
+        {
+          "name": "arm/wrist",
+          "geom": null
+        },
+        {
+          "name": "arm/gripper",
+          "geom": null
+        },
+        {
+          "name": "arm/camera_mount",
+          "geom": null
+        },
+        {
+          "name": "arm/moving_jaw_so101_v1",
+          "geom": null
+        },
+        {
+          "name": "cube",
+          "geom": null
+        }
+      ],
+      "engine": "mujoco",
+      "scene_id": "38fac250-dea3-47b8-a08e-b24dc4ba0c19",
+      "has_assets_field": true
+    }
+  ]
+}
