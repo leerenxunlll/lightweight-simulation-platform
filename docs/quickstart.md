@@ -228,6 +228,7 @@ node spike/demo/serve.mjs --with-live
 | `CapabilityError` | 该内核不支持此任务（如 SimpleCore 抓取），换场景或按提示用 MuJoCoCore |
 | live 页面连不上 | **先看 serve 启动横幅的 ✗ 行**——ab5d9a5 起它会直接写「缺什么、探测目录、往哪指、手动起法」（`/api/presets` 的 `failed.why` 同步给）；也可 `curl http://127.0.0.1:8675/health` 确认后端活着（回包需同时带 `ok`+`engine`）；活着仍连不上→多半 8675 被本机其它服务占，按 §4 用 `LIVE_PRESETS` 换后端端口；Origin 非回环会被拒（403 E_ORIGIN，安全红线；回环任意端口放行，PORT 换不影响） |
 | 端口占用 | live 会给出友好报错非裸 traceback（280a696 起）；换 `--port` |
+| `lulusim.__version__` 与预期不符 | 多半是在 lulusim **源码目录里跑**——当前目录的源码会遮蔽已安装的 wheel；切到自己的项目目录再跑（自查：`python -c "import lulusim; print(lulusim.__file__)"` 应落在 site-packages） |
 | 求解器告警刷屏 | 看 `solver_warning` 事件的 `threshold` 双值，对照 docs/m1-api-contract-checklist.md §2c |
 
 维护：产品与项目部。代码变更后本文随 #38 复验——**每段预期输出必须是真实运行采集，禁止手改数字**。
