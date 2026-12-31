@@ -150,8 +150,11 @@ D 族同样每条带 OFF 对照 + 同 seed 双跑一致；τ 取两档验证**�
    且 §7② 六通道与本键关系明确（本键=执行器侧第六个量，与五 filter 通道同挂
    `hw_errors` 一张面）。
 4. ⏳ ON-full 复合态是否有官方参数组合（默认套餐），还是用户自填？影响 A1~A3 表格列。
-5. ✅ 基线哈希锚：**归我产出首轮**（G0 脚本随落码跑三 preset），严国关复核签名；
-   anchor SHA 写进 `evidence_hwswitch/manifest.json` 的 `tested_commit`。
+5. ✅ 基线哈希锚：**首轮已出并冻结**——严国关独立复核 CONFIRMED（qa-48-main
+   @ad50522 每 preset 2 子进程逐位全等，复核件 f56a4a5 / evidence_qa/G0-REVIEW/），
+   V1 冻结基线三链正式生效；重签钩子 `resign_hook` 已留 manifest（任何改 lulusim/
+   的合入触发，首触发预计 hw_errors 批——届时 OFF 态哈希须仍等值三链，否则 G0 红
+   = X6 未兑现）。
 6. ⏳ **本批（第一批）实际可测面**：三形定名 ≠ 已实现。[实测 main@7b6f3bb]
    `Sim.__init__` 签名仍无 `hw_errors`、`Sim` 无 `set_hw_errors`/`hw_errors` 属性，
    全库 grep 只在 `docs/v2-editor-arch-review.md` 命中 → **契约先行、实现未落地**。
