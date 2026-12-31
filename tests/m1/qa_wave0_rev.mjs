@@ -40,6 +40,12 @@ function check(name, pass, detail) {
   checks.push({ name, pass: !!pass, detail: detail === undefined ? '' : String(JSON.stringify(detail)).slice(0, 400) });
   console.log(`${pass ? 'PASS' : 'FAIL'} | ${name}${pass ? '' : '  [' + JSON.stringify(detail).slice(0, 220) + ']'}`);
 }
+// BLOCKED 三态（队纪律：无有效阳性对照的负向断言记 BLOCKED 不记 PASS，也不误报产品缺陷）
+function checkB(name, pass, blocked, detail) {
+  const status = blocked ? 'BLOCKED' : (pass ? 'PASS' : 'FAIL');
+  checks.push({ name, pass: status === 'PASS', blocked: !!blocked, detail: detail === undefined ? '' : String(JSON.stringify(detail)).slice(0, 400) });
+  console.log(`${status} | ${name}${status === 'PASS' ? '' : '  [' + JSON.stringify(detail).slice(0, 220) + ']'}`);
+}
 const MARKER = 'qa48-' + Math.random().toString(36).slice(2);
 const consoleErrors = [];
 const clientsOf = async (port) => {
@@ -81,21 +87,41 @@ const scanTerm = () => page.evaluate(() => {
   if (document.title.includes(BAN)) hits.push({ kind: 'document.title', where: 'head', text: document.title });
   return hits;
 });
-// 阳性对照（S5 通则，错码点事故根治）：先造一个含禁词的隐藏节点，扫描必须抓到它，
-// 才承认本轮 needle 有效——否则「匹配不到任何词」的负向断言是永真假绿（上轮 38598=「集」
-// 错码即此病实证，两轮 N4 PASS 全部作废重跑）。
-const selfTestScan = async () => {
-  const probe = await page.evaluate(() => {
+// 阳性对照 v2（S1-a 根治 + 高见远自证循环加固，team-lead 转单 2026-12-31 夜）：
+// 旧姿势=探针用 needle 自身构造（'QA'+BAN+'PROBE'）→ 错码点也必中，验的只是「扫描器会扫」，
+// 不验「扫的是对的词」——自证循环。双保险新姿势：
+// ① 独立样本源：探针注入洗前 git 原件（fc635d9:spike/demo/hero.html）提取的**真实文本行**
+//    （运行时 git show 取，源文件不落老称字面，纪律兼容）——needle 若为错码，对真实历史
+//    片段必不命中 → N4s 当场红，真断言随之记 BLOCKED 不记 PASS（许/队纪律口径）。
+// ② 预期计数交叉：提取时在 Node 侧统计 needle 于洗前源码中的出现次数（独立事实锚，
+//    实测应为 10+），0 即判 needle 语义错，探针不落 DOM 直接失败。
+import { execSync } from 'node:child_process';
+const PROBE_SRC = { rev: 'fc635d9', file: 'spike/demo/hero.html' };
+const getProbeSample = () => {
+  const needle = String.fromCharCode(0x82F1) + String.fromCharCode(0x96C4);
+  let raw;
+  try {
+    raw = execSync(`git -C "${path.resolve(HERE, '..', '..')}" show ${PROBE_SRC.rev}:${PROBE_SRC.file}`, { encoding: 'utf8', maxBuffer: 8 << 20 });
+  } catch (e) { return { err: '洗前原件 git show 失败: ' + String(e.message).slice(0, 80) }; }
+  const srcCount = raw.split(needle).length - 1; // ② 预期计数交叉（洗前源码含老称，应为 10+）
+  if (srcCount < 1) return { err: `needle 在洗前原件中 0 命中（srcCount=${srcCount}）= 码点/词形错，探针无效` };
+  const lines = raw.split('\n');
+  const idx = lines.findIndex((l) => l.includes(needle));
+  const frag = lines[idx].replace(/<[^>]+>/g, '').replace(/[^\u0020-\uFFFF]/g, '').trim().slice(0, 40);
+  return { frag, line: idx + 1, srcCount };
+};
+const selfTestScan = async (frag) => {
+  const probe = await page.evaluate((f) => {
     const BAN = String.fromCharCode(0x82F1) + String.fromCharCode(0x96C4);
     const el = document.createElement('div');
-    el.id = 'qa48-probe'; el.style.cssText = 'position:fixed;left:-9999px'; el.textContent = 'QA' + BAN + 'PROBE';
+    el.id = 'qa48-probe'; el.style.cssText = 'position:fixed;left:-9999px'; el.textContent = 'QA' + f + 'PROBE'; // 独立样本注入，非 needle 自构
     document.body.appendChild(el);
     const hits = [];
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let n; while ((n = w.nextNode())) if (n.textContent.includes(BAN)) hits.push(n.parentElement?.id || n.parentElement?.tagName);
     el.remove();
     return hits.length;
-  });
+  }, frag);
   return probe >= 1;
 };
 const termAll = [];
@@ -108,8 +134,8 @@ try { const rr = await fetch(HERO_URL); ok = rr.ok; html = await rr.text(); } ca
 check('W0-1a 页面 HTTP 可达', ok, HERO_URL);
 // 载体身份核（alldead 首跑教训：端口被旧检出 serve 占用时 200≠测的是本批页面）——
 // bfa0727 特征串必须出现，否则测错树整轮无效（S4 载体态的执行器自防）。
-check('W0-1a2 载体身份=改样批（assetPanel/DEFAULT_ENTITY 特征串在场）',
-  html.includes('assetPanel') && html.includes('DEFAULT_ENTITY'), { sig_assetPanel: html.includes('assetPanel'), sig_default: html.includes('DEFAULT_ENTITY') });
+check('W0-1a2 载体身份=改样批+0-A\u2032 批（assetPanel/DEFAULT_ENTITY/editBadge 三特征串在场）',
+  html.includes('assetPanel') && html.includes('DEFAULT_ENTITY') && html.includes('editBadge'), { sig_assetPanel: html.includes('assetPanel'), sig_default: html.includes('DEFAULT_ENTITY'), sig_badge: html.includes('editBadge') });
 await page.goto(HERO_URL, { waitUntil: 'networkidle' }).catch((e) => check('W0-1b goto', false, String(e)));
 await wait(MODE === 'live' ? 7000 : 2000); // live 起步机装配+冷编译余量
 let d = await D0();
@@ -248,9 +274,12 @@ await mergeScan('final');
 const termScan = termAll;
 const requireClean = process.env.HQ_REQUIRE_TERM_CLEAN === '1';
 if (requireClean) {
-  const st = await selfTestScan();
-  check('W0-N4s 扫描自证（阳性对照：注入禁词探针必被抓，needle 有效）', st, { hits: st });
-  check('W0-N4 界面 0 禁字（DOM 文本+aria/title/placeholder+title，全路径并集）', st && termScan.length === 0, termScan.slice(0, 6));
+  // 阳性对照双保险（高见远加固案）：探针样本取自洗前 git 原件真实行（独立于 needle 构造）
+  // + 预期计数交叉（srcCount≥1 才落探针）。若 needle 为错码，探针当场红 → 真断言不记 PASS。
+  const ps = getProbeSample();
+  const st = ps.frag ? await selfTestScan(ps.frag) : false;
+  check('W0-N4s 扫描自证（阳性对照·独立样本源：洗前件真实禁词行必被抓；预期计数交叉+语义校）', st, { probe_line: ps.line ?? null, src_count: ps.srcCount ?? null, err: ps.err ?? null });
+  checkB('W0-N4 界面 0 禁字（DOM 文本+aria/title/placeholder+title，全路径并集）', termScan.length === 0, !st, { gate: st ? '对照绿' : 'BLOCKED：N4s 对照未过，负向不记 PASS', hits: termScan.slice(0, 6) });
   // N4b 双向钉（许清楚对接单 22:0x 建议采纳）：清洗不能靠「抹掉文案」过负向——
   // 正向锚=产品语言（机器人/资产）必须在场，负向=禁字 0，两向同绿才算真清洗。
   const pos = await page.evaluate(() => {
@@ -270,7 +299,8 @@ check('N0 全程 0 应用级 console error / pageerror（favicon 除外）', app
 const nPass = checks.filter((c) => c.pass).length;
 const result = {
   id: 'QA-W0-HERO-001-REV-' + MODE, plan: 'v2.0 改样批（dev@bfa0727 环境编辑器形态；判据逻辑=并版口径，路径断言重映射）',
-  tested_commit: 'bfa0727 (dev/qian-duanfang，未合 main—S4 载体态如实标注)',
+  // 载体 rev 动态取（纪律：记录只写实测之物，禁硬编——本轮曾以 bfa0727 硬编跑 094e390，虚记即改根）
+  tested_commit: (process.env.HQ_CARRIER_REV || 'unknown') + ' (main，QA_CARRIER_REV 由检出 git rev-parse 注入)',
   runner_note: '独立检出 qa-w0-rev@bfa0727；serve:' + (MODE === 'live' ? '8912 --with-live(external 8675-8677)' : '8913 死端口 9701-9703 全灭场景') + '；pw=' + hit,
   env: { mode: MODE, url: HERO_URL, node: process.version, gate: requireClean ? 'N4 入门禁' : 'N4 基线' },
   total: checks.length, pass: nPass, fail: checks.length - nPass,

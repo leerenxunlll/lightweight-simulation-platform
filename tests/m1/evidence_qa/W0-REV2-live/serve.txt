@@ -1,0 +1,13 @@
+    ✔ so101:9711 → 起服清暂停（已继续）
+    ✔ track:9712 → 起服清暂停（已继续）
+    ✔ quad:9713 → 起服清暂停（已继续）
+演示服务：http://127.0.0.1:8914/
+  GLB 目录：C:\Users\XUN\WorkBuddy\_gao_main_check\spike\asset-convert\out_so101\glb  → 缺 17/17 个：base_motor_holder_so101_v1.glb, base_so101_v2.glb, sts3215_03a_v1.glb, waveshare_mounting_plate_so101_v2.glb, motor_holder_so101_base_v1.glb, rotation_pitch_so101_v1.glb, upper_arm_so101_v1.glb, under_arm_so101_v1.glb, motor_holder_so101_wrist_v1.glb, sts3215_03a_no_horn_v1.glb, wrist_roll_pitch_so101_v2.glb, wrist_roll_follower_so101_v1.glb, wrist_roll_follower_so101_gripper_part0_v1.glb, wrist_roll_follower_so101_camera_mount.glb, moving_jaw_so101_v1.glb, moving_jaw_so101_gripper_part0_v1.glb, moving_jaw_so101_gripper_part1_v1.glb
+  ⚠ 缺 GLB：机械臂会显示不全。补法：在 spike/asset-convert 下运行
+      python -m mjcf_convert C:\Users\XUN\WorkBuddy\qa-w0-rev\assets\vendor\robotstudio_so101 ./out_so101 --asset-id so101
+    或设 DEMO_GLB_DIR 指向已有 glb 目录（如 spike/asset-convert/out_so101_g4/glb）
+  实时服务（--with-live）：解释器 C:/Users/XUN/WorkBuddy/_gao_v1_venv/Scripts/python.exe · lulusim C:\Users\XUN\WorkBuddy\qa-w0-rev
+    ✔ so101 → 已拉起 ws://127.0.0.1:9711/ws
+    ✔ track → 已拉起 ws://127.0.0.1:9712/ws
+    ✔ quad → 已拉起 ws://127.0.0.1:9713/ws
+  实时页：http://127.0.0.1:8914/live.html

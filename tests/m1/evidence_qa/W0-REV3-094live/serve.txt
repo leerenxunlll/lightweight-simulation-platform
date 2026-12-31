@@ -1,0 +1,10 @@
+    ✔ so101:9711 → 起服清暂停（已继续）
+    ✔ track:9712 → 起服清暂停（已继续）
+    ✔ quad:9713 → 起服清暂停（已继续）
+演示服务：http://127.0.0.1:8914/
+  GLB 目录：C:\Users\XUN\WorkBuddy\lulu-wt-qian\spike\asset-convert\out_so101\glb  → OK（17 个）
+  实时服务（--with-live）：解释器 C:/Users/XUN/WorkBuddy/_gao_v1_venv/Scripts/python.exe · lulusim C:\Users\XUN\WorkBuddy\qa-w0-rev
+    ✔ so101 → 已拉起 ws://127.0.0.1:9711/ws
+    ✔ track → 已拉起 ws://127.0.0.1:9712/ws
+    ✔ quad → 已拉起 ws://127.0.0.1:9713/ws
+  实时页：http://127.0.0.1:8914/live.html
