@@ -19,6 +19,8 @@ _VENDOR_DIR = {
     "ur5e": "universal_robots_ur5e",
     "xarm7": "ufactory_xarm7",
     "rebot_devarm": "seeed_rebot_devarm",
+    # 0-B 换脸小车：非 menagerie 源，上游组织目录另起（manifest 带 repos 表）
+    "tb3": "ROBOTIS-GIT/turtlebot3",
 }
 
 # license_url：上游仓库 LICENSE 原文（与 a5 转换器 mjcf_convert.KNOWN_LICENSES 同值；
@@ -31,6 +33,7 @@ _LICENSE_URL = {
               "ufactory_xarm7/LICENSE"),
     "rebot_devarm": ("https://github.com/google-deepmind/mujoco_menagerie/blob/main/"
                      "seeed_rebot_devarm/LICENSE"),
+    "tb3": "https://github.com/ROBOTIS-GIT/turtlebot3/blob/main/LICENSE",
 }
 
 # 视口按 assets.meshes[].url 取 GLB（相对演示页/assetBaseUrl）；约定前缀可环境变量覆盖。

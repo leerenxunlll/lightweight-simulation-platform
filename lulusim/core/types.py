@@ -386,6 +386,27 @@ class Scene:
         """SimpleCore 赛道（地面图案函数）。params 透传 Track 字段。"""
         return self._register(Entity(kind="track", name=name, params=track_params))
 
+    def add_tb3(self, name: str = "tb3", *, pos=(0.0, 0.0, 0.0),
+                option_policy: str = "parent") -> Entity:
+        """MuJoCo 真动力学差速小车 TurtleBot3 Burger（0-B 换脸 · 1/2 出口）。
+
+        走 place_robot 资产路径（kind="robot"，asset_id="tb3"，源
+        ROBOTIS-GIT/turtlebot3 @328f6c97，Apache-2.0）：
+          - 驱动：`set_ctrl({"wheel_left":N·m,"wheel_right":N·m})`
+            （ctrlrange ±0.2 N·m 标定基线；同值前进、差值转向）；
+          - **gravcomp=False**：小车靠轮子正压抓地，必须受重力——同 quad 教训，
+            臂链 B7 补偿口径套车上=悬空自由落体（负向单测拦截）；
+          - freejoint 顶层（base_footprint），qpos 前 7 维 = 位姿四元数，
+            后 2 维 = 左右轮角位置（qpos_layout 命名 joint 段）；
+          - 执行器为标定基线非终态：travel 位移判据已过（0.4953m/2s），
+            动力学精标（轮速过冲、沉降偏深）随 1/6 批 AC 复跑收口
+            （output/v2-0b-face-swap-review.md §六）。
+        pos 为底盘放置点（home 帧已抬 z=0.010，轮底恰贴地）。
+        """
+        return self._register(Entity(
+            kind="robot", name=name, pose=Pose(pos), asset_id="tb3",
+            params={"option_policy": option_policy, "gravcomp": False}))
+
     # ---- 传感器 ----
     def mount_sensor(self, type: str, name: str, *, owner: str | None = None,
                      **params) -> SensorSpec:

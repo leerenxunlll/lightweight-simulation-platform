@@ -98,18 +98,27 @@ x500 放 1/6 全量档的原因，不在 1/2 里承诺。
 ## 四、myCobot 预研三问（回填）
 
 **① URDF→MJCF 第一道卡点是什么？**
-不是 transmission（我原本这么预判，实测推翻）。按严重度排：
+（判定基于**主形态 `mycobot.urdf.xacro`**，直喂 MuJoCo 4.2.0 实测。
+我此前两版初判都不准：先猜 transmission、又看 `mycobot_with_vision.urdf` 变体
+判成「路径不一致 / 全链无 inertial」——变体不等于主形态，实测后修正如下。）
 
-1. **mesh 引用路径与仓库实际布局不一致**（第一卡点，最靠前）：
-   URDF 写 `package://mycobot_description/urdf/mycobot/joint1.dae`，
-   实际文件在 `urdf/mycobot/mesh/link1.dae`（jointN↔linkN 历史改名 + 多一层 mesh/）。
-   直接解析必 404——我按 URDF 声明路径 curl 全部 404，改按 mesh/ 目录才找到。
-2. **全链无 `<inertial>` 段**：所有 link 只有 visual/collision，零质量 body
-   MuJoCo 会报错或退化 → 必须自建质量/惯量表（对齐真实 1.5kg 级机型参数）。
-3. **visual 与 collision 同引 .dae**：与 TB3 互补的另一半问题——这里 collision 是
-   **mesh**（MuJoCo 会导，但凸包/三角网格接触开销大），建议端口时降级为基元近似。
-4. 变体是 xacro（`mycobot.urdf.xacro` + `.gazebo.xacro` 插件段），需先 xacro 展开——
-   我们 TB3 已做过同类预处理，非新卡点。
+1. **第一卡点 = xacro 未展开**（实测坐实）：主形态直喂报
+   **`XML Error: missing element: 'inertia'`**——它用 `<xacro:cylinder_inertia m= r= h=/>`
+   macro 生成惯量 + `${}` 变量，MuJoCo 不跑 xacro 预处理。必须先展开成纯 URDF。
+   展开模拟（macro→占位 inertia、`${}`→常量、package://→绝对）后可推进到 mesh
+   打开步（报 `Error opening file .../mesh/link2.dae`=路径已解析对、只差文件）。
+   TB3 线已趟过同类预处理（`${namespace}` 置空），复用即可，工作量中。
+2. **transmission 段被 MuJoCo 静默忽略**（非报错卡点，但 S1 同族陷阱）：主形态有
+   18 处 `<transmission>`（SimpleTransmission + PositionJointInterface），解析器
+   **不认也不报错**→关节驱动不会自动生成，端口必须自行注入 `<motor>`
+   （同 quad/TB3），漏了就是「能编译不动」。
+3. **inertial 缺失只属 `.urdf` 变体**（更正我发给许清楚的初判）：`mycobot_with_vision.urdf`
+   等变体 link 只有 visual/collision **无 inertial**（零质量）要自建惯量表；
+   但主形态 xacro **是带质量**的——`link1 mass=10.0`（注释写明 for stable manipulation
+   in gazebo，是放大稳定值）需按真机 1.5kg 级重标，别照抄。
+4. **collision=.dae mesh + 上下限相等关节**：collision 是 mesh（会导但凸分解开销大，
+   收录建议降级基元、visual 留 mesh）；另有 `joint6` lower==upper 触发
+   `equal lower and upper limits, limit ignored` 警告，端口要清洗。
 
 **② 官方 mesh 压缩后体积量级？**
 - 280 m5 核心 7 个 `.dae` 未压 **13.55 MB**（link3 3.38MB 最大）；dae 是文本格式，
