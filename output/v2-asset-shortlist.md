@@ -26,8 +26,8 @@
 ## myCobot 预研（列候选不列死）
 
 - 源已核：elephantrobotics/myCobot（Apache-2.0 主库）+ mycobot_ros（BSD-3，附 280/320/mechArm/myPalletizer 全系 URDF 清单含夹爪/吸泵变体）。
-- 预研三问**已回填（艾皮安实测，fbdae3f@b47790a）**：
-  ① 第一卡点——**不是 transmission（我与艾皮安共同预判，实测双双推翻，S4 留痕）**：真身=**mesh 引用路径与仓库布局不一致**（URDF 写 `urdf/mycobot/jointN.dae`、实际在 `urdf/mycobot/mesh/linkN.dae`，按声明路径 curl 全 404）+ **全链无 `<inertial>` 段**（六臂零质量，须自建惯量表对齐真实 1.5kg 级参数）+ collision 是 mesh 建议降基元近似；xacro 展开非新卡点（TB3 已趟同类）。
+- 预研三问**已回填（艾皮安实测，fbdae3f→**829d483 修正版为准**，初版①已被其自纠推翻）**：
+  ① 卡点判定（基于主形态 `mycobot.urdf.xacro` 直喂 MuJoCo 4.2 实测）：**第一卡点=xacro 未展开**（报 `missing element: 'inertia'`，macro+${} 需预处理——TB3 线同型已趟、复用即可，工作量中）；**transmission=真陷阱但非解析卡点**（18 处被 MuJoCo **静默忽略不报错**→关节驱动不自动生成，端口须自注 `<motor>`，漏了=「能编译不动」，S1 同族）；「全链无 inertial」只属 with_vision 变体——主形态带质量但 link1 mass=10.0 系 gazebo 放大值，收录按真机 1.5kg 级重标；collision=.dae 建议降基元+joint6 上下限相等要清洗。 *教训链两向升级入册：我猜 transmission（对一半：是静默陷阱非解析卡点）→ 艾初版拿变体测矫枉过正「不是它」→ 主形态实测定稿。**变体≠主形态：测哪个形态，结论就得标哪个形态**（S4 载体纪律在资产面的新同族）。*
   ② 体积：280 m5 核心 7 dae 未压 13.55MB → zlib 估 3~5MB；**全系警惕 .dae ≈173MB（jetsonNano 单文件 47MB）——收录必须 LOD+「清单进包、内容拉取」，不能整包进 wheel**。
   ③ 差异化（技术侧原话，产品文案我接）：**英雄栏唯一「真实可买的百元级六轴臂+官方 ROS 描述」双属性**——SO101 偏开源教育、Rebot 偏国产复刻，myCobot 撑「仿真调好的关节角直接下发真机」闭环叙事；一仓库覆盖全系=后续扩面成本最低来源。首批坑位值不值，这句子就是老板看的那句。
 - 扩充候选 +1 采纳：艾皮安报 **r1_rover**（PX4-gazebo-models，阿克曼/差速地面车）为小车第二候补——与无人机同仓库同许可体系，边际成本低，并入下方阵容建议的扩充池。
