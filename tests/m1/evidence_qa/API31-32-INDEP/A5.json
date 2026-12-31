@@ -1,0 +1,74 @@
+{
+  "id": "A5",
+  "name": "safe_descend 空旷目标 → safe=True 且 blocked=False（恒 blocked 解除）",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "A5.1 空旷目标下探 blocked=False（恒 blocked 已解除）",
+      "pass": true,
+      "detail": "blocked_at=None"
+    },
+    {
+      "name": "A5.2 safe=True",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A5.3 场景静止穿透对确实存在（否则本判据无意义）",
+      "pass": true,
+      "detail": "all=4 robot=0"
+    },
+    {
+      "name": "A5.4 sweep 计数里无 scene 档对",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "facts": {
+    "n_pen_all_after_settle": 4,
+    "n_pen_robot_after_settle": 0,
+    "pen_scope_dist": {
+      "scene": 4
+    },
+    "worst_m": -0.000108,
+    "worst_robot_m": 0.0,
+    "tcp_pos": [
+      0.2073,
+      0.0116,
+      0.4104
+    ],
+    "keys": [
+      "blocked",
+      "blocked_at",
+      "error_m",
+      "frame",
+      "n_penetrations",
+      "pairs",
+      "pos",
+      "q",
+      "safe",
+      "samples",
+      "target_reached",
+      "worst_m"
+    ],
+    "safe": true,
+    "blocked": false,
+    "blocked_at": null,
+    "n_penetrations": 0,
+    "error_m": 0.0014,
+    "target": [
+      0.2073,
+      0.0116,
+      0.3304
+    ]
+  },
+  "elapsed_s": 0.109,
+  "commit_sha": "674936fb0901e5e2f48210ad8ed15271b55cb9a7",
+  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/qa-f01-wheel"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}

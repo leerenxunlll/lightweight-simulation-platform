@@ -1,0 +1,46 @@
+{
+  "id": "B3",
+  "name": "API-032 语义：sphere 贴面按半径抬升（z = top + r）",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "B3.1 贴面放置高度 = 台面顶(0.20) + 半径(0.03)",
+      "pass": true,
+      "detail": "z=0.23"
+    },
+    {
+      "name": "B3.2 静置 0.4s 后球心 z ≈ 0.23（±5mm，物理自证半径语义未被曲解）",
+      "pass": true,
+      "detail": "z_settled=0.229475079359132"
+    },
+    {
+      "name": "B3.3 引擎侧 geom size 第一维 == 0.03（半径直接入引擎，无缩放）",
+      "pass": true,
+      "detail": "raw=[0.03, 0.0, 0.0]"
+    }
+  ],
+  "facts": {
+    "placed_pos": [
+      0.45,
+      0.0,
+      0.23
+    ],
+    "table_top": 0.2,
+    "expected_z": 0.23,
+    "settled_z": 0.22948,
+    "geom_size": [
+      0.03,
+      0.0,
+      0.0
+    ]
+  },
+  "elapsed_s": 0.007,
+  "commit_sha": "674936fb0901e5e2f48210ad8ed15271b55cb9a7",
+  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/qa-f01-wheel"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}
