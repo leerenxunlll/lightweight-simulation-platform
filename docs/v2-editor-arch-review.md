@@ -173,7 +173,7 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 
 ## 8. 苏通道表（V2-FILTER-PARAMS-001 v0.2@5474941）三裁 + track 报备核准
 
-- **X5 RNG owner：公共随机的权威种子 owner = Sim 门面**（非 backend）。[实测] `Sim(seed=…)` 现成（sim.py:34-37，DEFAULT_SEED=0，「开箱即确定性」注释原文）；**不存在共享 Generator 对象**——注入链各消费者按 `sim.seed ⊕ 通道名派生私有子流`（spawn/stream 分档），灰度先例即此范式（[实测] simplecore/sensor.py:21 私有 `default_rng(seed)` + :24-25 reset 重播种）。此裁令「公共流只读不调」自动成立（无可调共享对象），艾建流/严断言两侧同源不各建各。reset 语义随灰度先例：子流回初始播种。
+- **X5 RNG owner：公共随机的权威种子 owner = Sim 门面**（非 backend）。[实测] `Sim(seed=…)` 现成（sim.py:34-37，DEFAULT_SEED=0，「开箱即确定性」注释原文）；**不存在共享 Generator 对象**——注入链各消费者按 `sim.seed ⊕ 通道名派生私有子流`（spawn/stream 分档），灰度先例即此范式（[实测] lulusim/backends/simplecore/sensor.py:21 私有 `default_rng(seed)` + :24-25 reset 重播种）。此裁令「公共流只读不调」自动成立（无可调共享对象），艾建流/严断言两侧同源不各建各。reset 语义随灰度先例：子流回初始播种。
 - **X1 首建 act：裁 (a) `act:=ctrl` 预置，限定 ON 态注入链内**。OFF 态执行器无 dyntype 即无 act 状态变量，G0 基线零影响（这条边界写死防误读「预置破关态哈希」）。(a) 与 G4 贴面消沉降坑同族：初始态=静止平衡，用户不见「首 tick 滑入」bug 相。运行改 τ 不重置 act（他 §1.5 已自拆）维持——两决定异曲同工：状态跳变只能来自显式语义。
 - **X4 delay 键名：不锁，维持 R1 误配即 raise**。锁名=granularity 未定期的接口提前承诺（delay_s 连续 vs 传感器 delay_steps 离散未收敛）；V2-b 定稿时一并裁。
 - **track tau=0.08 报备：核准**。car.py 内建指数滞后是模型参数非注入，「关=保留 0.08」的 G0 语义解释成立（其 R3 校验+告警照收）；**补一条**：ON 态 `filter_tau_s` 对 track = **显式覆盖内建值**，覆盖后生效值走 `sim.hw_errors` 回显面（可查可调纪律，学生查到的必须是终值非模板默认）。「三档一个数」产品物料前提（跨引擎同型 FILTEREXACT）认可。
@@ -186,7 +186,7 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 
 措辞原则三条：① **两 surface 两命名不合并**（CarParams.tau=资产物理属性归 .simrec 模型段 / filter_tau_s=平台行为叠加归 hw_errors 段；不改任何现名——改名炸旧文件兼容，拍板⑤禁区）；② **优先级写死**：注入面 > 模型面，仅 ON 态生效；③ **同族自查归苏**：传感器侧 `noise_std_rad` vs 灰度内建 `noise_std`（sensor.py 现成参数）是同一覆盖形态，照 track R3 句式补齐——防艾实现时两通道两种语义。
 
-**③ 的 scope 终裁（苏 v0.4@05700e0 报备跟进）**：语义层同族成立、**域层不成立**（灰度值域 [0,1] 归一化光强，rad 键无承接域）——裁：**`noise_std_rad` 仅适用 rad 域编码器类通道；灰度 `noise_std` 本批维持纯模型面参数不接入 hw_errors**。附由=域诚实（B11 反着打：不给错单位）/本批单档纪律自洽/V2-a 无「运行时改灰度噪声」真需求。路径保留：V2-b 若出灵敏度曲线需求开 **`noise_std_norm` 新键**（[0,1] 域自解释），**绝不复用 `_rad` 扩域**（键名即契约）。附带收编一条平台内 X6 合规先例：灰度 OFF 门控 `simplecore/sensor.py:31` 在 rng 求值**之前**、0 值零消耗——比乘0旁路干净，艾落码引用面=noise_hook + gray 门控**双先例**。
+**③ 的 scope 终裁（苏 v0.4@05700e0 报备跟进）**：语义层同族成立、**域层不成立**（灰度值域 [0,1] 归一化光强，rad 键无承接域）——裁：**`noise_std_rad` 仅适用 rad 域编码器类通道；灰度 `noise_std` 本批维持纯模型面参数不接入 hw_errors**。附由=域诚实（B11 反着打：不给错单位）/本批单档纪律自洽/V2-a 无「运行时改灰度噪声」真需求。路径保留：V2-b 若出灵敏度曲线需求开 **`noise_std_norm` 新键**（[0,1] 域自解释），**绝不复用 `_rad` 扩域**（键名即契约）。附带收编一条平台内 X6 合规先例：灰度 OFF 门控 `lulusim/backends/simplecore/sensor.py:31` 在 rng 求值**之前**、0 值零消耗——比乘0旁路干净，艾落码引用面=noise_hook + gray 门控**双先例**。
 
 **FILTEREXACT [来源] CTO 复核（苏 v0.5@dd97313 唯一挂账，当日办结）**：复核源从二手镜像升**一手**——mujoco **4.2.0** 发行包头文件 `include/mujoco/mjtype.h` mjtDyn 注释原文（本机实读 [实测]）：`mjDYN_FILTER // linear filter: da/dt = (u-a)/tau` / `mjDYN_FILTEREXACT // 同式 with exact integration`。结论：两者同一连续 ODE，FILTEREXACT=精确积分；**注（随苏 v0.6 证据分层收紧）**：解析解 `a'=u+(a-u)·exp(-dt/τ)` 与 τ<dt 离散失真属**推导层**（数学推导非官方注释原文），引用强度以此分层为准。苏 §3 选型判据与官方语义对位成立；引用规格建议已 DM 苏（版本钉死 4.2.0，镜像 URL 备查）。
 
