@@ -1,0 +1,13 @@
+# 资产哈希口径锁档（QA-ASSET-TRUTH-001，随 V2 今夜窗口合，team-lead 22:1x 令）
+# 实测依据：assets/vendor/manifest.json 记录的是仓库内 LF blob 的 sha256
+# （git show origin/main:assets/vendor/robotstudio_so101/so101.xml 原文 17206B、
+#   sha=982c02c027ec… 与 manifest 逐字节一致）。
+# Windows 机器 core.autocrlf=true 时 checkout 转 CRLF，导致原始口径 43/200 哈希假阳性
+# （全为文本/XML、本地字节恒大于声明字节；二进制 STL 全绿）。
+# CRLF 归一后 200/200 全绿零残留 —— 定性为基建缺陷（P3）而非资产造假。
+# 本档锁 assets/ 面 eol=lf 使 checkout 哈希恒等于 manifest；二进制资产显式标 binary 防损坏。
+assets/** text eol=lf
+assets/**/*.stl binary
+assets/**/*.STL binary
+assets/**/*.glb binary
+assets/**/*.gltf text eol=lf
