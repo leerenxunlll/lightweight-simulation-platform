@@ -72,7 +72,7 @@
 | `joystick` | `{"x": number, "y": number}` | 两分量 `_is_num` | 向量长 > `radius` → 等比钳到半径（方向保留），回显生效值 |
 | `button` / `key` | boolean | 严格 bool | `true`=按下，`false`=释放（§3.2 释放语义） |
 
-*toggle=布尔开关（如「拟真误差 开/关」——老板 V2 拟真开关在 ui 层的现成挂载点，**注册制**：默认值由服务端 profile 决定并回显，页面只是视图）。
+*toggle=布尔开关（如「拟真误差 开/关」——老板 V2 拟真开关在 ui 层的现成挂载点，**注册制**：默认值由服务端 profile 决定并回显，页面只是视图）。**拟真 toggle 语义边界批注（许 P2 延伸，X6 裁）**：「页面 toggle 关 → 行为字节级回到 beta 态」是 toggle→profile 写路径的自然推论，零新机制；实现纪律——profile 关闭态 MUST 走「不调 delay 采样、不注噪声」的**代码短路**，不许「乘 0/加 0」浮点旁路（末位污染，字节级承诺担不起）——进波次 1 契约批。
 `bind.ctrl` 走 `<robot>/<执行器短名>` 与既有 `set_ctrl` 同一寻址表（同一 `available` 兜底）。
 
 ### 2.5 joystick 双目标绑定（R5 裁决：采纳许 P1-a 方向）
