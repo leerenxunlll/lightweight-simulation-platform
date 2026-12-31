@@ -1,0 +1,40 @@
+{
+  "id": "QA-G0-REVIEW-001",
+  "verdict": "CONFIRMED",
+  "per_preset": {
+    "so101": {
+      "match_yan": true,
+      "self_reruns_match": true,
+      "mine": [
+        "d67b1fdba7b01b44",
+        "d67b1fdba7b01b44"
+      ],
+      "yan_expected": "d67b1fdba7b01b44"
+    },
+    "track": {
+      "match_yan": true,
+      "self_reruns_match": true,
+      "mine": [
+        "e3268450cef9abf1",
+        "e3268450cef9abf1"
+      ],
+      "yan_expected": "e3268450cef9abf1"
+    },
+    "quad": {
+      "match_yan": true,
+      "self_reruns_match": true,
+      "mine": [
+        "e65e96c8de417908",
+        "e65e96c8de417908"
+      ],
+      "yan_expected": "e65e96c8de417908"
+    }
+  },
+  "anchor_asserts": {
+    "tested_commit": "2a716a9",
+    "tip": "ad50522",
+    "af83bbf..tip lulusim_diff": "empty (git 核过)",
+    "carrier": "qa-48-main 独立检出 @tip，git clean -ndx 空"
+  },
+  "note": "算法=当事方声明口径（canon/chain），代码独立自写+独立检出+独立进程×2×3preset；末态全精度比对在 runs 明细"
+}
