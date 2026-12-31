@@ -13,7 +13,9 @@
 | 2 | 22:28 | main blob@9de3ed1 后复跑 | QA-ASSET-TRUTH-001（+eol drift 自动判语） | **17P/0F**/2B/2N | evidence_qa/ASSET-TRUTH/asset_truth_20261231-222804.json | drift 判语实测命中（202=202 指纹）转 NOTE；A1 两源 timeout 记 BLOCKED（瞬断口径，两轮同红才定性）；阳性对照三用例全过 |
 | 3 | 22:2x | 8911 served=main blob 双绿(C0：144df436/3a93f8d2) | QA-UI-STRICT-001 首跑 | 13P/2F | evidence_qa/UI-STRICT-1798727024649/（4 截图+JSON） | U1 ellipsis 在位→WARN（信息量损失记一句）；U3 占位文案 FAIL→按裁定存档=新页门禁必过关，不回归修旧壳 |
 | 4 | 22:3x | 8911 C0 双绿复跑 | QA-UI-STRICT-001（U6 升级账本实证） | 13P/2F（同②红，账本绿） | evidence_qa/UI-STRICT-1798727439648/ | U6 拖放落位 **PASS**：demoEnts=[so101@origin(点装原位), so101@(-0.5,0.5)(拖落新增)]，多实体共场语义成立；观察项 O-1：registry 显 so101 running=true 但 mode=offline（疑瞬断降级，两轮同红才定性） |
-| 5 | 待跑 | 窗口合批笔 | 前端 K 段 + UI-STRICT + 资产三件套 | — | — | 22:45 起每笔合 main 即跑 |
+| 5 | 22:4x | 新页首闸 /editor/v2.html@baea797(C0=14d0e65d) | QA-UI-STRICT-001 首闸 | 新页 U4 **FAIL×2 阻断** | UI-STRICT-1798727956681/ | 打回单：/editor/vendor/* 404 三点实测（importmap 相对路径 vs serve 只铺 spike/demo/vendor/），three 断链=世界黑屏，A1 判据不成立；U1/U2/U3/U5/U7 绿（文案面干净记一句） |
+| 6 | 22:4x | 修复复验 main=ccb7920 | QA-UI-STRICT-001 复跑 | **新页 9 项全绿**（1WARN=U7 无钩子） | UI-STRICT-1798728158299/ | vendor 两点 200 实测生效；③冲突判定=无实质冲突（editor 面 vendor 691654B/8e71269b CRLF vs demo 面 691648B/08fd7545 LF，第 3 字节起差=纯 EOL，内容等价）；K 段硬核前置=请钱随第二笔带只读 __world 钩子 |
+| 7 | 待跑 | 窗口合批笔（钱第二笔 live 接线等） | K 段 + UI-STRICT + 资产三件套 | — | — | 每笔合 main 即跑 |
 
 ## 二、四款快判（22:2x 交付，老板视角）
 
