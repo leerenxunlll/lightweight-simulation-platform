@@ -37,6 +37,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import statistics
 import datetime
@@ -576,15 +577,39 @@ def measure_attribution(presets, steps: int, small: int, repeats: int) -> dict:
 
 
 # ---------------------------------------------------------------- ⑥ 跨轮核对
-def _collect_window(d: dict):
+def _collect_window(d: dict, cred_name: str = ""):
+    """采集窗 = [generated_at, generated_at + elapsed]（终点再与文件名戳取较大者）。
+
+    **这里我一度把自己改错过一次，记录以免重犯**：我怀疑 generated_at 是
+    落盘时刻（终点）而非起点，动手把锚点改成 [gen − elapsed, gen]，跑出来
+    作废名单从 7 张变 10 张、还"发现"对外 p99 出处 114323Z 是脏样本。拿凭证
+    实证后确认那个改动是错的：`generated_at_utc` 写在 payload 构造处
+    （main 里 `t0 = perf_counter()` 之后、各项测量**之前**），文件名戳才是
+    落盘时刻——15 张凭证逐张 `文件名 − generated_at ≈ elapsed`
+    （如 114323Z：gen 11:39:46、名 11:43:23、Δ217s、elapsed 216.2s），
+    所以起点就是 generated_at。按错误锚点算出的 3 张"新增重叠"全是
+    把窗口往过去平移 elapsed 秒造成的**假阳性**，反而会把没问题的轮次误杀。
+    结论：正确判据是 [gen, gen + elapsed]；文件名戳作为落盘终点参与取大，
+    让 elapsed 未覆盖的聚合/写盘时间也算进窗口（宁可保守误废，不可漏废）。
+    """
     g, el = d.get("generated_at_utc"), d.get("elapsed_seconds")
-    if not g or el is None:
+    if not g:
         return None
     try:
         a = datetime.datetime.strptime(g, "%Y-%m-%dT%H:%M:%SZ")
-        return (a, a + datetime.timedelta(seconds=float(el)))
     except Exception:
         return None
+    b = a + datetime.timedelta(seconds=float(el or 0))
+    m = re.search(r"T(\d{8})Z", cred_name or "")
+    if m:                               # 文件名戳 = 落盘时刻（与 gen 同日才有意义）
+        try:
+            nm = datetime.datetime.strptime(
+                a.strftime("%Y%m%d") + m.group(1), "%Y%m%d%H%M%S")
+            if nm > b:
+                b = nm
+        except Exception:
+            pass
+    return (a, b)
 
 
 def overlapping_credentials() -> dict:
@@ -605,7 +630,7 @@ def overlapping_credentials() -> dict:
             d = json.loads(f.read_text(encoding="utf-8"))
         except Exception:
             continue
-        w = _collect_window(d)
+        w = _collect_window(d, f.name)
         if w:
             items.append((f.name, w))
     out = {}
@@ -1216,6 +1241,19 @@ def main() -> int:
     # ③ 快照/人读表是**可重建产物**（可覆盖）；单项运行（--only）不得抹掉
     #    已有其它项 → 读旧快照合并（历史项保留其原来源标注）
     snap = OUT / "v1-perf-numbers.json"
+    # 守卫（**必须在合并之前**，否则 merged_measures 已经把本次数据抄进去了，
+    # 事后清空 this_run 等于没拦）：本次凭证若与其它采集窗重叠（自并发），
+    # 不得作为快照来源——否则一次手滑的并发运行会把自己晋升成对外数字，
+    # 而 crossrun 的作废规则只管聚合，管不到"本次测到的项"。
+    # 注意凭证本身（上面 ②）仍然落盘：无效采集也是可审计的环境证据。
+    try:
+        _ov = set((cross.get("self_concurrent_credentials") or {}).keys())
+    except Exception:                    # pragma: no cover
+        _ov = set()
+    if cred.name in _ov:
+        print(f"[warn] 本次凭证 {cred.name} 与别的采集窗重叠（自并发），"
+              f"其测量项**不写入快照**，快照保留上一次有效来源")
+        this_run = {}
     merged_measures = dict(this_run)
     merged_sources = {k: cred.name for k in this_run}
     merged_sources["crossrun"] = cross_src
