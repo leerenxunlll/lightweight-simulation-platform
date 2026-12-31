@@ -1,0 +1,129 @@
+{
+  "case": "QA-ASSET-TRUTH-001",
+  "run_at": "20261231-221959",
+  "ref": "origin/main",
+  "ref_sha": "fd6604fc40609edfe38e266841fe80e59fcaa1aa",
+  "tested_commit_note": "blob 层判定与 checkout 无关；tested=main blob",
+  "summary": {
+    "PASS": 17,
+    "FAIL": 1,
+    "BLOCKED": 0,
+    "NOTE": 1
+  },
+  "results": [
+    {
+      "gate": "A1-URL",
+      "name": "default",
+      "status": "PASS",
+      "detail": "https://github.com/google-deepmind/mujoco_menagerie -> 200"
+    },
+    {
+      "gate": "A1-URL",
+      "name": "ROBOTIS-GIT/turtlebot3",
+      "status": "PASS",
+      "detail": "https://github.com/ROBOTIS-GIT/turtlebot3 -> 200"
+    },
+    {
+      "gate": "A2-LICENSE",
+      "name": "robotstudio_so101",
+      "status": "PASS",
+      "detail": "license 在库（25 件）"
+    },
+    {
+      "gate": "A2-LICENSE",
+      "name": "universal_robots_ur5e",
+      "status": "PASS",
+      "detail": "license 在库（25 件）"
+    },
+    {
+      "gate": "A2-LICENSE",
+      "name": "ufactory_xarm7",
+      "status": "PASS",
+      "detail": "license 在库（24 件）"
+    },
+    {
+      "gate": "A2-LICENSE",
+      "name": "seeed_rebot_devarm",
+      "status": "PASS",
+      "detail": "license 在库（121 件）"
+    },
+    {
+      "gate": "A2-LICENSE",
+      "name": "ROBOTIS-GIT/turtlebot3",
+      "status": "PASS",
+      "detail": "license 在库（5 件）"
+    },
+    {
+      "gate": "A3-HASH",
+      "name": "robotstudio_so101",
+      "status": "PASS",
+      "detail": "25/25 blob(LF) sha 全中；工作区 EOL-NOISE 计数 0"
+    },
+    {
+      "gate": "A3-HASH",
+      "name": "universal_robots_ur5e",
+      "status": "PASS",
+      "detail": "25/25 blob(LF) sha 全中；工作区 EOL-NOISE 计数 0"
+    },
+    {
+      "gate": "A3-HASH",
+      "name": "ufactory_xarm7",
+      "status": "PASS",
+      "detail": "24/24 blob(LF) sha 全中；工作区 EOL-NOISE 计数 0"
+    },
+    {
+      "gate": "A3-HASH",
+      "name": "seeed_rebot_devarm",
+      "status": "PASS",
+      "detail": "121/121 blob(LF) sha 全中；工作区 EOL-NOISE 计数 0"
+    },
+    {
+      "gate": "A3-HASH",
+      "name": "ROBOTIS-GIT/turtlebot3",
+      "status": "FAIL",
+      "detail": "blob 哈希不符 1 件：['LICENSE(blob sha=f9946796a8a5!=exp ac8793d277f1)']"
+    },
+    {
+      "gate": "B-MESH-LOW",
+      "name": "assets",
+      "status": "PASS",
+      "detail": "174 件 mesh 无低于阈值视觉件（碰撞件 *_col_* 豁免计账）"
+    },
+    {
+      "gate": "B-WOOD",
+      "name": "quad_platform.xml",
+      "status": "NOTE",
+      "detail": "zero-mesh 纯 primitive（13 geom）→ 木棍面，走替换台账不判 PASS"
+    },
+    {
+      "gate": "B-WOOD",
+      "name": "rebot_devarm_platform.xml",
+      "status": "PASS",
+      "detail": "引用真实 mesh，geom 117 个"
+    },
+    {
+      "gate": "B-WOOD",
+      "name": "so101_platform.xml",
+      "status": "PASS",
+      "detail": "引用真实 mesh，geom 55 个"
+    },
+    {
+      "gate": "B-WOOD",
+      "name": "tb3_platform.xml",
+      "status": "PASS",
+      "detail": "引用真实 mesh，geom 12 个"
+    },
+    {
+      "gate": "B-WOOD",
+      "name": "ur5e_platform.xml",
+      "status": "PASS",
+      "detail": "引用真实 mesh，geom 32 个"
+    },
+    {
+      "gate": "B-WOOD",
+      "name": "xarm7_platform.xml",
+      "status": "PASS",
+      "detail": "引用真实 mesh，geom 24 个"
+    }
+  ]
+}
