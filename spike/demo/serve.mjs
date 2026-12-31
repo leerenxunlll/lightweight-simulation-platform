@@ -303,6 +303,14 @@ http.createServer((req, res) => {
   if (rel === 'editor' || rel.startsWith('editor/')) {
     const sub = rel === 'editor' ? 'v2.html' : rel.slice(7) || 'v2.html';
     if (sub.includes('..')) { res.writeHead(400); res.end('bad alias'); return; }
+    // QA 首闸 U4 修（22:38）：v2.html importmap 相对 ./vendor/* 在 /editor/ 下 404
+    // → vendor 子路径回落到 spike/demo/vendor/（three/GLTFLoader 已铺处），一行映射最小面
+    if (sub.startsWith('vendor/')) {
+      const fpv = path.resolve(HERE, sub);
+      if (fpv.startsWith(path.join(HERE, 'vendor') + path.sep) && fs.existsSync(fpv) && !fs.statSync(fpv).isDirectory()) {
+        return sendFile(res, fpv);
+      }
+    }
     const fp3 = path.resolve(REPO, 'spike', 'editor', sub);
     if (!fp3.startsWith(path.resolve(REPO, 'spike', 'editor') + path.sep) || !fs.existsSync(fp3) || fs.statSync(fp3).isDirectory()) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('404 ' + rel); return;
