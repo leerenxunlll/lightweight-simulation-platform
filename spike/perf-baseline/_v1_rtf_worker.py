@@ -45,10 +45,22 @@ sys.path.insert(0, str(ROOT))
 MIN_STEPS = 500          # 每轮最少物理步（防探针估速过低导致窗口退化成几毫秒）
 
 
-def make_sim(preset: str):
+def make_sim(preset: str, hw=None, hw_path: str = "ctor"):
+    """hw=None → 与原版逐位一致（向后兼容，v1 凭证复跑不受影响）。
+
+    X4 透传（苏算子，随 HW-a 批启用）：hw 为 hw_errors dict；
+    hw_path="ctor" → Sim(scene, seed, hw_errors=hw)；
+    hw_path="set"  → 先建 OFF 再 set_hw_errors(**hw)（首设=recompile 路径，§8.2 补裁）。
+    """
     from lulusim.live import preset_scene
     from lulusim.sim import Sim
-    return Sim(preset_scene(preset), seed=0)
+    if hw is None:
+        return Sim(preset_scene(preset), seed=0)
+    if hw_path == "ctor":
+        return Sim(preset_scene(preset), seed=0, hw_errors=hw)
+    sim = Sim(preset_scene(preset), seed=0)
+    sim.set_hw_errors(**hw)
+    return sim
 
 
 def trace_sha256(sim, n_steps: int) -> str:
@@ -102,9 +114,13 @@ def main() -> int:
     repeats = int(sys.argv[2]) if len(sys.argv) > 2 else 5
     min_sim_s = float(sys.argv[3]) if len(sys.argv) > 3 else 10.0
     wall_target = float(sys.argv[4]) if len(sys.argv) > 4 else 2.0
+    # X4 hw 透传（苏算子）：argv[5]=hw_errors JSON（缺省 None=原版口径），
+    # argv[6]="ctor"|"set"（注入路径，仅 hw 非空时有意义）。
+    hw = json.loads(sys.argv[5]) if len(sys.argv) > 5 and sys.argv[5] else None
+    hw_path = sys.argv[6] if len(sys.argv) > 6 else "ctor"
 
     try:
-        sim0 = make_sim(preset)
+        sim0 = make_sim(preset, hw, hw_path)
     except Exception as e:
         print(json.dumps({"error": f"preset {preset!r} 构建失败: "
                                    f"{type(e).__name__}: {e}"}))
@@ -140,7 +156,7 @@ def main() -> int:
 
     walls, steps = [], []
     for _ in range(repeats):
-        sim = make_sim(preset)            # 每轮全新场景（工况同分布）
+        sim = make_sim(preset, hw, hw_path)   # 每轮全新场景（工况同分布）
         sim.step(max(1, int(round(0.2 / dt))))    # 短预热，在计时区外
         t1 = time.perf_counter()
         sim.step(n_steps)
@@ -148,7 +164,7 @@ def main() -> int:
         steps.append(n_steps)
 
     # 轨迹哈希用另一份全新场景（不影响上面的计时样本）
-    hash_one = trace_sha256(make_sim(preset), 200)
+    hash_one = trace_sha256(make_sim(preset, hw, hw_path), 200)
 
     peak = peak_working_set_mb()
     try:
@@ -159,6 +175,7 @@ def main() -> int:
 
     print(json.dumps({
         "preset": preset, "engine": sim.engine_name,
+        "hw": hw, "hw_path": hw_path if hw is not None else None,
         "engine_version": sim.engine_version, "physics_dt": dt, "seed": 0,
         "steps": steps, "wall_seconds": [float(w) for w in walls],
         "wall_seconds_median": statistics.median(walls),
