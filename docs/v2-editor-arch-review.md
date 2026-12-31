@@ -155,7 +155,7 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 |---|---|---|
 | 构造 | `Sim(scene, engine=…, hw_errors=None \| dict)` | None=OFF（与 V1 基线同路）；dict=按通道覆盖，未知键 → NameNotFoundError 带可用键列表（同 set_sanity_thresholds 口径） |
 | 查询 | `sim.hw_errors` → dict | 当前**生效值**（含默认展开），可断言——同 `sanity_thresholds` 属性面 |
-| 运行改 | `sim.set_hw_errors(**changes) → dict` | 返回新生效 dict；OFF 复位由 `set_hw_errors()` 全量重置表达；生效时机=下一 tick 起，**不回改已产出状态**（.simrec 回放确定性面） |
+| 运行改 | `sim.set_hw_errors(**changes) → dict` | 返回新生效 dict；OFF 复位由 `set_hw_errors()` 全量重置表达；生效时机=下一 tick 起，**不回改已产出状态**（.simrec 回放确定性面）。**生效时机分层见 §8.2 补裁**：首设/清除 filter_tau_s（dyntype 开关）= recompile 事件非热更 |
 
 - ui 层拟真 toggle（X6）的 profile 写路径即走 `set_hw_errors`——**toggle 是这张 API 面的视图，不是第二通道**（单一真源同族，杜绝「页面一套/代码一套」双真相）。
 - live 命令面 `set_hw_errors` 随实现批补主契约 §3 表（留位纪律：未实现前收到必回 `E_CMD_UNKNOWN`）。
@@ -189,6 +189,12 @@ E3核心 ─ E2树+面板 ─ E4模板库+注记 ─ E1视口编辑(gizmo/拾取
 **③ 的 scope 终裁（苏 v0.4@05700e0 报备跟进）**：语义层同族成立、**域层不成立**（灰度值域 [0,1] 归一化光强，rad 键无承接域）——裁：**`noise_std_rad` 仅适用 rad 域编码器类通道；灰度 `noise_std` 本批维持纯模型面参数不接入 hw_errors**。附由=域诚实（B11 反着打：不给错单位）/本批单档纪律自洽/V2-a 无「运行时改灰度噪声」真需求。路径保留：V2-b 若出灵敏度曲线需求开 **`noise_std_norm` 新键**（[0,1] 域自解释），**绝不复用 `_rad` 扩域**（键名即契约）。附带收编一条平台内 X6 合规先例：灰度 OFF 门控 `sensor.py:31` 在 rng 求值**之前**、0 值零消耗——比乘0旁路干净，艾落码引用面=noise_hook + gray 门控**双先例**。
 
 **FILTEREXACT [来源] CTO 复核（苏 v0.5@dd97313 唯一挂账，当日办结）**：复核源从二手镜像升**一手**——mujoco **4.2.0** 发行包头文件 `include/mujoco/mjtype.h` mjtDyn 注释原文（本机实读 [实测]）：`mjDYN_FILTER // linear filter: da/dt = (u-a)/tau` / `mjDYN_FILTEREXACT // 同式 with exact integration`。结论：两者同一连续 ODE，FILTEREXACT=精确积分；**注（随苏 v0.6 证据分层收紧）**：解析解 `a'=u+(a-u)·exp(-dt/τ)` 与 τ<dt 离散失真属**推导层**（数学推导非官方注释原文），引用强度以此分层为准。苏 §3 选型判据与官方语义对位成立；引用规格建议已 DM 苏（版本钉死 4.2.0，镜像 URL 备查）。
+
+**§8.2 艾落码批口径确认随记 + dyntype 开关=recompile 缺口补裁（艾 DM 反馈）**：
+- 艾三条确认收讫（X2 直贴/G0 顺序闸/范围一行）。其技术备注抓到 §7 真缺口，补两条纪律：
+  1. **OFF 态 act 键「整段缺席」为协议措辞**（非 null 非常驻零值），断言写 `"act" not in msg` 禁宽松等价比较——U10 逐字节一致在 act 段的实现形态。
+  2. **`set_hw_errors` 分层修正**：运行时**首设/清除** `filter_tau_s` = dyntype 从无到有/从有到无 = **编译期属性变化 → recompile+按名迁移唯一路径**（backend.py:126，set_gravcomp 同路）；act 无历史可迁，迁移初值=X1 已裁「首建 act:=ctrl 预置」（两裁定咬合点）；纯改值（0.1→0.2）才是「下一 tick 起效」热更。§7 原「下一 tick 生效」措辞对 recompile 类不准确，以此条为准。快照哈希在开关瞬间变化**属预期**（改的是模型非数值），yan C7 断言面拆两条：开→关回 OFF 编译态基线 + recompile 往返迁移报告（act 计数/applied path）可查。
+- HW-a 拆单行更新：内核缝三件=①构造期 dyntype 注入+X6 双先例门控 ②set_hw_errors 分层（热改值 vs recompile 开关）③capture/restore act 环+缺席断言。2~2.5 人日不变。
 
 ---
 
