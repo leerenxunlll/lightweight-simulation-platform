@@ -471,10 +471,17 @@ function pushFrame() {
 }
 
 // ---------- 后端注册表（可用性不硬编码：读 /api/presets；波 1 扩 source 三分区） ----------
+// 0-A' 加固件（许清楚三轮复跑观测：共享端口+swiftshader 并发下首屏 fetch 可能
+// 挂起不 reject，顶层 await 卡死后续装配 → A 段起步断言间歇掉绿）。修=重试 2 次、
+// 每次 3s 超时：最坏 6.5s 后必有定论（拿不到=全离线，画面仍是主状态），不再无限挂。
 let registry = null;
-try {
-  registry = await (await fetch('api/presets')).json();
-} catch { /* serve 没起或没带 --with-live → 全离线模式（兜底画面仍是主状态） */ }
+for (let attempt = 0; attempt < 2 && !registry; attempt++) {
+  try {
+    registry = await (await fetch('api/presets', { signal: AbortSignal.timeout(3000) })).json();
+  } catch {
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 500));
+  }
+}
 const liveOf = (preset) => registry?.presets?.find((p) => p.preset === preset && p.running) ?? null;
 
 // ---------- 环境内控制 ----------
