@@ -210,3 +210,32 @@ quad 合入 main 后按字面跑 quickstart 块3，报错性质从占位期 Attr
 3. GLB 首跑需手动转换一次、paused 全局态、track 无 3D 几何、页面暂无控制按钮——四条已知限制随 RELEASE-NOTES 对外披露即合规。
 
 **签字行：三 preset（so101/track/quad）功能面零缺陷、客户文档面四条工作流逐字跑通、安全红线真因拦截、数字凭证可独立重算——测试部对 V1 tag 签字放行。—— 严过关 2026-12-30**
+
+
+---
+
+# §14 F-01 附录：wheel 客户面首跑正式判定（2026-12-31，tag lulusim-v0.1.0-beta）
+
+判据：QA-M1-LIB-001 v1.7.1（de33b6f 五段完备）。载体：tag af83bbf 真 clone（443 ssh 通道）→ 官方 `scripts/build_wheel.py` 出 wheel（20,128,410B / 226 members / SHA256=6cf5cf8b…）→ 中立目录 venv 全依赖安装（客户姿势）→ quickstart 四块逐字跑。**7/7 → 通过。**
+
+- A1 前置断言：`lulusim.__file__` 落 `qa-f01-neutral\v\Lib\site-packages`、`__version__=0.1.0b0`（遮蔽态该轮作废，实测无遮蔽）
+- A2 wheel members 226 含 quad_platform.xml/tasks/quad.py（与钱端方 3e8bda4 态核对法同）
+- B1/B2/B3 块0/1/2 wheel 面**逐字一致**：arm 三行 / car 两行 / drone `pos=[1.2, 1.004, 1.0] err=0.42cm`（恰为文档值）——**「装出来的包真能跑」成立，V1 报告 wheel 面最后一环闭环**
+- B4 块3 说明性惯用式（缩进片段依赖上下文 sim/qc）dedent 后 compile() 有效，不计判定（同 §13 定性）
+- C1 跑后双保险：本轮全部 traceback/路径前缀核毕，无源码树遮蔽信号（唯一 traceback 系执行器首轮误用宿主解释器，属我脚本错非载体问题，已修 venv 绝对路径重跑）
+
+**执行中新增两条构建面发现（记 F-03/分发观察项）**：
+1. **绕过 `scripts/build_wheel.py` 直接 `pip wheel .` 产出 9,683B 空壳**（无资产，assets 靠构建脚本拷入包内）——wheel 面测试必须走官方构建链；此坑与遮蔽坑同族（都是「测的载体不是客户拿到的载体」），钱端方 verify 姿势天然走官方链，互认成立。
+2. tag 态 wheel SHA/字节与 3e8bda4 态（70f27d6…/20,086,571B）**不同属正常**（被测=tag 态），凭证引用一律按 tested_commit=af83bbf 记。
+
+证据：`tests/m1/evidence_qa/F01-wheel/`（result_json.json 7 checks + run.log，断言落头）；执行器 `tests/m1/qa_f01_wheel_runner.py` 收编可复跑。与钱端方 tag 后对表凭证互认归档（两条线各证各的：他 §1/§2/§3 逐字对表+我五段判据全核）。
+
+**门禁联动**：F-01 通过 → V1 已知限制清单无新增；tag 后质量闭环剩 D-04 夜采翻转与 v1.8 落笔两项，均不挡已发布形态。
+
+## §14.1 与钱端方 tag 后复核互认归档（2026-12-31，QA-F01-CROSSCHECK-001）
+
+钱端方按「tag 后互不等待」协议回传其客户视角复核原始数据（其侧 stdout 未入库，按 §0.1 S1 记口头凭证+我方独立重合实证）。我方独立核验三点（`tests/m1/evidence_qa/F01-wheel/CROSSCHECK_QDF.json`）：
+
+1. **包内容核数逐项吻合**：我方 tag clone 构建 wheel 独立复测 20,128,410B / 226 members / **examples 条目 0** / quad_platform.xml+tasks/quad.py 在包内——与其报数全中；重合面另含 §3 块2 逐字（pos 1.004/err 0.42cm）与装包断言（site-packages/0.1.0b0）。其遮蔽活案例自证（clone 内 quad_hover `__file__` 落源码树→作废重跑中立目录版）即 F-01 加严判据的实战首用，判据有效性获第三方印证。
+2. **载体态纠偏两条（S4 执行）**：其提及的 161cc5e（examples 加注裁定 a）实测在 **origin/dev/xu-qingchu**、H3 ENOENT 修复+回归断言（180e736）实测仅在 **origin/dev/qian-duanfang**，**均未合 main**——本报告与 runner 暂不引用，待合 main 后由 #48（tag 后客户视角正式复核）直接引用；「REAL_WS 45/45 开发态 vs wheel 客户态」两条线分账声明合规。
+3. **互认结论**：F-01 wheel 面**双线互认成立**（两独立检出、两独立 venv、两条执行链，客户工作流与包核数逐位一致）。ENOENT 坑（纯 pip 客户起服姿势）属 V1.1 观察项不追改 V1 tag。

@@ -1,0 +1,28 @@
+{
+  "note_id": "QA-F01-CROSSCHECK-001",
+  "date": "2026-12-31",
+  "parties": "严过关（QA-F01-RUN，dev/yan-guoguan@82713f1，7/7）× 钱端方（tag 后客户视角复核，原始 stdout 未入库=口头凭证）",
+  "protocol": "tag 后互不等待协议（team-lead 批）+ §0.1 S4 凭证线分离 + S1 实效核",
+  "qdf_claims_recorded": {
+    "carrier": "真 clone origin/main @ lulusim-v0.1.0-beta（af83bbf，ls-remote+peel 自核）；scripts/build_wheel.py 现构建 wheel 20,128,410B / 226 members；examples/ 0 条（161cc5e 裁定=a 加注，不打进包）",
+    "shield_assert": "v1tag-venv 中立目录 import → site-packages\\lulusim\\__init__.py / VER 0.1.0b0（True）；遮蔽活案例自证：clone 内跑 quad_hover.__file__ 落源码树 → 该遍作废，复制到中立目录重跑一遍才算 wheel 面",
+    "verbatim": "§1 cube z=0.559 / §2 距中心线 0.001 / §3 t=18.0s pos=[1.2,1.004,1.0] err 0.42cm 逐字一致（1.004 在许标注 1.003–1.004 容差带）；quad_hover 中立版三 check 全 PASS（悬停/航点/solver_warning 0）",
+    "serve": "tag clone 内 PORT=8913 node spike/demo/serve.mjs --with-live 三 preset 全起（相邻布局）；纯 pip 客户姿势抓 ENOENT 坑→修复+回归断言 H3 两条在 dev/qian-duanfang@180e736",
+    "lines_split": "开发态 REAL_WS 45/45（bd39a39 源码树相邻布局）与客户态 wheel 面分账不互引（de33b6f 明文）"
+  },
+  "yan_independent_verification": {
+    "wheel_bytes_members": "本地 tag clone（qa-f01-wheel@af83bbf）构建 wheel 独立复测：20,128,410B / **226 members** / examples 条目 **0** / lulusim/assets/quad_platform.xml + lulusim/tasks/quad.py 在包内 —— 与钱端方报数逐项吻合（第五字节样本再证字节数非内容判据，zip 元数据差异口径维持 5a6846a 收口）",
+    "161cc5e": "实测在 origin/dev/xu-qingchu（quickstart/README/RELEASE-NOTES 三文件加注，§3 载体脱钩修法 a 裁定），**未合 main**——其「已落」指 dev 分支落地，引用须带分支态",
+    "H3_ENOENT_fix": "180e736 实测仅在 origin/dev/qian-duanfang，**未合 main**（merge-base 复核）——按钱端方自述「合 main 后 F-01 可直接引」，当前我的 §14 与 runner 不引该断言，合 main 后补引",
+    "overlap_with_mine": "§3 块2 逐字（pos 1.004/err 0.42）+ 装包断言 site-packages/0.1.0b0 + 226 members 三点与我 7/7 证据（result_json.json）独立重合；quad 三 preset live 面我另有 C-07-T3QUAD live 8699 与 V1 live_acceptance 39/39 对照线（源码树态，S4 不互引）"
+  },
+  "conclusion": "F-01 wheel 面双线互认成立：两独立检出/两独立 venv/两条执行链，quickstart 客户工作流与包内容核数逐位一致。钱端方 stdout 原件未入库部分按 S1 记『口头凭证+我方独立重合项实证』，其本人表示可按需打包（暂不索要，重合面已足够门禁）。挂账：H3 两条断言待 dev/qian-duanfang 合 main 后由 F-01 下轮（tag 后客户视角正式复核 #48）直接引用。",
+  "closure_20261231": {
+    "status": "双向 ack 闭环",
+    "qdf_receipt": "钱端方回执（417fc7a 已独立复核+归档件逐字核读）：①两处载体态纠偏照单全收，merge-base 复核与我结论一致，自认「161cc5e 已落」省分支态属引用脱钩同款小滑；②归档值逐项核对无补正项，「口头凭证+独立重合实证」S1 记法获其同意；③承诺 5 笔（7be5202/7bf35c2/e0c50e5/180e736/bd39a39）已按 §4 提请高见远审合，合入 main 当天 DM 知会。",
+    "followup_hook": "#48 前置依赖=钱端方 5 笔合 main（H3 两条断言名以「客户坑回归：」开头，合入后直接引）；ENOENT 坑 V1.1 时以带回归断言的关闭态收口。",
+    "note": "「把对方的坑变成判据条款」第二次实证（第一次=C-02 虚挂→总质量差分断言），本条=遮蔽坑→F-01 加严判据实战首用并获第三方印证。",
+    "h3_anchors_verified": "钱端方补交 H3 两条断言精确锚点，我方 git show 180e736:spike/demo/verify_live.mjs 实物 grep 核过逐字一致：L477「客户坑回归：LULUSIM_DIR 不存在不 ENOENT 崩（回退本仓库根继续探测，serve 照常可服务）」/ L480「客户坑回归：探测失败文案如实标「已回退本仓库根」并给 LULUSIM_PYTHON 设法（客户可读）」；机制=spawnNode 起 serve 时 LULUSIM_DIR 指不存在目录（L465 段注释），纯 mock 无后端依赖，隔离环境可独立复跑。载体态=dev/qian-duanfang@180e736（未合 main，#48 引用前须复核合入态）。"
+  },
+  "carrier_note_all_lines": "本 json 核证动作=源码树只读检出态（lulu-wt-yan）+ tag clone 构建态（qa-f01-wheel）；被核对象载体态逐项标注于 qdf_claims_recorded"
+}

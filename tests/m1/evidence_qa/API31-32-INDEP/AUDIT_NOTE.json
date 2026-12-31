@@ -1,0 +1,32 @@
+{
+  "note_id": "QA-API3132-AUDIT-001",
+  "date": "2026-12-31",
+  "author": "严过关（测试与交付部）",
+  "scope": "API-031（A0~A5）/ API-032（B1~B3）/ API-033 裁①（D1）/ preset 开箱面（C1），共 11 项复测 + yan-api 证据包抽检 + C-07 b5 目录复核",
+  "verdict": "API-031/032 验收通过（双线互证）；C-07 b5 目录仍未交付（红维持）；C-05 按注销口径处理",
+  "method": {
+    "independent_rerun": "收编 yan-api user-tests/m1/api31_32_33_retest.py（其分支 ce4522f 态）为 tests/m1/qa_api31_32_33_independent.py，在 main@af83bbf 检出（qa-f01-wheel，git rev-parse 实证）独立重跑 ALL → 11/11 PASS",
+    "cross_check": "9 组关键观测键（A1 worst_m/-0.046 + worst_robot_m/-0.008933 + 25/20 分布、A2 数量守恒 25-5=20、A4 n_pen=11/worst=-0.018684/scopes、A5 blocked=False、B1 话术原文、B2 geom_size、B3 z=0.22948、C1 n_pen=24/worst=-5.796mm/blocked=True、D1 clamp 6.0/0.0/events=0）与 yan-api evidence_api31 逐位比对 ALL-MATCH",
+    "carrier_note": "本批复测载体=main 源码树检出态（LULUSIM_ROOT sys.path 注入，非 wheel 安装态）——契约行为面判据的有效载体；与 M1L-F-01 wheel 凭证线（site-packages 态）按 §0.1 S4 凭证线分离，互不引证"
+  },
+  "evidence_pack_audit": {
+    "standard": "QA-M1-C-EVIDENCE 口径",
+    "result": "通过",
+    "items": [
+      "result_json 四键齐：commit_sha=2aea80d / tested_commit=af83bbf / env / criteria",
+      "manifest：tested_commits_named（02ee7f6/7b98dd5/2399746/804e408/af83bbf 逐笔映射）+ discipline 行在位",
+      "sha256_16 独立重算 3/3 吻合（result_json/API-034/retest_full_run.txt），retest_full_run.txt 11,523B 非空实效核过（S1），*.log gitignore 另存 .txt 属合规处置非改内容",
+      "逐条 json facts 落全量观测值不只 pass/fail"
+    ]
+  },
+  "S5_spot_check": {
+    "conclusion": "suspicious-PASS 项零",
+    "detail": "A2.4/A4.4/A5.3/C1.4/C1.7 全部存在对照档非空正断言（scene_pen_present、n_pen_all>n_pen_robot 等），归因隔离类判据双侧非空通则满足；该通则已由 yan-api 提请、测试部采纳入 v1.8 §0.1 S5（commit 674936f）"
+  },
+  "API-034_adoption": "preset so101 开箱固有穿透数字我方独立复现（第一屏 n_pen=24 全档、worst_robot_m=-5.796mm 与 yan-api 报值逐位一致；home 夹爪↔cube 为最深对）；反证段（cube 移开 12cm → robot 档归 0）在案。数字可背书，定性（非 API-031 回归、病灶在资产布局）与其提请裁决归高见远",
+  "C07_b5_directory_review": {
+    "finding": "origin/dev/yan-api evidence_lulusim/ 仍仅 C-01~C-04，无 C-07 目录；dev/ai-pian tip 95ddc30 及最近三笔（2fde07e/b5be081/95ddc30）亦未见 b5 C-07 研发交付证据补交；main 上 tests/m1/evidence_qa/C-07/、C-07-T3QUAD/ 均为测试部独立重跑证据（manifest 自标 'RERUN by 严过关'），不能替代研发交付面",
+    "conclusion": "C-07:manifest 红维持，归艾皮安 b5 交付窗口；a9b0ac1（qs_verify.py）为文档数字凭证脚本非 C-07 manifest，不构成补交",
+    "recommendation": "C-05:manifest 按 main d44d57b 注销裁决（并入 C-07 承接）处理——建议 32 项复核清单下版将 C-05 移出分母或标注销，30/32 剩余真红仅 C-07 一条"
+  }
+}

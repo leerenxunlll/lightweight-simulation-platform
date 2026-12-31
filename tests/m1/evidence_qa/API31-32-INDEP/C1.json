@@ -1,0 +1,107 @@
+{
+  "id": "C1",
+  "name": "preset so101 开箱第一屏 n_pen 面（高见远基准 19 / −2.11mm）",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "C1.1 开箱第一屏每对带合法 scope",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "C1.2 worst_robot_m ≤ worst_m（机器人判据不被场景对污染）",
+      "pass": true,
+      "detail": "all=-0.00580 robot=-0.00580"
+    },
+    {
+      "name": "C1.3 唯一判据入口 worst_robot_m 存在且非 NaN",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "C1.4 静置后 scene 档静止穿透对仍存在于标准 preset（病灶在）",
+      "pass": true,
+      "detail": "scene_pairs=2"
+    },
+    {
+      "name": "C1.5 safe_descend 返回 pairs 无 scene 档对（扫掠只看机器人相关）",
+      "pass": true,
+      "detail": "scopes=['robot_scene']"
+    },
+    {
+      "name": "C1.6 blocked_at（若报）必须是机器人相关对，非 table↔cube 类静止对",
+      "pass": true,
+      "detail": "blocked_at={'index': 0, 't': 0.0, 'g1': 'arm/fixed_jaw_sph_tip1', 'g2': 'cube_geom', 'dist_m': -0.0005300065803745737}"
+    },
+    {
+      "name": "C1.7 修复前后对照成立：scene 档静止对若被计入则会污染归因（数量>0）",
+      "pass": true,
+      "detail": "scene=2 robot=16"
+    }
+  ],
+  "facts": {
+    "n_pen_first_screen": 24,
+    "worst_m_first_screen": -0.005796,
+    "worst_m_first_screen_mm": -5.796,
+    "worst_robot_m": -0.005796,
+    "n_pen_robot_only": 20,
+    "pen_scope_dist": {
+      "scene": 4,
+      "robot_scene": 20
+    },
+    "reference": "高见远 main 实测 n_pen=19 / worst −2.11mm（修复前）",
+    "n_pen_after_400": 18,
+    "n_pen_robot_after_400": 16,
+    "worst_m_after_400_mm": -2.098,
+    "worst_robot_m_after_400_mm": -1.529,
+    "pen_scope_after_400": {
+      "scene": 2,
+      "robot_scene": 16
+    },
+    "scene_pairs_after_400": [
+      [
+        "table_geom",
+        "cube_geom",
+        -0.00183
+      ],
+      [
+        "table_geom",
+        "cube_geom",
+        -0.0021
+      ]
+    ],
+    "descend_blocked": true,
+    "descend_blocked_at": {
+      "index": 0,
+      "t": 0.0,
+      "g1": "arm/fixed_jaw_sph_tip1",
+      "g2": "cube_geom",
+      "dist_m": -0.0005300065803745737
+    },
+    "descend_pairs_scopes": [
+      "robot_scene"
+    ],
+    "descend_n_pen": 39,
+    "counterfactual_worst_if_scene_included": -2.098,
+    "counterfactual_scene_pairs": [
+      [
+        "table_geom",
+        "cube_geom"
+      ],
+      [
+        "table_geom",
+        "cube_geom"
+      ]
+    ],
+    "note": "blocked=False 正证在 A5（臂/物无固有重叠的自建场景）取；本 preset 面因 home 夹爪与 cube 固有重叠必 blocked，属正确行为"
+  },
+  "elapsed_s": 0.517,
+  "commit_sha": "674936fb0901e5e2f48210ad8ed15271b55cb9a7",
+  "tested_commit": "af83bbf9b37aac2e15a83d7c9d3696aba6d8aeb1",
+  "env": {
+    "python": "3.13.14",
+    "mujoco": "4.2.0",
+    "lulusim_root": "C:/Users/XUN/WorkBuddy/qa-f01-wheel"
+  },
+  "criteria": "QA-M1-LIB-001 v1.7 + 高见远 API-031/032 裁决单 + ARCH-RT-001 v0.1.4 §2.2"
+}
