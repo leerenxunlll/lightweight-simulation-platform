@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>噜噜仿真平台 · 创建仿真环境</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2316233a'/><circle cx='8' cy='8' r='3' fill='%234da3ff'/></svg>">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three.module.min.js",
+  "three/addons/loaders/GLTFLoader.js": "./vendor/loaders/GLTFLoader.js"
+} }
+</script>
+<style>
+:root{
+  --bg:#0a111e; --panel:#101b2b; --panel2:#16263c; --line:#22354c; --line2:#31506f;
+  --tx:#e9f1fa; --tx2:#adc0d6; --tx3:#7b91a9;
+  --acc:#4da3ff; --ok:#3ddba0; --warn:#ffc857; --bad:#ff7a7a;
+  --mono:ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);
+  font:14px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow:hidden}
+#app{display:grid;grid-template-columns:1fr 272px;grid-template-rows:46px 1fr;height:100vh}
+#top{grid-column:1/3;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+#top .logo{font-weight:700}
+#top .logo b{color:var(--acc)}
+#top .sp{flex:1}
+#hud{font:12px/1 var(--mono);color:var(--tx2);display:flex;gap:10px;align-items:center}
+#hud .cnt{color:var(--ok);font-weight:700}
+.btn{background:var(--panel2);color:var(--tx);border:1px solid var(--line2);border-radius:8px;
+  padding:6px 14px;font-size:13px;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:linear-gradient(180deg,#1d6fc4,#155aa4);border-color:#2f7fd4;font-weight:600}
+.btn.danger{color:var(--bad)}
+#stage{position:relative;overflow:hidden;background:var(--bg)}
+#viewport{position:absolute;inset:0}
+#stage.dragover{outline:2px dashed var(--acc);outline-offset:-6px}
+#selPanel{position:absolute;left:14px;bottom:14px;width:230px;background:#0d1a2bee;border:1px solid var(--line2);
+  border-radius:12px;padding:10px 12px;display:none}
+#selPanel.on{display:block}
+#selPanel .h{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;margin-bottom:6px}
+#selPanel .h .sp{flex:1}
+#selPanel label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx2);margin-top:6px}
+#selPanel input[type=range]{flex:1;accent-color:var(--acc)}
+#selPanel input[type=color]{width:34px;height:22px;border:1px solid var(--line2);background:none;border-radius:4px}
+#dock{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#dock h2{font-size:13px;color:var(--tx2);font-weight:600;padding:12px 14px 4px}
+#zones{overflow-y:auto;padding:0 12px 10px;flex:1;min-height:0}
+.zone .zl{font-size:11px;color:var(--tx3);letter-spacing:1px;margin:10px 2px 6px;display:flex;align-items:center;gap:8px}
+.zone .zl::after{content:"";flex:1;height:1px;background:var(--line)}
+.card{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);
+  border-radius:10px;padding:8px 10px;margin-bottom:8px;cursor:grab}
+.card:hover{border-color:var(--line2)}
+.card.dragging{opacity:.4}
+.card .th{width:38px;height:38px;flex:none;display:grid;place-items:center;font-size:22px;
+  background:#0b1727;border:1px solid var(--line);border-radius:8px}
+.card .in{min-width:0;flex:1}
+.card .nm{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .ds{font-size:11px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .ph{font-size:11px;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 4px;flex:none}
+#paramBar{border-top:1px solid var(--line);padding:10px 14px}
+#paramBar label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx2)}
+#paramBar input{flex:1;accent-color:var(--acc)}
+#errline{position:absolute;right:14px;top:12px;font:11px/1.4 var(--mono);color:var(--bad);max-width:52%;text-align:right}
+#tip{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:12px;color:var(--tx3);
+  background:#0d1a2b99;padding:4px 12px;border-radius:99px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="logo">噜噜仿真平台 · <b>创建仿真环境</b></div>
+    <div class="sp"></div>
+    <div id="hud"><span>同场资产 <span class="cnt" id="wcEnt">0</span> 个</span>
+      <span id="runState">编辑中</span></div>
+    <button class="btn pri" id="btnRun">▶ 运行</button>
+    <button class="btn" id="btnReset" hidden>■ 停止</button>
+  </header>
+
+  <main id="stage">
+    <div id="viewport"></div>
+    <div id="tip">从右侧拖资产进世界（0.25m 网格吸附）· 点击物体选中 · 滚轮缩放 · 按住拖动转视角</div>
+    <div id="errline"></div>
+    <div id="selPanel">
+      <div class="h"><span id="selName"></span><span class="sp"></span>
+        <button class="btn danger" id="btnDel" style="padding:2px 10px;font-size:12px">删除</button></div>
+      <label>大小 <input type="range" id="cScale" min="0.5" max="2.5" step="0.05" value="1"></label>
+      <label>朝向 <input type="range" id="cYaw" min="0" max="360" step="5" value="0"></label>
+      <label>颜色 <input type="color" id="cTint" value="#d9996a"></label>
+    </div>
+  </main>
+
+  <aside id="dock">
+    <h2>资产库</h2>
+    <div id="zones"></div>
+    <div id="paramBar"><label>仿真速度 <input type="range" id="cSpeed" min="0.2" max="2" step="0.1" value="1"><span id="cSpeedV" style="font:11px var(--mono);width:34px;text-align:right">1.0×</span></label></div>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { SnapshotViewport } from './src/viewport.mjs';
+import { OrbitRig } from './src/orbit.js';
+import { CATALOG, ZONES, byId } from './src/catalog.js';
+import { createWorld, place, remove, sceneOf, stateOf, snap } from './src/world.js';
+
+const D = window.__v2 = { mode: null, errors: [], doc: null, framesSeen: 0,
+  camHistory: [], lastCam: null, selected: null, live: false };
+// 冒烟/自动化桥：与画布点取同一条 selectEntity 路径（点取=射线命中→本函数）
+D.select = (key) => selectEntity(key ? doc.entities.find((e) => e.key === key) : null);
+const $ = (s) => document.querySelector(s);
+const doc = D.doc = createWorld();
+doc.params = { speed: 1 };
+
+// ---------- 视口 + 相机（唯一实例，跨放置存活；V2 两步制取景） ----------
+const vp = new SnapshotViewport($('#viewport'), {
+  shadows: true,
+  assetBaseUrl: location.origin + '/',   // scene.assets url=glb/<file> 相对根解析
+  frameBodyFilter: (b) => !/^(table|ground)$/i.test(b.name),
+  onWarning: (w) => { D.errors.push('warn:' + (w?.code || w?.kind || w)); paintErr(); },
+  onFrame: () => { D.framesSeen += 1; },
+});
+const rig = new OrbitRig(vp.camera, vp.renderer.domElement, { minDistance: 0.4, maxDistance: 24 });
+D.vp = vp; D.rig = rig;
+
+// 相机保持（原生两步制）：仅当「用户还没看过任何实体」时自动取景一次；
+// 之后放置/删除/变换一律只 computeFrame 记账，永不 applyFrame → 机位物理不可跳。
+D.cameraOwned = false;   // 首次自动取景后=true：机位归用户，之后放置永不重取景
+function frameIfNeeded() {
+  const f = vp.computeFrame();
+  if (!f) return;
+  D.framesInfo = f;
+  if (!D.cameraOwned && doc.entities.length) { vp.applyFrame(f); D.cameraOwned = true; return; }
+  D.lastFrame = f.center;
+}
+// 用户一旦转动视角，保持案语义不变（记账不写相机）
+for (const ev of ['pointerdown', 'wheel'])
+  vp.renderer.domElement.addEventListener(ev, () => { D.cameraOwned = true; }, { passive: true });
+
+// ---------- 地板（three 侧静态装饰，非协议 body） ----------
+{
+  const g = new THREE.Group(); g.name = '__floor__';
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.02, 96),
+    new THREE.MeshStandardMaterial({ color: 0x12203a, roughness: 0.92 }));
+  pad.position.y = -0.011; pad.receiveShadow = true; g.add(pad);
+  const grid = new THREE.GridHelper(10.4, 42, 0x2a4160, 0x1b2c44);
+  grid.position.y = 0.003; g.add(grid);
+  vp.scene.add(g);
+}
+
+// ---------- 幽灵体（拖出即半透明预览，红=不可放） ----------
+const ghost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.3, 24),
+  new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, opacity: 0.4, depthWrite: false }));
+ghost.visible = false; vp.scene.add(ghost);
+
+// ---------- 渲染循环（编辑态=本地合成流；运行态=live 通道接管 state） ----------
+const T0 = performance.now();
+let pushTimer = 0;
+function editTick() {
+  const t = (performance.now() - T0) / 1000;
+  if (doc.entities.length) vp.onState(stateOf(doc, t));
+  frameIfNeeded();
+  D.lastCam = vp.camera.position.toArray();
+  D.camHistory.push(D.lastCam); if (D.camHistory.length > 120) D.camHistory.shift();
+}
+function startEdit() { stopLive(); D.live = false; $('#runState').textContent = '编辑中';
+  $('#btnRun').hidden = false; $('#btnReset').hidden = true;
+  clearInterval(pushTimer); pushTimer = setInterval(editTick, 50); editTick(); }
+
+// ---------- 运行：接 live 通道（api/presets 注册表=三契约面之一） ----------
+let liveWS = null;
+function stopLive() { if (liveWS) { try { liveWS.close(); } catch {} liveWS = null; } }
+async function runLive() {
+  const runner = doc.entities.find((e) => e.motion === 'runner') || doc.entities[0];
+  if (!runner) return;
+  let reg = null;
+  try { reg = await (await fetch('api/presets', { signal: AbortSignal.timeout(3000) })).json(); } catch {}
+  const p = reg?.presets?.find((x) => x.preset === runner.assetId);
+  if (!p) { D.errors.push('live:' + runner.assetId + ' 通道未就绪'); paintErr(); return; }
+  clearInterval(pushTimer);
+  vp.onEvent?.(); // no-op guard
+  liveWS = new WebSocket(p.ws || ('ws://127.0.0.1:' + p.port + '/ws'));
+  liveWS.onmessage = (ev) => {
+    try {
+      const m = JSON.parse(ev.data);
+      if (m.type === 'scene') vp.onScene(m);
+      else if (m.type === 'state') { vp.onState(m); D.lastCam = vp.camera.position.toArray();
+        D.camHistory.push(D.lastCam); if (D.camHistory.length > 120) D.camHistory.shift(); }
+    } catch {}
+  };
+  liveWS.onopen = () => { D.live = true; $('#runState').textContent = '运行中 · ' + runner.assetId;
+    $('#btnRun').hidden = true; $('#btnReset').hidden = false; };
+  liveWS.onclose = () => { if (D.live) startEdit(); };
+  liveWS.onerror = () => { D.errors.push('live 通道断开，已回编辑'); paintErr(); startEdit(); };
+}
+$('#btnRun').onclick = runLive;
+$('#btnReset').onclick = () => { stopLive(); startEdit(); };
+
+// ---------- 账本变更 → scene 重发（同 scene_id、revision++，世界永不重建） ----------
+function commitWorld() {
+  vp.onScene(sceneOf(doc));
+  $('#wcEnt').textContent = String(doc.entities.length);
+}
+function addToWorld(assetId, xy) {
+  const a = byId(assetId); if (!a) return null;
+  const e = place(doc, a, xy);
+  if (e) { commitWorld(); flashCount(); }
+  return e;
+}
+
+// ---------- 落位拾取：射线×地面 → 协议 z-up + 0.25m 吸附 ----------
+const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _ray = new THREE.Raycaster();
+function pickGround(cx, cy) {
+  const r = vp.renderer.domElement.getBoundingClientRect();
+  _ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), vp.camera);
+  const hit = new THREE.Vector3();
+  if (!_ray.ray.intersectPlane(_plane, hit)) return null;
+  return [snap(hit.x), snap(-hit.z)];
+}
+
+// ---------- 拖放链路（HTML5 DnD + 幽灵体） ----------
+const stage = $('#stage');
+stage.addEventListener('dragover', (ev) => {
+  ev.preventDefault(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+  stage.classList.add('dragover');
+  const p = pickGround(ev.clientX, ev.clientY);
+  if (p) { ghost.visible = true; ghost.position.set(p[0], 0.15, -p[1]);
+    const ok = Math.hypot(p[0], p[1]) < 5.0;
+    ghost.material.color.setHex(ok ? 0x4da3ff : 0xff7a7a); }
+});
+stage.addEventListener('dragleave', () => { stage.classList.remove('dragover'); ghost.visible = false; });
+stage.addEventListener('drop', (ev) => {
+  ev.preventDefault(); stage.classList.remove('dragover'); ghost.visible = false;
+  const id = ev.dataTransfer?.getData('text/x-lulu-asset') || D.dragAsset;
+  const p = pickGround(ev.clientX, ev.clientY);
+  if (id && p) addToWorld(id, p);
+});
+
+// ---------- 选中与点取 ----------
+vp.renderer.domElement.addEventListener('click', (ev) => {
+  if (D.live) return;
+  const r = vp.renderer.domElement.getBoundingClientRect();
+  _ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), vp.camera);
+  const hits = _ray.intersectObjects(vp.zupRoot.children, true);
+  let key = null;
+  for (const h of hits) { let o = h.object; while (o && !key) { if (o.name && o.name.includes('.')) key = o.name.split('.')[0]; o = o.parent; } }
+  const e = doc.entities.find((x) => x.key === key) || null;
+  selectEntity(e);
+});
+function selectEntity(e) {
+  doc.selected = D.selected = e ? e.key : null;
+  vp.selectByName(e ? `${e.key}.${e.parts[0].name || 0}` : null);
+  const sp = $('#selPanel');
+  if (!e) { sp.classList.remove('on'); return; }
+  sp.classList.add('on');
+  $('#selName').textContent = e.label + '（' + e.at.map((v) => v.toFixed(2)).join(', ') + 'm）';
+  $('#cScale').value = e.sx ?? 1;
+  $('#cYaw').value = Math.round(((e.yaw0 || 0) * 180 / Math.PI + 360) % 360);
+}
+const bodyNameOf = (e) => `${e.key}.`;   // body 命名=「key.part」，前缀即实体键
+
+// ---------- 变换控件（真改账本 → scene/state 重发，渲染与碰撞同源） ----------
+$('#cScale').addEventListener('input', (ev) => { const e = doc.selected && doc.entities.find((x) => x.key === doc.selected); if (!e) return;
+  e.sx = e.sy = e.sz = Number(ev.target.value); commitWorld(); });
+$('#cYaw').addEventListener('input', (ev) => { const e = doc.selected && doc.entities.find((x) => x.key === doc.selected); if (!e) return;
+  e.yaw0 = Number(ev.target.value) * Math.PI / 180; });
+$('#cTint').addEventListener('input', (ev) => { const e = doc.selected && doc.entities.find((x) => x.key === doc.selected); if (!e) return;
+  const h = ev.target.value; e.tint = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1]; commitWorld(); });
+$('#btnDel').addEventListener('click', () => { if (!doc.selected) return;
+  remove(doc, doc.selected); selectEntity(null); commitWorld(); $('#wcEnt').textContent = String(doc.entities.length); });
+$('#cSpeed').addEventListener('input', (ev) => { doc.params.speed = Number(ev.target.value);
+  $('#cSpeedV').textContent = doc.params.speed.toFixed(1) + '×'; });
+
+// ---------- 资产坞 ----------
+function paintDock() {
+  const root = $('#zones'); root.textContent = '';
+  for (const z of ZONES) {
+    const box = document.createElement('div'); box.className = 'zone';
+    const lb = document.createElement('div'); lb.className = 'zl'; lb.textContent = z.label; box.appendChild(lb);
+    for (const a of CATALOG.filter((c) => c.zone === z.id)) {
+      const card = document.createElement('div');
+      card.className = 'card'; card.dataset.asset = a.id; card.draggable = true;
+      const th = document.createElement('div'); th.className = 'th'; th.textContent = a.icon;
+      const inn = document.createElement('div'); inn.className = 'in';
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = a.name;
+      const ds = document.createElement('div'); ds.className = 'ds'; ds.textContent = a.intro;
+      inn.append(nm, ds); card.append(th, inn);
+      if (a.placeholder) { const ph = document.createElement('span'); ph.className = 'ph'; ph.textContent = '示意'; card.appendChild(ph); }
+      card.addEventListener('dragstart', (ev) => {
+        if (ev.dataTransfer) { ev.dataTransfer.setData('text/x-lulu-asset', a.id); ev.dataTransfer.effectAllowed = 'copy'; }
+        card.classList.add('dragging'); D.dragAsset = a.id;
+      });
+      card.addEventListener('dragend', () => { card.classList.remove('dragging'); D.dragAsset = null; ghost.visible = false; });
+      card.addEventListener('click', () => { addToWorld(a.id, [0, 0]); });   // 点选=中心放置（键盘/触屏可达路径）
+      box.appendChild(card);
+    }
+    root.appendChild(box);
+  }
+}
+function flashCount() { const h = $('#wcEnt'); h.style.color = 'var(--warn)'; setTimeout(() => h.style.color = '', 300); }
+function paintErr() { $('#errline').textContent = D.errors.length ? D.errors.slice(-2).join(' / ') : ''; }
+
+// ---------- 装配：打开即世界（默认小车在场且可跑） ----------
+paintDock();
+D.mode = 'world-editor';
+addToWorld('track', [0, 0]);
+startEdit();
+</script>
+</body>
+</html>
