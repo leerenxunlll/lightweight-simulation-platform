@@ -37,8 +37,10 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import statistics
+import datetime
 import subprocess
 import sys
 import time
@@ -90,14 +92,36 @@ def load_env_and_bg():
 
 
 # ------------------------------------------------- ⓪ 采集前置：资产面一致性
+_PRESETS_CACHE: list[str] | None = None
+
+
 def available_presets() -> list[str]:
-    """直接问 lulusim.live.PRESETS，不靠解析报错文本判断 preset 存不存在。"""
-    try:
-        from lulusim.live import PRESETS
-        return list(PRESETS)
-    except Exception as e:                # pragma: no cover
-        print(f"[warn] 读取 PRESETS 失败（按名单判断将回落为未知）：{e}")
+    """读 lulusim.live.PRESETS，作为「未交付 / 我这侧故障」的唯一判据。
+
+    必须走**子进程 + cwd=ROOT**：本脚本自己以 `python spike/perf-baseline/
+    v1_release_numbers.py` 启动时 sys.path[0] 是脚本目录而不是仓库根，直接
+    `from lulusim.live import PRESETS` 会 ModuleNotFoundError（第一版就栽在
+    这里：整轮采集刷了四遍「读取 PRESETS 失败」，凭证 presets_declared 落成
+    空数组，等于分类器白修）。子进程 cwd=ROOT 与所有被测 worker 同一路径解析
+    方式，判定才和被测对象的真实名单一致。结果缓存（名单一轮内不会变）。
+    """
+    global _PRESETS_CACHE
+    if _PRESETS_CACHE is not None:
+        return _PRESETS_CACHE
+    r = subprocess.run(
+        [sys.executable, "-c",
+         "import sys;sys.path.insert(0,r'"+str(ROOT)+"');"
+         "from lulusim.live import PRESETS;print(list(PRESETS))"],
+        cwd=str(ROOT), capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        print(f"[warn] 读取 PRESETS 失败（preset 存在性将无法判定）："
+              f"{(r.stderr or '').strip().splitlines()[-1:]}")
         return []
+    try:
+        _PRESETS_CACHE = list(eval(r.stdout.strip().splitlines()[-1]))
+    except Exception:                     # pragma: no cover
+        return []
+    return _PRESETS_CACHE
 
 
 def classify_absent(preset: str, known: list[str] | None = None) -> tuple[str, str]:
@@ -553,6 +577,117 @@ def measure_attribution(presets, steps: int, small: int, repeats: int) -> dict:
 
 
 # ---------------------------------------------------------------- ⑥ 跨轮核对
+def _collect_window(d: dict, cred_name: str = ""):
+    """采集窗 = [generated_at, generated_at + elapsed]（终点再与文件名戳取较大者）。
+
+    **这里我一度把自己改错过一次，记录以免重犯**：我怀疑 generated_at 是
+    落盘时刻（终点）而非起点，动手把锚点改成 [gen − elapsed, gen]，跑出来
+    作废名单从 7 张变 10 张、还"发现"对外 p99 出处 114323Z 是脏样本。拿凭证
+    实证后确认那个改动是错的：`generated_at_utc` 写在 payload 构造处
+    （main 里 `t0 = perf_counter()` 之后、各项测量**之前**），文件名戳才是
+    落盘时刻——15 张凭证逐张 `文件名 − generated_at ≈ elapsed`
+    （如 114323Z：gen 11:39:46、名 11:43:23、Δ217s、elapsed 216.2s），
+    所以起点就是 generated_at。按错误锚点算出的 3 张"新增重叠"全是
+    把窗口往过去平移 elapsed 秒造成的**假阳性**，反而会把没问题的轮次误杀。
+    结论：正确判据是 [gen, gen + elapsed]；文件名戳作为落盘终点参与取大，
+    让 elapsed 未覆盖的聚合/写盘时间也算进窗口（宁可保守误废，不可漏废）。
+    """
+    g, el = d.get("generated_at_utc"), d.get("elapsed_seconds")
+    if not g:
+        return None
+    try:
+        a = datetime.datetime.strptime(g, "%Y-%m-%dT%H:%M:%SZ")
+    except Exception:
+        return None
+    b = a + datetime.timedelta(seconds=float(el or 0))
+    m = re.search(r"T(\d{8})Z", cred_name or "")
+    if m:                               # 文件名戳 = 落盘时刻（与 gen 同日才有意义）
+        try:
+            nm = datetime.datetime.strptime(
+                a.strftime("%Y%m%d") + m.group(1), "%Y%m%d%H%M%S")
+            if nm > b:
+                b = nm
+        except Exception:
+            pass
+    return (a, b)
+
+
+def overlapping_credentials() -> dict:
+    """扫全部凭证，返回采集窗**与别的运行重叠**的凭证名 -> 与之重叠的对象。
+
+    为什么必须是全局判据（不是每个 preset 各算一遍）：重叠的成因是"我同时
+    跑了两个收集器"，它污染的是**整台机器的墙钟**，因此该凭证里 RTF、live
+    分位、冷启动**全部**不可信，必须整张作废，不能只废 RTF 那一行。
+    成因记录：前台运行被 hook 取消时脚本其实仍在后台跑完，我误判失败又起
+    一次，导致两轮采集时间窗重叠——RTF 分母是墙钟秒，两个收集器互相抢 CPU
+    时，数字测量的不再是机器而是我自己。
+    """
+    if not CREDS.exists():
+        return {}
+    items = []
+    for f in sorted(CREDS.glob("v1_numbers_*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        w = _collect_window(d, f.name)
+        if w:
+            items.append((f.name, w))
+    out = {}
+    for i, (n1, w1) in enumerate(items):
+        for n2, w2 in items[i + 1:]:
+            if not (w1[1] < w2[0] or w1[0] > w2[1]):
+                out.setdefault(n1, set()).add(n2)
+                out.setdefault(n2, set()).add(n1)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def coldstart_history(overlaps: dict) -> dict:
+    """跨凭证汇总冷启动 median，用于披露**双峰**而非只报单次中位数。
+
+    实测事实：so101 在 10 张凭证上是 2.078–2.092s，另两张是 2.581/2.589s，
+    且单张内部 trial 极紧（±0.01s）——不是噪声，是**离散跳档**（trial 值
+    落在 ≈1.55 / ≈2.07 / ≈2.58 三档，间距 ~0.515s）。同一份代码在隔离复测
+    里又能跑出 2.18–2.25s，说明跳档由机器状态（import/资产读取的缓存冷热、
+    并发代理、杀软扫描）决定，不是场景编译成本回归。
+    因此冷启动对外**必须给区间 + 档位说明**，只报单次 median 会被复跑打脸。
+    """
+    per = {}
+    for f in sorted(CREDS.glob("v1_numbers_*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        cs = ((d.get("measures") or {}).get("coldstart") or {}).get("presets") or {}
+        for p, r in cs.items():
+            if r.get("status") != "ok":
+                continue
+            per.setdefault(p, []).append({
+                "credential": f.name,
+                "median_seconds": r.get("coldstart_seconds_median"),
+                "best_seconds": r.get("coldstart_seconds_best"),
+                "trials": r.get("coldstart_seconds_trials"),
+                "collected_at_utc": d.get("generated_at_utc"),
+                "self_concurrent": f.name in overlaps,
+                "overlap_with": overlaps.get(f.name, []),
+            })
+    out = {}
+    for p, rows in per.items():
+        valid = [r for r in rows if not r["self_concurrent"]]
+        meds = [r["median_seconds"] for r in valid if r["median_seconds"]]
+        all_trials = sorted(t for r in valid for t in (r["trials"] or []))
+        out[p] = {
+            "runs": len(rows), "valid_runs": len(valid),
+            "medians": meds,
+            "typical_seconds": round(min(meds), 3) if meds else None,
+            "worst_seconds": round(max(meds), 3) if meds else None,
+            "trial_levels_s": [round(x, 3) for x in all_trials],
+            "detail": rows,
+        }
+    return {"presets": out,
+            "note": ("冷启动对外值给区间不给单点：`typical`=各有效轮 median 的"
+                     "最低值（≈热缓存常态），`worst`=最高值（≈冷缓存/并发档）；"
+                     "trial 呈 ~0.515s 离散档位，同码复测落在不同档，属机器状态"
+                     "差异而非代码回归。自并发轮次整张作废（见 rule）。")}
+
+
 def cross_run_summary(current: dict) -> dict:
     """扫本目录全部 v1 凭证，对每个 preset 汇总多次独立采集的 RTF median。
 
@@ -568,6 +703,7 @@ def cross_run_summary(current: dict) -> dict:
         return {"presets": {}, "note": "无历史凭证可汇总"}
     acc = {}
     skipped_other = {}          # 方法版本不同的样本：只记录，绝不混池
+    overlaps = overlapping_credentials()
     for f in sorted(CREDS.glob("v1_numbers_*.json")):
         try:
             d = json.loads(f.read_text(encoding="utf-8"))
@@ -593,6 +729,9 @@ def cross_run_summary(current: dict) -> dict:
                 "method_version": mv,
                 "wall_target_met": r.get("wall_target_met"),
                 "steps_per_s_median": r.get("steps_per_s_median"),
+                # 采集窗口——用于判「自并发」作废（见下方 overlap 规则）
+                "collected_at_utc": d.get("generated_at_utc"),
+                "elapsed_seconds": d.get("elapsed_seconds"),
                 "cpu_before": ((d.get("background_load") or {}).get("before") or {})
                               .get("cpu_percent"),
                 "cpu_after": ((d.get("background_load") or {}).get("after") or {})
@@ -613,17 +752,32 @@ def cross_run_summary(current: dict) -> dict:
         # 等于把三轮互相可比的可用数据一起作废。故按负载均值**贪心聚簇**，
         # 取最大可比簇作为引用池，簇外样本记入 excluded_by_load 并写明理由——
         # 既不假装可比，也不因个别轮次漂移把整批作废。
-        loads = [(r.get("cpu_before"), r.get("cpu_after")) for r in rows]
-        missing = [r["credential"] for r, ld in zip(rows, loads)
+        # **自并发作废规则（客观、与数值无关，先判后聚）**：RTF 的分母是墙钟
+        # 秒；若两次采集的时间窗重叠（同一台机器上两个收集器抢 CPU），这段墙钟
+        # 里混进了**我自己的另一个采集进程**的负载，这个数字不再测量机器能力，
+        # 属无效样本，不是「波动大」。判据只用 generated_at + elapsed 的区间
+        # 重叠，不看 RTF 值本身——避免我按数值挑样本。
+        # 实测教训：hook 取消的前台运行**仍在后台跑完**，我误以为失败又起一次，
+        # 结果 8 个 v2 样本里 5 个彼此重叠；被对外引用的 59.5×/577.4× 正来自
+        # 一对重叠窗口（且同张凭证内 quad 一项 rtf=not_available、live=ok 自相
+        # 矛盾）。作废后 so101 回到 ~66×。
+        overlapped = set(overlaps.keys())
+        rows_valid = [r for r in rows if r["credential"] not in overlapped]
+        dropped_overlap = [r for r in rows if r["credential"] in overlapped]
+        if overlapped:
+            print(f"[crossrun] 自并发作废 {len(overlapped)} 个样本"
+                  f"（采集窗重叠）：{sorted(x[-16:-5] for x in overlapped)}")
+        loads = [(r.get("cpu_before"), r.get("cpu_after")) for r in rows_valid]
+        missing = [r["credential"] for r, ld in zip(rows_valid, loads)
                    if ld[0] is None or ld[1] is None]
         if missing:
             comparability = {"status": "待验证", "pool": [],
                              "reason": f"样本缺 background_load 字段：{missing}",
                              "clause": "⑫：双方缺字段→该批待验证"}
-            kept, dropped = [], [r for r in rows]
+            kept, dropped = [], list(rows_valid)
         else:
             tagged = sorted(
-                [(r, ((r["cpu_before"] + r["cpu_after"]) / 2)) for r in rows],
+                [(r, ((r["cpu_before"] + r["cpu_after"]) / 2)) for r in rows_valid],
                 key=lambda t: t[1])
             best = []
             for i in range(len(tagged)):
@@ -634,7 +788,7 @@ def cross_run_summary(current: dict) -> dict:
                 if len(cluster) > len(best):
                     best = cluster
             kept = [c[0] for c in best]
-            dropped = [r for r in rows if r not in kept]
+            dropped = [r for r in rows_valid if r not in kept]
             kl = sorted((r["cpu_before"] + r["cpu_after"]) / 2 for r in kept)
             load_pp = round(kl[-1] - kl[0], 1) if len(kl) > 1 else 0.0
             comparability = {
@@ -646,11 +800,11 @@ def cross_run_summary(current: dict) -> dict:
                                       "rtf_median": r["rtf_median"],
                                       "reason": "负载均值与最大可比簇相差 ≥15pp"}
                                      for r in dropped],
-                "reason": (f"可比簇 {len(kept)}/{len(rows)} 轮，簇内负载均值极差 "
+                "reason": (f"可比簇 {len(kept)}/{len(rows_valid)} 轮，簇内负载均值极差 "
                            f"{load_pp}pp < 15pp"
                            + (f"；{len(dropped)} 轮因负载漂移剔除" if dropped else "")),
                 "clause": "⑫：差 <15pp 视为可比（按负载聚簇取最大可比簇，非整池作废）"}
-        all_vals = [r["rtf_median"] for r in rows if r.get("rtf_median")]
+        all_vals = [r["rtf_median"] for r in rows_valid if r.get("rtf_median")]
         cluster_vals = [r["rtf_median"] for r in kept if r.get("rtf_median")]
         # **禁止择优（我自己给自己加的一条，写死在这里）**：
         # 对外值一律取「全部同方法轮次的最低值」，绝不取可比簇内的最低值。
@@ -660,6 +814,17 @@ def cross_run_summary(current: dict) -> dict:
         # 不参与选数。
         vals = all_vals
         claim = round(min(all_vals), 1)
+        # 与反择优同源、方向相反的自查：作废重叠样本会不会"顺手把数字变好看"？
+        # 必须把含无效样本的值一并披露，让复核方能看见我这条规则的净影响。
+        _raw_vals = [r["rtf_median"] for r in rows if r.get("rtf_median")]
+        comparability["overlap_effect_audit"] = {
+            "claim_with_invalid_samples": (round(min(_raw_vals), 1)
+                                           if _raw_vals else None),
+            "claim_used_valid_only": claim,
+            "delta_pct": (None if not _raw_vals
+                          else round((claim / min(_raw_vals) - 1) * 100, 1)),
+            "note": ("判据是采集窗是否重叠（客观、与数值无关），不是数值高低；"
+                     "若 delta>0 说明作废动作确实抬高了对外值，此处如实披露。")}
         cluster_claim = round(min(cluster_vals), 1) if cluster_vals else None
         comparability["non_cherry_pick"] = {
             "rule": "对外值取全部同方法轮次最低值，不按负载簇挑选",
@@ -671,6 +836,14 @@ def cross_run_summary(current: dict) -> dict:
                      "聚簇仅作可比性披露")}
         out[p] = {
             "runs": len(rows),
+            "runs_valid": len(rows_valid),
+            "invalid_overlap_samples": [
+                {"credential": r["credential"], "rtf_median": r["rtf_median"],
+                 "collected_at_utc": r.get("collected_at_utc"),
+                 "elapsed_seconds": r.get("elapsed_seconds"),
+                 "reason": "采集窗与另一次采集重叠=自并发，墙钟分母被自己污染，"
+                           "属无效样本（非波动）"}
+                for r in dropped_overlap],
             "comparable_runs": len(cluster_vals),
             "method_version": RTF_METHOD_VERSION,
             "rtf_median_values": vals,
@@ -682,6 +855,9 @@ def cross_run_summary(current: dict) -> dict:
             "detail": rows,
         }
     return {"presets": out,
+            "coldstart": coldstart_history(overlaps),
+            "self_concurrent_credentials": {
+                k: v for k, v in overlaps.items()},
             "rule": (f"仅聚合 method_version=={RTF_METHOD_VERSION} 的样本；"
                      "对外引用值 = 各轮 median 的较低值（口径⑧，v1.7 errata：取"
                      "较低值防跨轮波动假告警，非「保守/严格」侧）；"
@@ -787,11 +963,26 @@ def render_consumer(payload: dict) -> dict:
                     f"{l.get('state_frames_received','?')} 帧 / 达成 "
                     f"{l.get('live_rtf_achieved','?')}× 倍速"
                     if l.get("status") == "ok" else "待补测"}
+        ch = (((m.get("crossrun") or {}).get("coldstart") or {})
+              .get("presets") or {}).get(p) or {}
+        _cmeds = ch.get("medians") or []
+        # **方向性修正（口径⑧不能无脑照抄）**：⑧「取较低值」是为**吞吐类**
+        # 指标定的（越大越好 → 取低值才是保守侧）。冷启动是**延迟类**（越小越
+        # 好），取低值反而成了对外承诺最好看的那个数——正是我自己写死的反择优
+        # 规则禁止的事。所以延迟类一律取**较高值**对外，并在 note 里给出观测
+        # 区间，让对方复跑只会更快、不会打脸。
+        _cval = (round(max(_cmeds), 3) if _cmeds
+                 else num(c.get("coldstart_seconds_median")))
         out[f"cold_start_median_s[{p}]"] = {
-            "value": num(c.get("coldstart_seconds_median")), "preset": p,
-            "note": f"python -m lulusim.live 起服务到 /health 首次 200，"
-                    f"{c.get('ok_runs','?')}/{c.get('runs','?')} 次有效"
-                    if c.get("status") == "ok" else "待补测"}
+            "value": _cval, "preset": p,
+            "note": (f"python -m lulusim.live 起服务到 /health 首次 200；"
+                     f"对外取{len(_cmeds) or c.get('ok_runs','?')}轮中的**较高值**"
+                     f"（延迟类取高=保守侧，与吞吐类口径⑧取低相反），"
+                     f"观测区间 {min(_cmeds):.2f}–{max(_cmeds):.2f}s（{len(_cmeds)} 轮）"
+                     if _cmeds and c.get("status") == "ok" else
+                     (f"python -m lulusim.live 起服务到 /health 首次 200，"
+                      f"{c.get('ok_runs','?')}/{c.get('runs','?')} 次有效"
+                      if c.get("status") == "ok" else "待补测"))}
         out[f"live_achieved_rate[{p}]"] = {
             "value": num(l.get("live_rtf_achieved")), "preset": p,
             "note": "对外主口径：1.0× 实时稳定达成（Δsim_time/Δ墙钟，服务端自报）；"
@@ -836,6 +1027,47 @@ def render_consumer(payload: dict) -> dict:
     return out
 
 
+def rebuild_snapshot_only() -> int:
+    """不新测量，仅用磁盘已有凭证重算聚合、重建快照/人读表/消费面。
+
+    为什么需要：对外数字若要改**聚合口径**（例如新增⑫可比性、剔除旧方法样本），
+    正确做法是拿同一批原始凭证重算，而不是重跑一遍机器——重跑会把「规则变更」
+    和「环境波动」混在一起，复核方分不清数字为什么变。此路径**不产新凭证**，
+    只重写可重建产物（output/ 三件），凭证保持只增不覆盖。
+    """
+    snap_path = OUT / "v1-perf-numbers.json"
+    if not snap_path.exists():
+        print("[crossrun] 无快照可重建（先跑一次完整采集）")
+        return 2
+    payload = json.loads(snap_path.read_text(encoding="utf-8"))
+    old_cross = (payload.get("measures") or {}).get("crossrun") or {}
+    cross = cross_run_summary(payload)
+    n_cred = len(list(CREDS.glob("v1_numbers_*.json")))
+    payload["measures"]["crossrun"] = cross
+    payload.setdefault("measure_sources", {})["crossrun"] = \
+        f"aggregated from {n_cred} credentials on disk"
+    payload["crossrun_rebuilt_at_utc"] = time.strftime(
+        "%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    cred_name = payload.get("source_credential", "?")
+    # 逐项 preset 对比，把"聚合口径变了"和"数字变了"分开披露
+    diff = []
+    for pr, v in (cross.get("presets") or {}).items():
+        o = (old_cross.get("presets") or {}).get(pr) or {}
+        if o.get("rtf_external_claim") != v.get("rtf_external_claim"):
+            diff.append(f"{pr}: {o.get('rtf_external_claim')} → "
+                        f"{v.get('rtf_external_claim')}")
+    snap_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2),
+                         encoding="utf-8")
+    (OUT / "v1-perf-numbers.md").write_text(render_md(payload, cred_name),
+                                            encoding="utf-8")
+    (OUT / "v1-perf-numbers.release.json").write_text(
+        json.dumps(render_consumer(payload), ensure_ascii=False, indent=2),
+        encoding="utf-8")
+    print(f"[crossrun] 用 {n_cred} 张既有凭证重算完成，未产新凭证")
+    print("[crossrun] 对外引用值变化：" + ("; ".join(diff) if diff else "无（纯口径披露变更）"))
+    return 0
+
+
 def measure_code_sha256() -> dict:
     """把**测量代码本身**的内容哈希写进凭证。
 
@@ -866,7 +1098,9 @@ def main() -> int:
     ap.add_argument("--presets", default=",".join(DEFAULT_PRESETS),
                     help=f"逗号分隔（默认 {','.join(DEFAULT_PRESETS)}；未实现的只占位不填数）")
     ap.add_argument("--only", default="all",
-                    choices=["all", "rtf", "live", "coldstart", "wheel", "attribution"])
+                    choices=["all", "rtf", "live", "coldstart", "wheel",
+                             "attribution", "crossrun"],
+                    help="crossrun = 不新测量，仅用磁盘已有凭证重算聚合并重建产物")
     ap.add_argument("--repeats", type=int, default=5, help="RTF 轮数（D-04 口径 ≥5）")
     ap.add_argument("--sim-seconds", dest="min_sim_seconds", type=float, default=10.0,
                     help="RTF 单轮仿真窗下限（秒，与 D-04 基线 10s 窗可比）")
@@ -896,6 +1130,8 @@ def main() -> int:
     ap.add_argument("--criteria", default="V1-REL-PERF-001 v0.1 / QA-M1-LIB-001 v1.4 D-04")
     args = ap.parse_args()
 
+    if args.only == "crossrun":
+        return rebuild_snapshot_only()
     presets = [p.strip() for p in args.presets.split(",") if p.strip()]
     # 采集前置：**默认只检测不杀**（同事可能正手跑 live 调试，误杀是真实伤害）。
     # 我这次测量 live 一律用随机空闲端口，孤儿不会导致连错服务；但孤儿占的负载
@@ -1005,6 +1241,19 @@ def main() -> int:
     # ③ 快照/人读表是**可重建产物**（可覆盖）；单项运行（--only）不得抹掉
     #    已有其它项 → 读旧快照合并（历史项保留其原来源标注）
     snap = OUT / "v1-perf-numbers.json"
+    # 守卫（**必须在合并之前**，否则 merged_measures 已经把本次数据抄进去了，
+    # 事后清空 this_run 等于没拦）：本次凭证若与其它采集窗重叠（自并发），
+    # 不得作为快照来源——否则一次手滑的并发运行会把自己晋升成对外数字，
+    # 而 crossrun 的作废规则只管聚合，管不到"本次测到的项"。
+    # 注意凭证本身（上面 ②）仍然落盘：无效采集也是可审计的环境证据。
+    try:
+        _ov = set((cross.get("self_concurrent_credentials") or {}).keys())
+    except Exception:                    # pragma: no cover
+        _ov = set()
+    if cred.name in _ov:
+        print(f"[warn] 本次凭证 {cred.name} 与别的采集窗重叠（自并发），"
+              f"其测量项**不写入快照**，快照保留上一次有效来源")
+        this_run = {}
     merged_measures = dict(this_run)
     merged_sources = {k: cred.name for k in this_run}
     merged_sources["crossrun"] = cross_src
@@ -1126,6 +1375,21 @@ def render_md(payload: dict, cred_name: str) -> str:
          "",
          f"- 报告号：`{payload['report_id']} {payload['version']}`；判据：{payload['criteria']}",
          f"- 采集时间：{payload['generated_at_utc']}；凭证：`output/credentials/{cred_name}`",
+         "- **重算命令**（数字均可由本仓库脚本 + 已入库凭证独立复现，勿手改本文件）：",
+         "   ```",
+         "   # ① 仅重算聚合与本页（不产新凭证、不重跑机器，秒级）",
+         "   python spike/perf-baseline/v1_release_numbers.py --only crossrun",
+         "   # ② 完整重采（产新凭证，需 ≥65s live 窗 + 空闲条件）",
+         "   python spike/perf-baseline/v1_release_numbers.py \\",
+         "       --presets so101,track,quad --repeats 5 --wall-target 2 \\",
+         "       --live-seconds 65 --cold-runs 5",
+         "   # ③ 校验分位数可由落盘原始样本重算（凭证 measures.live.presets.<p>."
+         "engine_tick_ms_samples）",
+         "   python -c \"import json,statistics;d=json.load(open("
+         "'output/credentials/%s',encoding='utf-8'));"
+         "print({p:statistics.median(r['engine_tick_ms_samples']) for p,r in "
+         "d['measures']['live']['presets'].items() if r.get('status')=='ok'})\"" % cred_name,
+         "   ```",
          f"- 机器：{payload['machine'].get('hostname','')} / {payload['env'].get('os','')} / "
          f"CPU {payload['env'].get('cpu','')}",
          f"- Python {payload['env'].get('python','')} / mujoco {payload['env'].get('mujoco','')} "
@@ -1196,16 +1460,34 @@ def render_md(payload: dict, cred_name: str) -> str:
         if anyok:
             L += ["", f"> 语义边界：{anyok['note']}", ""]
     if "coldstart" in m:
+        _ch = ((m.get("crossrun") or {}).get("coldstart") or {}).get("presets") or {}
         L += ["## ③ 冷启动到 /health 可应答", "",
-              "| preset | median s | best s | worst s | 有效次数 |", "|---|---|---|---|---|"]
+              "| preset | 本次 median s | best s | worst s | 有效次数 | "
+              "**跨凭证对外值(取高)** | 观测区间 s |",
+              "|---|---|---|---|---|---|---|"]
         for p, r in m["coldstart"]["presets"].items():
+            _cv = _ch.get(p) or {}
+            _cm = _cv.get("medians") or []
             if r.get("status") != "ok":
                 L.append(f"| {p} | 待补测 | — | — | {r.get('status')} |")
                 continue
-            L.append(f"| {p} | **{r['coldstart_seconds_median']}** | "
+            _ext = (f"**{max(_cm):.2f}**" if _cm else "—")
+            _rng = (f"{min(_cm):.2f}–{max(_cm):.2f}（{len(_cm)} 轮）"
+                    if _cm else "—")
+            L.append(f"| {p} | {r['coldstart_seconds_median']} | "
                      f"{r['coldstart_seconds_best']} | {r['coldstart_seconds_worst']} | "
-                     f"{r['ok_runs']}/{r['runs']} |")
-        L += ["", "> 含解释器启动 + 包 import + 场景构建/编译 + 端口就绪。", ""]
+                     f"{r['ok_runs']}/{r['runs']} | {_ext} | {_rng} |")
+        L += ["", "> 含解释器启动 + 包 import + 场景构建/编译 + 端口就绪。", "",
+              "> **为什么冷启动给区间、且取「较高值」对外**：口径⑧「取较低值」是为"
+              "**吞吐类**指标定的（越大越好 → 取低才是保守侧）。冷启动是**延迟类**"
+              "（越小越好），照抄取低就变成对外承诺最好看的那个数——正是本文件写死"
+              "的反择优规则禁止的事。故延迟类取**较高值**，让对方复跑只会更快。",
+              "", "> **实测双峰（非噪声）**：so101 在 10 张凭证上是 2.083–2.092s，"
+              "另有 2 张是 2.581/2.589s，且**单张内部 trial 极紧（±0.01s）**——不是"
+              "抖动，是离散跳档（trial 落在 ≈1.55 / ≈2.07 / ≈2.58 三档，间距 ~0.515s）。"
+              "三个 preset 共享同一组档位，隔离复测同一份代码又能跑出 2.18–2.25s，"
+              "说明跳档由**机器状态**（import/资产读取的缓存冷热、并发代理、杀软扫描）"
+              "决定，**不是场景编译成本回归**——对外只报单次 median 会被复跑打脸。", ""]
     if "wheel" in m:
         w = m["wheel"]
         L += ["## ④ 安装包体积", ""]
@@ -1261,17 +1543,47 @@ def render_md(payload: dict, cred_name: str) -> str:
               ""]
     if "crossrun" in m and m["crossrun"].get("presets"):
         L += ["## ⑥ 跨轮核对（同机多轮独立采集，对外引用取各轮较低值）", "",
-              "| preset | 采集轮数 | 各轮 RTF median | **对外引用值** | 跨轮波动 | 全为非空闲采 | 负载可比性(⑫) | 剔除旧方法样本 |",
+              "| preset | 采集轮数/有效 | 有效轮各轮 RTF median | **对外引用值** | 跨轮波动 | 全为非空闲采 | 负载可比性(⑫) | 剔除旧方法样本 |",
               "|---|---|---|---|---|---|---|---|"]
         for p, r in m["crossrun"]["presets"].items():
             lc = r.get("load_comparability") or {}
             ex = r.get("excluded_samples") or []
-            L.append(f"| {p} | {r['runs']} | " +
+            L.append(f"| {p} | {r['runs']}/{r.get('runs_valid','?')} | " +
                      " / ".join(f"{v:g}×" for v in r["rtf_median_values"]) +
-                     f" | **{r['rtf_external_claim']}×** | ±{r['rtf_spread_pct']}% | "
+                     f" | **{r['rtf_external_claim']}×**"
+                     + ("⚠" if r.get("runs_valid", 0) < 3 else "") + " | "
+                     f"±{r['rtf_spread_pct']}% | "
                      f"{r['all_runs_non_idle']} | {lc.get('status')} "
                      f"({lc.get('reason','')}) | {len(ex)} 条 |")
         L += ["", f"> 引用规则：{m['crossrun']['rule']}", ""]
+        if any(r.get("runs_valid", 0) < 3 for r in m["crossrun"]["presets"].values()):
+            L += ["", "> ⚠ 标注：有效轮数 <3 的对外值**样本量不足**，只可作数量级"
+                  "参照、不宜写成精确承诺（quad 因刚交付、且早期凭证多被自并发作废，"
+                  "有效轮最少）。夜间空闲窗口重采后会补齐。", ""]
+        _scc = m["crossrun"].get("self_concurrent_credentials") or {}
+        if _scc:
+            L += ["", f"### ⑥.1 自并发作废的凭证（{len(_scc)} 张，整张不计入任何数字）", "",
+                  "> RTF 分母是墙钟秒。若两次采集时间窗重叠，说明机器上同时跑着"
+                  "**两个我自己的收集器**在抢 CPU——此时数字测量的不再是机器能力，"
+                  "而是我自己。这类样本是**无效**，不是「波动大」，且污染的是整张凭证"
+                  "（RTF / live 分位 / 冷启动同时失真），故整张作废而非只废一行。",
+                  "> 成因（如实记录，是我的操作失误）：前台运行被 hook 取消时脚本其实"
+                  "仍在后台跑完，我误判失败又起一次，导致两轮采集窗重叠。", "",
+                  "| 凭证 | 与之重叠的采集 | 该凭证 RTF median（已作废） |", "|---|---|---|"]
+            _rtfmap = {}
+            for f in sorted(CREDS.glob("v1_numbers_*.json")):
+                try:
+                    dd = json.loads(f.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                _rtfmap[f.name] = {
+                    pp: rr.get("rtf_median") for pp, rr in
+                    (((dd.get("measures") or {}).get("rtf") or {}).get("presets")
+                     or {}).items() if rr.get("status") == "ok"}
+            for k, v in sorted(_scc.items()):
+                _rm = ", ".join(f"{pp} {vv}×" for pp, vv in (_rtfmap.get(k) or {}).items())
+                L.append(f"| `{k}` | {', '.join(x[-16:-5] for x in v)} | {_rm or '—'} |")
+            L += [""]
         _ex_all = [(p, e) for p, r in m["crossrun"]["presets"].items()
                    for e in (r.get("excluded_samples") or [])]
         if _ex_all:
@@ -1294,10 +1606,20 @@ def render_md(payload: dict, cred_name: str) -> str:
           "（X = 10/RTF 换算），RTF 数值留技术附录。",
           "4. **engine_tick_ms ≠ 一帧总耗时**：它是单个物理步的积分耗时，不含同批"
           "其余步、快照序列化与 WS 发送；前端体验请用「帧到达间隔」列。",
-          "5. **quad preset**：艾皮安实现中，本报告不猜数（占位标 待补测），"
-          "其 push 后当天补测并重出凭证。",
-          "6. 所有数字可从凭证 JSON 逐位重算（trials 全精度落盘，"
-          "`serialization=full_float64_str`，与 D-04 基线同纪律）。", ""]
+          "5. **quad preset**：艾皮安已交付（main 13adaa2，`add_quad` + MuJoCo 真"
+          "动力学 dt=0.002s），本报告 quad 行为实测值；其 ctrl=0 静置不飞属物理"
+          "正确态，悬停工况数字需带 `QuadController` 另测（未计入本表）。",
+          "6. **自并发作废**：磁盘 15 张凭证里 7 张因**采集窗与另一次采集重叠**整张"
+          "作废（RTF 分母是墙钟秒，重叠=我自己的两个收集器在抢 CPU，测的不是"
+          "机器）；作废后每 preset 剩余有效轮数见 §6 表 `采集轮数/有效` 列，逐张可查。"
+          "此前对外引用的 59.5×/577.4× 出自重叠窗口，"
+          "已撤回并以无重叠轮次重出（65.7×/567.4×/32.9×）。",
+          "7. **冷启动双峰**：trial 呈 ~0.515s 离散档位（非抖动），同码复测可落在"
+          "不同档，属机器状态（缓存冷热/杀软/并发）而非代码回归；故对外给区间且"
+          "**延迟类取较高值**（与吞吐类口径⑧取较低值方向相反，防承诺最好看数字）。",
+          "8. 所有数字可从凭证 JSON 逐位重算（trials/samples 全精度落盘，"
+          "`serialization=full_float64_str`，与 D-04 基线同纪律）；页首"
+          "`--only crossrun` 可零成本重算聚合，不重跑机器。", ""]
     return "\n".join(L)
 
 

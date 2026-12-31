@@ -266,6 +266,15 @@ python spike/perf-baseline/verify_credentials.py
   simplecore_idle 22.65%（基线自身两轮即近阈值，故取低值 + 超阈重跑）；
 - **口径⑨（v1.4）**：simplecore_idle 计时窗 ~0.3ms 由 OS 调度粒度主导，
   **不设百分比阈值**，只监控量级（median > 100 万 steps/s）；
+- **路径分列（QA 已确认分列，v1.8 正式落笔）**：D-04 参照值必须按调用路径
+  分列——**纯 step 路径**与**带每帧 snapshot 的 live 路径**各立阈值，禁止
+  混用同一参照判劣化。依据（同场景实测，见 `attribute_rtf.py` C 段）：
+  track 纯步进 126,397 steps/s vs 每帧 snapshot 10,837 steps/s，**差 12 倍
+  （−91.7%）**。混用的后果是双向失效：snapshot 路径的正常波动会被误判成
+  「物理性能劣化 90%」，而物理侧真实劣化 5% 会被 snapshot 噪声完全吃掉。
+  另注 `engine_tick_ms` 是**单个物理步**的积分成本（后端每 mj_step /
+  world.step 写一次 `sess.tick_ms`），与 `frame_interval_ms`（客户端实测帧
+  到达间隔）不同层，两者**不做互相校验**。
 - 环境指纹：CPU 型号 + python/mujoco/numpy 精确版本 + **后台负载状态**
   （`env.background_load`，R-01 整改）——门禁执行须在同等空闲条件
   （cpu_percent <10%）下跑；缺负载记录则该批 D-04 记「待验证（执行条件

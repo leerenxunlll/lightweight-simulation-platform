@@ -1,0 +1,97 @@
+{
+  "rtf_median[so101]": {
+    "value": 65.7,
+    "preset": "so101",
+    "note": "跨轮较低值（口径⑧：取较低值防跨轮波动假告警，非严格侧）"
+  },
+  "engine_tick_p50_ms[so101]": {
+    "value": 0.0572,
+    "preset": "so101",
+    "note": "单物理步 mj_step/world.step 耗时中位数，不含序列化与 WS 发送"
+  },
+  "engine_tick_p95_ms[so101]": {
+    "value": 0.1172,
+    "preset": "so101",
+    "note": "同上 p95；live 采样窗 65.0s，实测 3796 帧 / 达成 0.998× 倍速"
+  },
+  "cold_start_median_s[so101]": {
+    "value": 2.589,
+    "preset": "so101",
+    "note": "python -m lulusim.live 起服务到 /health 首次 200；对外取8轮中的**较高值**（延迟类取高=保守侧，与吞吐类口径⑧取低相反），观测区间 2.08–2.59s（8 轮）"
+  },
+  "live_achieved_rate[so101]": {
+    "value": 0.998,
+    "preset": "so101",
+    "note": "对外主口径：1.0× 实时稳定达成（Δsim_time/Δ墙钟，服务端自报）；帧到达 p50/p95 = 15.616/30.725 ms"
+  },
+  "rtf_median[track]": {
+    "value": 567.4,
+    "preset": "track",
+    "note": "跨轮较低值（口径⑧：取较低值防跨轮波动假告警，非严格侧）"
+  },
+  "engine_tick_p50_ms[track]": {
+    "value": 0.0114,
+    "preset": "track",
+    "note": "单物理步 mj_step/world.step 耗时中位数，不含序列化与 WS 发送"
+  },
+  "engine_tick_p95_ms[track]": {
+    "value": 0.0356,
+    "preset": "track",
+    "note": "同上 p95；live 采样窗 65.0s，实测 3878 帧 / 达成 1.0× 倍速"
+  },
+  "cold_start_median_s[track]": {
+    "value": 2.072,
+    "preset": "track",
+    "note": "python -m lulusim.live 起服务到 /health 首次 200；对外取8轮中的**较高值**（延迟类取高=保守侧，与吞吐类口径⑧取低相反），观测区间 1.56–2.07s（8 轮）"
+  },
+  "live_achieved_rate[track]": {
+    "value": 1.0,
+    "preset": "track",
+    "note": "对外主口径：1.0× 实时稳定达成（Δsim_time/Δ墙钟，服务端自报）；帧到达 p50/p95 = 15.657/27.456 ms"
+  },
+  "rtf_median[quad]": {
+    "value": 32.9,
+    "preset": "quad",
+    "note": "跨轮较低值（口径⑧：取较低值防跨轮波动假告警，非严格侧）"
+  },
+  "engine_tick_p50_ms[quad]": {
+    "value": 0.0369,
+    "preset": "quad",
+    "note": "单物理步 mj_step/world.step 耗时中位数，不含序列化与 WS 发送"
+  },
+  "engine_tick_p95_ms[quad]": {
+    "value": 0.0801,
+    "preset": "quad",
+    "note": "同上 p95；live 采样窗 65.0s，实测 3870 帧 / 达成 1.0× 倍速"
+  },
+  "cold_start_median_s[quad]": {
+    "value": 2.077,
+    "preset": "quad",
+    "note": "python -m lulusim.live 起服务到 /health 首次 200；对外取4轮中的**较高值**（延迟类取高=保守侧，与吞吐类口径⑧取低相反），观测区间 2.07–2.08s（4 轮）"
+  },
+  "live_achieved_rate[quad]": {
+    "value": 1.0,
+    "preset": "quad",
+    "note": "对外主口径：1.0× 实时稳定达成（Δsim_time/Δ墙钟，服务端自报）；帧到达 p50/p95 = 15.601/31.203 ms"
+  },
+  "wheel_size_mb": {
+    "value": 19.19,
+    "preset": "-",
+    "note": "**含资产**（vendor 随包分发的真实交付物体积）。构成：资产层 19.06 MB + 代码/元数据 0.09 MB（均为 zip 压缩后）；解压后资产约 68.2 MB。mujoco/numpy 依赖不在此包，pip 安装时另行下载。"
+  },
+  "wheel_size_code_only_mb": {
+    "value": 0.09,
+    "preset": "-",
+    "note": "**不含资产**的纯代码层体积（给「装完库不带资产能多小」这个问题用）。注意：当前 build_wheel.py 必拷资产，无资产 wheel 需另行构建。"
+  },
+  "disclaimer": {
+    "value": null,
+    "preset": "-",
+    "note": "以下数字为参考机型（开发机）实测，低配设备会低于此值；低配数字在 NFR-02 补测前不对外承诺。执行条件见 evidence 字段。"
+  },
+  "evidence": {
+    "value": null,
+    "preset": "-",
+    "note": "凭证 output/credentials/v1_numbers_20261231T034722Z.json；可重算审计面 output/v1-perf-numbers.json；HEAD 8d9f25a-dirty / main 4ab04bd42a6b2d129b59a46676aab8fe4e0ce343；测量代码 sha256 e2d6ca966d27c4b0/worker 457a9bf7162ce972；background_load CPU before/after 16.2/10.9（idle_condition_met=False）"
+  }
+}
